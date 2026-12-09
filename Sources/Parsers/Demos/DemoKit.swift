@@ -192,7 +192,7 @@ struct TreeView: View {
                                 let faded = hidden.contains(edge.parent) || hidden.contains(edge.child)
                                 ctx.stroke(
                                     path,
-                                    with: .color(Color(hex: 0x445068).opacity(faded ? 0.1 : 1)),
+                                    with: .color(Theme.edge.opacity(faded ? 0.1 : 1)),
                                     style: StrokeStyle(lineWidth: 1.4, dash: edge.dashed ? [4, 3] : [])
                                 )
                             }
@@ -236,7 +236,7 @@ private struct TreeNodeBox: View {
         .fixedSize()
         .frame(width: node.width, height: node.height)
         .background(
-            Color(hex: 0x141A26).mix(with: color, by: fresh ? 0.28 : ghost ? 0.05 : 0.09),
+            Theme.node.mix(with: color, by: fresh ? 0.28 : ghost ? 0.05 : 0.09),
             in: RoundedRectangle(cornerRadius: 5)
         )
         .overlay(
@@ -247,7 +247,7 @@ private struct TreeNodeBox: View {
             if let badge = t.badge {
                 Text("\(badge)")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color(hex: 0x0C1018))
+                    .foregroundStyle(Theme.node)
                     .frame(width: 18, height: 18)
                     .background(Theme.text, in: Circle())
                     .offset(x: -9, y: -9)
@@ -313,7 +313,7 @@ struct StepperBar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(.fill.quinary, in: RoundedRectangle(cornerRadius: 10))
+            .inset()
         }
         .task(id: playing) {
             guard playing else { return }
@@ -360,8 +360,8 @@ struct DemoInput: View {
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+                .inset()
+                .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
                 .autocorrectionDisabled()
                 .accessibilityLabel(label)
         }
@@ -377,7 +377,7 @@ struct ChipStyle: ButtonStyle {
             .foregroundStyle(selected ? Theme.text : Theme.secondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(selected ? AnyShapeStyle(Theme.link.opacity(0.28)) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .background(selected ? AnyShapeStyle(Theme.link.opacity(0.28)) : AnyShapeStyle(Theme.fillHover), in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
     }
@@ -403,8 +403,7 @@ extension ErrorCaret {
             .textSelection(.enabled)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.fail.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.fail.opacity(0.4)))
+            .tinted(Theme.fail)
     }
 }
 
@@ -416,6 +415,6 @@ struct DemoPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+            .inset()
     }
 }

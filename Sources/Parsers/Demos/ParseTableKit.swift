@@ -66,7 +66,7 @@ struct ParseTableCellView: View {
     var color: Color = Theme.text
     var bold = false
 
-    static let rule = Color(hex: 0x3A3B41)
+    static let rule = Color.adaptive(dark: 0x3A3B41, light: 0xD4D6DC, darkHC: 0x7A7C85, lightHC: 0x7A7C85)
 
     var body: some View {
         Text(text)
@@ -94,17 +94,17 @@ struct ParseTableCellView: View {
     private var foreground: Color {
         switch tone {
         case .body, .warm: color
-        case .empty: Color(hex: 0x50525A)
+        case .empty: Theme.tertiary.opacity(0.6)
         case .header, .group: Theme.secondary
         case .axis: Theme.link
-        case .hot: Color(hex: 0x0A0E16)
+        case .hot: Theme.onLink
         }
     }
 
     private var background: Color {
         switch tone {
         case .body, .empty: .clear
-        case .header, .group: Color.white.opacity(0.04)
+        case .header, .group: Theme.fill
         case .axis: Theme.link.opacity(0.14)
         case .hot: Theme.link
         case .warm: Theme.link.opacity(0.22)

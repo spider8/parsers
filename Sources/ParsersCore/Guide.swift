@@ -140,6 +140,17 @@ public struct GuideReference: Decodable, Sendable, Hashable {
     public let note: String
 }
 
+/// As cores das figuras em SVG. O extrator escreve cada cor como um nome entre chaves
+/// (`fill="{ink}"`), e o app troca pelo valor do tema na aparência atual antes de desenhar.
+public enum FigureColor: String, CaseIterable, Sendable {
+    case surface, ink, ink2, muted, rule, ruleStrong, accent, accentInk, accentFill, err, errFill, nt, ntEdge
+
+    /// O SVG com cada nome trocado pela cor (`#RRGGBB`) que `colors` dá.
+    public static func resolve(_ svg: String, colors: (FigureColor) -> String) -> String {
+        allCases.reduce(svg) { $0.replacingOccurrences(of: "{\($1.rawValue)}", with: colors($1)) }
+    }
+}
+
 public struct GuideFigure: Decodable, Sendable, Hashable {
     public let svg: String
     public let label: String?

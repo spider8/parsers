@@ -24,7 +24,7 @@ struct RailroadView: View {
                 case .special: (TokenPalette.keyword, 7)
                 }
                 let shape = Path(roundedRect: box.rect, cornerRadius: radius)
-                ctx.fill(shape, with: .color(Color(hex: 0x1E1E20)))
+                ctx.fill(shape, with: .color(Theme.node))
                 ctx.fill(shape, with: .color(color.opacity(0.14)))
                 ctx.stroke(shape, with: .color(color.opacity(0.7)), lineWidth: 1.2)
                 let text = Text(box.label).font(.system(size: 12, design: .monospaced)).foregroundStyle(color)

@@ -205,7 +205,7 @@ private struct LibraryTable: View {
                     LabelText(title).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .background(Theme.panelRaised)
+            .background(Theme.fill)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 Divider()
                 GridRow {
@@ -217,9 +217,8 @@ private struct LibraryTable: View {
                 }
             }
         }
-        .background(Theme.panel)
         .clipShape(.rect(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 
@@ -402,7 +401,7 @@ private struct CursorLabView: View {
         switch mark {
         case .look: TokenPalette.identifier.opacity(0.22)
         case .eat: Theme.pass.opacity(0.22)
-        case nil: Theme.codeBackground
+        case nil: Theme.inlineCode
         }
     }
 
@@ -426,7 +425,7 @@ private struct CursorLabView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
-        .background(Theme.codeBackground.opacity(0.6), in: .rect(cornerRadius: Theme.insetRadius))
+        .inset()
     }
 }
 
@@ -505,7 +504,6 @@ private struct LibrarySourceSheet: View {
             }
         }
         .frame(width: 860, height: 580)
-        .background(Theme.panel)
     }
 }
 

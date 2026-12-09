@@ -5,7 +5,7 @@ import SwiftUI
 enum Catalog {
     static let fundamentals = NavSection(
         title: "Fundamentos",
-        color: Color(hex: 0xF5A04A),
+        color: Color.adaptive(dark: 0xF5A04A, light: 0x9A5800),
         items: [
             NavItem(route: .chapter("conceito"), title: "O que um parser faz", symbol: "arrow.right"),
             NavItem(route: .chapter("gramaticas"), title: "Gramáticas", symbol: "text.alignleft"),
@@ -15,7 +15,7 @@ enum Catalog {
 
     static let techniques = NavSection(
         title: "Técnicas",
-        color: Color(hex: 0x4CC9C0),
+        color: Color.adaptive(dark: 0x4CC9C0, light: 0x0B7A6E),
         items: [
             NavItem(route: .chapter("descida-recursiva"), title: "Descida recursiva", symbol: "arrow.down"),
             NavItem(route: .chapter("ll1"), title: "LL(1) por tabela", symbol: "tablecells"),
@@ -29,7 +29,7 @@ enum Catalog {
 
     static let build = NavSection(
         title: "Construa seu parser",
-        color: Color(hex: 0x4A9CF5),
+        color: Color.adaptive(dark: 0x4A9CF5, light: 0x1F5FBF),
         items: [
             NavItem(route: .grammar, title: "Gramática", symbol: "pencil.line"),
             NavItem(route: .bench, title: "Bancada de parsing", symbol: "point.topleft.down.to.point.bottomright.curvepath"),
@@ -39,7 +39,7 @@ enum Catalog {
 
     static let reference = NavSection(
         title: "Referência",
-        color: Color(hex: 0xA8A8AD),
+        color: Theme.secondary,
         items: [
             NavItem(route: .chapter("comparativo"), title: "Comparativo", symbol: "tablecells"),
             NavItem(route: .chapter("mundo-real"), title: "Quem usa o quê", symbol: "magnifyingglass"),
@@ -61,7 +61,7 @@ enum Catalog {
         "mundo-real": ["json", "sql", "mini"],
     ]
 
-    static let exercisesColor = Color(hex: 0xBEA4FF)
+    static let exercisesColor = TokenPalette.keyword
 
     static let readingSections = [fundamentals, techniques]
     static let toolSections = [build, reference]

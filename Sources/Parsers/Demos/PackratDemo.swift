@@ -9,8 +9,8 @@ struct PackratDemo: View {
     @State private var points: [PackratPoint] = []
     @State private var depth = 8
 
-    static let naiveColor = Color(hex: 0xCF7F2E)
-    static let memoColor = Color(hex: 0x5088EC)
+    static let naiveColor = Color.adaptive(dark: 0xE0903C, light: 0x9A5800)
+    static let memoColor = Color.adaptive(dark: 0x6FA0F5, light: 0x1F5FBF)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -26,7 +26,7 @@ struct PackratDemo: View {
                         .foregroundStyle(Theme.text)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Theme.codeBackground, in: RoundedRectangle(cornerRadius: 4))
+                        .background(Theme.inlineCode, in: RoundedRectangle(cornerRadius: 4))
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -86,7 +86,7 @@ private struct PackratChart: View {
             // Linhas de grade só sobre a faixa dos dados, deixando livre o espaço dos rótulos.
             ForEach(Self.decades, id: \.self) { v in
                 RuleMark(xStart: .value("Níveis", 1), xEnd: .value("Níveis", 12), y: .value("Chamadas", v))
-                    .foregroundStyle(Color.white.opacity(0.08))
+                    .foregroundStyle(Theme.hairline)
                     .lineStyle(StrokeStyle(lineWidth: 1))
             }
             RuleMark(x: .value("Níveis", depth))
@@ -149,7 +149,7 @@ private struct PackratChart: View {
                     let size: CGFloat = p.depth == depth ? 12 : 8
                     Circle()
                         .fill(color)
-                        .overlay(Circle().strokeBorder(Theme.panel, lineWidth: 2))
+                        .overlay(Circle().strokeBorder(Theme.node, lineWidth: 2))
                         .frame(width: size + 4, height: size + 4)
                 }
                 .annotation(position: .trailing, alignment: .leading, spacing: 8) {

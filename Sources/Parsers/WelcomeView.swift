@@ -17,7 +17,7 @@ struct WelcomeView: View {
                         title: "Construir um parser",
                         detail: "Escreva uma expressão e veja a árvore nascer, token por token.",
                         symbol: "hammer",
-                        color: Color(hex: 0x4A8CF7)
+                        color: Theme.brand
                     ) { nav.go(.bench) }
                 }
                 .padding(.top, 20)
@@ -30,15 +30,11 @@ struct WelcomeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .top)
-        .background(Self.canvas)
     }
-
-    /// O fundo do protótipo; o degradê do topo termina nele.
-    private static let canvas = Color(hex: 0x1E1E1E)
 
     private var hero: some View {
         ZStack {
-            Color(hex: 0x20232C)
+            Color.adaptive(dark: 0x20232C, light: 0xE6EAF4)
             HStack(spacing: 64) {
                 ForEach(Array(Self.glyphs.enumerated()), id: \.offset) { _, glyph in
                     Text(glyph.0).foregroundStyle(glyph.1)
@@ -49,19 +45,22 @@ struct WelcomeView: View {
             .blur(radius: 34)
             .opacity(0.6)
             .offset(y: 10)
-            LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: Self.canvas, location: 1)], startPoint: .top, endPoint: .bottom)
-            VStack(spacing: 4) {
-                Text("Parsers")
-                    .font(.system(size: 46, weight: .bold, design: .serif))
-                    .foregroundStyle(.white)
-                Text("do texto à árvore")
-                    .font(.system(size: 18, design: .serif).italic())
-                    .foregroundStyle(Theme.prose)
-            }
-            .offset(y: 40)
         }
         .frame(height: 400)
         .clipped()
+        // A imagem some no fundo da janela, qualquer que seja a cor dele na aparência atual.
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .overlay {
+            VStack(spacing: 4) {
+                Text("Parsers")
+                    .font(.system(size: 46, weight: .bold, design: .serif))
+                    .foregroundStyle(Theme.text)
+                Text("do texto à árvore")
+                    .font(.system(size: 18, design: .serif).italic())
+                    .foregroundStyle(Theme.secondary)
+            }
+            .offset(y: 40)
+        }
         // Por baixo da barra lateral de vidro, a imagem continua espelhada e desfocada.
         .backgroundExtensionEffect()
         .accessibilityElement(children: .combine)
@@ -82,7 +81,7 @@ struct WelcomeView: View {
             title: done == 0 ? "Começar a ler" : "Continuar lendo",
             detail: next.map { "Próximo: \($0.title)." } ?? "Você passou por todos os capítulos.",
             symbol: "book",
-            color: Color(hex: 0xF5A04A),
+            color: Color(hex: 0xE8903A),
             progress: (done, chapters.count)
         ) { nav.go(next?.route ?? chapters[0].route) }
     }
@@ -106,12 +105,12 @@ struct WelcomeView: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0x2E2E30)).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
             let visits = app.progress.state.recent.compactMap { v in Route(key: v.route).map { ($0, v.at) } }
             if visits.isEmpty {
                 Text("O que você abrir aparece aqui.")
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.tertiary)
+                    .foregroundStyle(Theme.secondary)
                     .padding(10)
             }
             ForEach(visits, id: \.0) { route, date in
@@ -154,7 +153,7 @@ private struct ShortcutCard: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(Theme.secondary)
                         .frame(width: 18, height: 18)
-                        .background(Color(hex: 0x38383A), in: Circle())
+                        .background(Theme.fillHover, in: Circle())
                 }
                 .padding(.bottom, 16)
                 Text(title).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Theme.text)
@@ -171,7 +170,7 @@ private struct ShortcutCard: View {
                             .controlSize(.small)
                         Text("\(progress.done) de \(progress.total)")
                             .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0xC8C8CC))
+                            .foregroundStyle(Theme.secondary)
                             .monospacedDigit()
                     }
                     .padding(.top, 8)
@@ -179,9 +178,8 @@ private struct ShortcutCard: View {
             }
             .padding(16)
             .frame(width: 212, height: 172, alignment: .topLeading)
-            .background(Color(hex: hovering ? 0x303033 : 0x2A2A2C), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0x3A3A3C)))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .card(fill: hovering ? Theme.fillHover : Theme.fill)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -221,7 +219,7 @@ private struct RecentRow: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 34)
-            .background(hovering ? Color.white.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(hovering ? Theme.fill : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

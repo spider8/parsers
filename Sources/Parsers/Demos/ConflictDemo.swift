@@ -102,7 +102,7 @@ private struct DashedRule: View {
             var path = Path()
             path.move(to: .zero)
             path.addLine(to: axis == .horizontal ? CGPoint(x: size.width, y: 0) : CGPoint(x: 0, y: size.height))
-            ctx.stroke(path, with: .color(Color.white.opacity(0.16)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            ctx.stroke(path, with: .color(Theme.edge), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
         }
         .frame(width: axis == .vertical ? 1 : nil, height: axis == .horizontal ? 1 : nil)
         .frame(maxWidth: axis == .horizontal ? .infinity : nil, maxHeight: axis == .vertical ? .infinity : nil)

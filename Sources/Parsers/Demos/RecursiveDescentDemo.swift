@@ -59,7 +59,7 @@ struct CallStackView: View {
             if frames.isEmpty {
                 Text("pilha vazia")
                     .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.tertiary)
+                    .foregroundStyle(Theme.secondary)
             }
             ForEach(Array(frames.enumerated().reversed()), id: \.offset) { i, frame in
                 let top = i == frames.count - 1
@@ -72,13 +72,13 @@ struct CallStackView: View {
                 .foregroundStyle(top ? Theme.link : Theme.text)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(top ? Theme.link.opacity(0.1) : Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(top ? Theme.link : Theme.hairline))
+                .background(top ? Theme.link.opacity(0.1) : Theme.fill, in: RoundedRectangle(cornerRadius: Theme.chipRadius))
+                .overlay(RoundedRectangle(cornerRadius: Theme.chipRadius).strokeBorder(top ? Theme.link : Theme.hairline))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottom)
         .padding(.bottom, 5)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0x445068)).frame(height: 2) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.edge).frame(height: 2) }
     }
 }

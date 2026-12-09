@@ -67,7 +67,7 @@ private struct ReadingView: View {
                 if chosen {
                     Pill(text: "convenção", color: Theme.pass)
                 } else {
-                    Pill(text: "descartada", color: Theme.secondary, border: Color(hex: 0x445068))
+                    Pill(text: "descartada", color: Theme.secondary, border: Theme.edge)
                 }
             }
             .font(.system(size: 12.5, design: .monospaced))
@@ -83,8 +83,9 @@ private struct Pill: View {
     var border: Color?
 
     var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+        Text(text)
+            .textCase(.uppercase)
+            .font(Theme.label())
             .tracking(0.6)
             .foregroundStyle(color)
             .padding(.horizontal, 7)

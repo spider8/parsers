@@ -111,7 +111,7 @@ private struct CharacterRow: View {
                     .fixedSize()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay {
-                        if stage == 1 { Rectangle().strokeBorder(Color.white.opacity(0.1)) }
+                        if stage == 1 { Rectangle().strokeBorder(Theme.hairline) }
                     }
                     .clipped()
             }
@@ -123,7 +123,7 @@ private struct CharacterRow: View {
     }
 
     private func cellColor(_ part: Part, color: Color) -> Color {
-        if part.kind == nil { return stage == 1 ? Color(hex: 0x445068) : .clear }
+        if part.kind == nil { return stage == 1 ? Theme.edge : .clear }
         return stage == 1 ? Theme.text : color
     }
 }
@@ -157,10 +157,10 @@ private struct StageButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 11, weight: .semibold, design: .monospaced))
-            .foregroundStyle(selected ? Color(hex: 0x0A0E16) : Theme.secondary)
+            .foregroundStyle(selected ? Theme.onLink : Theme.secondary)
             .frame(width: 24, height: 24)
-            .background(selected ? Theme.link : Theme.panel.opacity(configuration.isPressed ? 0.6 : 1), in: Circle())
-            .overlay(Circle().strokeBorder(selected ? Theme.link : Color(hex: 0x445068)))
+            .background(selected ? Theme.link : configuration.isPressed ? Theme.fillHover : Theme.fill, in: Circle())
+            .overlay(Circle().strokeBorder(selected ? Theme.link : Theme.edge))
             .contentShape(Circle())
     }
 }

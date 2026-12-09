@@ -66,7 +66,7 @@ struct PrattLab: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                    .inset()
             }
             .font(.system(size: 12))
             .foregroundStyle(Theme.secondary)

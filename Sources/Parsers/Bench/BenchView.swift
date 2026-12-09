@@ -31,27 +31,22 @@ struct BenchView: View {
 
     @ViewBuilder
     private func status(leftRecursive: [String]) -> some View {
-        let failed = app.bench.run.error != nil
-        HStack(spacing: 7) {
-            Circle().fill(failed ? Theme.fail : Theme.pass).frame(width: 7, height: 7)
-            Text(failed ? "ERRO" : "PRONTO")
+        if app.bench.run.error != nil {
+            StatusPill(text: "Erro", color: Theme.fail)
+        } else {
+            StatusPill(text: "Pronto", color: Theme.pass)
         }
-        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-        .tracking(1.2)
-        .foregroundStyle(Color(hex: 0xC8C8CC))
-        .padding(.horizontal, 11)
-        .frame(height: 24)
-        .background(Color(hex: 0x2A2A2C), in: Capsule())
 
         if let rule = leftRecursive.first {
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.capsulepath")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x4A8CF7))
+                    .foregroundStyle(Theme.link)
                     .frame(width: 22, height: 22)
-                    .overlay(Circle().strokeBorder(Color(hex: 0x4A8CF7), lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(Theme.link, lineWidth: 1.5))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Recursão à esquerda em \(rule)").font(.system(size: 13, weight: .semibold))
+                    Text("Recursão à esquerda em \(rule)").font(Theme.cardTitle).foregroundStyle(Theme.text)
                     Text("Descida recursiva entraria em laço infinito. Pratt e LR(1) aceitam a gramática como está.")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.secondary)
@@ -61,8 +56,7 @@ struct BenchView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color(hex: 0x20232D), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0x2E3444)))
+            .card()
         }
     }
 }
@@ -147,6 +141,9 @@ private struct Blueprint: View {
         }
         .padding(20)
         .foregroundStyle(Blue.ink)
+        // A prancheta fica azul-noite nas duas aparências; o que está dentro resolve as cores
+        // do tema como no modo escuro.
+        .environment(\.colorScheme, .dark)
         .background {
             Canvas { ctx, size in
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Blue.background))

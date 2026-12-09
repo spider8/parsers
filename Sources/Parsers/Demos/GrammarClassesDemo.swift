@@ -8,6 +8,7 @@ struct GrammarClassesDemo: View {
     let demo: GuideDemo
     @State private var selected = "lr1"
     @State private var hovered: String?
+    @Environment(\.appearanceName) private var appearance
 
     private struct GrammarClass {
         let id: String
@@ -106,7 +107,7 @@ struct GrammarClassesDemo: View {
     }
 
     @ViewBuilder private var map: some View {
-        if let svg = demo.svg, let image = SVGCache.image(svg) {
+        if let svg = demo.svg, let image = SVGCache.image(svg, appearance: appearance) {
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)

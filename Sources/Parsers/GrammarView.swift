@@ -26,14 +26,15 @@ struct GrammarView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     CodeEditor(text: $progress.grammar, language: .ebnf, marks: marks(analysis))
                         .frame(height: 210)
-                        .background(Theme.codeBackground.opacity(0.5), in: .rect(cornerRadius: Theme.insetRadius))
+                        .background(Theme.panel)
+                        .clipShape(.rect(cornerRadius: Theme.insetRadius))
                         .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
                     HStack(spacing: 10) {
                         Button("Restaurar o original") { progress.grammar = CalcGrammar.source }
                             .disabled(progress.grammar == CalcGrammar.source)
                         Button("Abrir na bancada") { nav.go(.bench) }
                         Spacer()
-                        Text("Salvo automaticamente.").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                        Text("Salvo automaticamente.").font(.system(size: 11)).foregroundStyle(Theme.secondary)
                     }
                     .controlSize(.small)
                 }
@@ -51,7 +52,7 @@ struct GrammarView: View {
                         .foregroundStyle(Theme.fail)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.fail.opacity(0.1), in: .rect(cornerRadius: Theme.insetRadius))
+                        .tinted(Theme.fail)
                 }
             }
             .frame(maxWidth: 820, alignment: .leading)

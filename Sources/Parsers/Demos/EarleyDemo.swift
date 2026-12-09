@@ -149,12 +149,12 @@ private struct PositionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-            .foregroundStyle(selected ? Color(hex: 0x0A0E16) : Theme.prose)
+            .foregroundStyle(selected ? Theme.onLink : Theme.prose)
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(minWidth: 30)
-            .background(selected ? Theme.link : Color.white.opacity(configuration.isPressed ? 0.1 : 0.03), in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? Theme.link : Color(hex: 0x445068)))
+            .background(selected ? Theme.link : configuration.isPressed ? Theme.fillHover : Theme.fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? Theme.link : Theme.edge))
             .contentShape(Capsule())
     }
 }

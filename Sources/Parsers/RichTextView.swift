@@ -72,8 +72,7 @@ struct RichTextView: View {
             case .code(let s):
                 var a = AttributedString(s.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 a.font = .system(size: size * 0.84, design: .monospaced)
-                // Translúcido para servir tanto no fundo escuro do conteúdo quanto no vidro do painel.
-                a.backgroundColor = Color.white.opacity(0.1)
+                a.backgroundColor = Theme.inlineCode
                 a.foregroundColor = Theme.text
                 out += a
             case .link(let s, let url):
@@ -114,7 +113,6 @@ struct CodeBlock: View {
                 .fixedSize()
                 .padding(12)
         }
-        .background(Theme.codeBackground.opacity(0.6), in: .rect(cornerRadius: Theme.insetRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
+        .card(radius: Theme.insetRadius)
     }
 }

@@ -26,7 +26,7 @@ struct ErrorRecoveryDemo: View {
                         .textSelection(.enabled)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+                        .inset()
                     PanelLabel("Diagnósticos")
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(strategy.diagnostics, id: \.self) { line in
@@ -68,7 +68,7 @@ struct ErrorRecoveryDemo: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+            .inset()
         }
         .animation(.easeOut(duration: 0.15), value: selection)
     }

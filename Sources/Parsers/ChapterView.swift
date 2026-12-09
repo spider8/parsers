@@ -28,6 +28,7 @@ struct ChapterView: View {
                 .padding(.bottom, 60)
                 .frame(maxWidth: .infinity)
             }
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .onChange(of: nav.anchor, initial: true) { _, anchor in
                 guard let anchor else { return }
                 withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(anchor, anchor: .top) }
@@ -156,13 +157,15 @@ struct FigureCard<Content: View>: View {
     }
 }
 
-/// As figuras estáticas do guia, já convertidas para o NSImage desenhar.
+/// As figuras estáticas do guia. O SVG traz nomes no lugar das cores; aqui eles viram as cores
+/// do tema na aparência atual, e o NSImage desenha.
 struct SVGFigure: View {
+    @Environment(\.appearanceName) private var appearance
     let svg: String
     var label: String?
 
     var body: some View {
-        if let image = SVGCache.image(svg) {
+        if let image = SVGCache.image(svg, appearance: appearance) {
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -171,17 +174,58 @@ struct SVGFigure: View {
                 .accessibilityLabel(label ?? "")
         }
     }
+
+}
+
+extension EnvironmentValues {
+    /// A aparência do AppKit que corresponde ao esquema de cores e ao contraste desta view.
+    var appearanceName: NSAppearance.Name {
+        switch (colorScheme, colorSchemeContrast) {
+        case (.dark, .increased): .accessibilityHighContrastDarkAqua
+        case (.dark, _): .darkAqua
+        case (_, .increased): .accessibilityHighContrastAqua
+        default: .aqua
+        }
+    }
 }
 
 @MainActor
 enum SVGCache {
-    private static var images: [String: NSImage] = [:]
+    private struct Key: Hashable {
+        let svg: String
+        let appearance: NSAppearance.Name
+    }
 
-    static func image(_ svg: String) -> NSImage? {
-        if let hit = images[svg] { return hit }
-        let image = NSImage(data: Data(svg.utf8))
-        images[svg] = image
+    private static var images: [Key: NSImage] = [:]
+
+    static func image(_ svg: String, appearance: NSAppearance.Name) -> NSImage? {
+        let key = Key(svg: svg, appearance: appearance)
+        if let hit = images[key] { return hit }
+        let colors = palette(appearance)
+        let image = NSImage(data: Data(FigureColor.resolve(svg) { colors[$0] ?? "#808080" }.utf8))
+        images[key] = image
         return image
+    }
+
+    /// Cada cor das figuras sai do tema, resolvida na aparência pedida.
+    private static func palette(_ name: NSAppearance.Name) -> [FigureColor: String] {
+        var colors: [FigureColor: NSColor] = [:]
+        NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+            let base: [FigureColor: Color] = [
+                .surface: Theme.node, .ink: Theme.text, .ink2: Theme.figureLine, .muted: Theme.secondary,
+                .rule: Theme.edge, .ruleStrong: Theme.edge, .accent: Theme.link, .accentInk: Theme.onLink,
+                .err: Theme.fail, .nt: TokenPalette.nonterminal,
+            ]
+            colors = base.compactMapValues { NSColor($0).usingColorSpace(.sRGB) }
+        }
+        if let surface = colors[.surface] {
+            colors[.accentFill] = colors[.accent]?.blended(withFraction: 0.87, of: surface)
+            colors[.errFill] = colors[.err]?.blended(withFraction: 0.91, of: surface)
+            colors[.ntEdge] = colors[.nt]?.blended(withFraction: 0.4, of: surface)
+        }
+        return colors.mapValues { c in
+            String(format: "#%02X%02X%02X", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
+        }
     }
 }
 

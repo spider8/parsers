@@ -67,7 +67,11 @@ private let guide = try! Guide.load(from: ResourceLocator.directory)
             count += 1
             #expect(!svg.contains("marker-end"), "\(chapter.id)")
             #expect(!svg.contains("class="), "\(chapter.id)")
-            let image = NSImage(data: Data(svg.utf8))
+            // Nenhuma cor fixa: todas saem como nomes que o tema resolve.
+            #expect(!svg.contains("#"), "\(chapter.id)")
+            let resolved = FigureColor.resolve(svg) { _ in "#808080" }
+            #expect(!resolved.contains("{"), "\(chapter.id)")
+            let image = NSImage(data: Data(resolved.utf8))
             #expect(image != nil && image!.size.width > 100, "\(chapter.id)")
         }
     }

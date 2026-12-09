@@ -4,9 +4,10 @@
 // Lê tools/sources/guia-de-parsers.html e grava Resources/guide.json.
 //
 // Texto corrido continua como HTML simples (o app já lê esse subconjunto com RichText). Código
-// vira segmentos com a classe de realce do original. As figuras estáticas em SVG saem prontas
-// para o NSImage: classes viram atributos com as cores do tema escuro e as setas (marker-end,
-// que o CoreSVG não desenha) viram triângulos.
+// vira segmentos com a classe de realce do original. As figuras estáticas em SVG saem quase
+// prontas para o NSImage: classes viram atributos, as setas (marker-end, que o CoreSVG não
+// desenha) viram triângulos, e cada cor sai como um nome entre chaves ("{ink}") que o app troca
+// pela cor do tema na aparência atual (FigureColor, em ParsersCore/Guide.swift).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -263,22 +264,18 @@ function chapter(section) {
 
 // ---------- SVG estático ----------
 
-const C = {
-  surface: '#141A26', ink: '#E7EBF3', ink2: '#C3CAD8', muted: '#939DB1', rule: '#273042', ruleStrong: '#445068',
-  accent: '#86AEFF', err: '#FF877D', nt: '#58D3C4', bg: '#0C1018',
-};
-
-function mix(a, b, t) {
-  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return '#' + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, '0')).join('').toUpperCase();
-}
+// Os nomes de cor que o app conhece. accentFill, errFill e ntEdge são as misturas que o CSS do
+// guia fazia com color-mix sobre a superfície.
+const C = Object.fromEntries(
+  ['surface', 'ink', 'ink2', 'muted', 'rule', 'ruleStrong', 'accent', 'accentInk', 'accentFill', 'err', 'errFill', 'nt', 'ntEdge']
+    .map((name) => [name, `{${name}}`]),
+);
 
 const MONO = { 'font-family': 'Menlo' };
 const STYLE = {
   'd-box': { fill: C.surface, stroke: C.ruleStrong, 'stroke-width': 1.4 },
-  'd-box-hot': { fill: mix(C.accent, C.surface, 0.13), stroke: C.accent, 'stroke-width': 1.8 },
-  'd-box-err': { fill: mix(C.err, C.surface, 0.09), stroke: C.err, 'stroke-width': 1.4 },
+  'd-box-hot': { fill: C.accentFill, stroke: C.accent, 'stroke-width': 1.8 },
+  'd-box-err': { fill: C.errFill, stroke: C.err, 'stroke-width': 1.4 },
   'd-txt': { ...MONO, 'font-size': 13, 'font-weight': 500, fill: C.ink },
   'd-txt-b': { ...MONO, 'font-size': 13, 'font-weight': 700, fill: C.ink },
   'd-small': { ...MONO, 'font-size': 11, fill: C.muted },
@@ -292,13 +289,13 @@ const STYLE = {
   'd-dash': { 'stroke-dasharray': '5 4' },
   'd-arrow': { fill: C.ink2 },
   'd-arrow-acc': { fill: C.accent },
-  'd-set': { fill: C.nt, 'fill-opacity': 0.07, stroke: mix(C.nt, C.surface, 0.6), 'stroke-width': 1.2 },
+  'd-set': { fill: C.nt, 'fill-opacity': 0.07, stroke: C.ntEdge, 'stroke-width': 1.2 },
   'd-set-ll': { fill: C.accent, 'fill-opacity': 0.16, stroke: C.accent, 'stroke-width': 1.6, 'stroke-dasharray': '6 4' },
   'd-dot': { fill: C.surface, stroke: C.ink2, 'stroke-width': 1.6 },
   'd-dot-acc': { fill: C.accent, stroke: C.accent },
   'd-axis': { stroke: C.ink2, 'stroke-width': 1.4 },
 };
-const VARS = { '--accent-ink': '#0A0E16', '--err': C.err, '--accent': C.accent, '--ink': C.ink, '--ink-2': C.ink2, '--muted': C.muted, '--nt': C.nt, '--rule': C.rule, '--rule-strong': C.ruleStrong, '--surface': C.surface };
+const VARS = { '--accent-ink': C.accentInk, '--err': C.err, '--accent': C.accent, '--ink': C.ink, '--ink-2': C.ink2, '--muted': C.muted, '--nt': C.nt, '--rule': C.rule, '--rule-strong': C.ruleStrong, '--surface': C.surface };
 const resolveVars = (v) => String(v).replace(/var\((--[a-z0-9-]+)\)/g, (_, name) => VARS[name] ?? (() => { throw new Error(`variável ${name}`); })());
 
 function staticSVG(svg) {

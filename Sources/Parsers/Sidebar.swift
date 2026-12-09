@@ -37,7 +37,8 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .scrollIndicators(.never)
         .safeAreaInset(edge: .top, spacing: 4) { GrammarHeader() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { ProgressFooter(value: app.overallProgress) }
+        .safeAreaBar(edge: .bottom, spacing: 0) { ProgressFooter(value: app.overallProgress) }
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
         .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 340)
         .onChange(of: nav.route, initial: true) { _, route in
             if case .exercise(let id) = route, let ex = app.book.exercise(id: id) { openModules.insert(ex.module) }
@@ -90,7 +91,7 @@ private struct ModuleLabel: View {
             Spacer()
             Text("\(solved)/\(exercises.count)")
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(solved == exercises.count ? Theme.pass : Theme.tertiary)
+                .foregroundStyle(solved == exercises.count ? Theme.pass : Theme.secondary)
         }
     }
 }
@@ -126,7 +127,7 @@ private struct GrammarHeader: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(Color(hex: 0x4A8CF7).gradient, in: RoundedRectangle(cornerRadius: 7))
+                    .background(Theme.brand.gradient, in: RoundedRectangle(cornerRadius: 7))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(CalcGrammar.fileName).font(.system(size: 13, weight: .semibold))
                     Text(app.grammarSummary).font(.system(size: 11)).foregroundStyle(Theme.secondary)
@@ -158,7 +159,7 @@ private struct ProgressFooter: View {
                     Text("\(Int((value * 100).rounded()))%").monospacedDigit()
                 }
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color(hex: 0xC8C8CC))
+                .foregroundStyle(Theme.secondary)
                 ProgressView(value: value)
                     .progressViewStyle(.linear)
                     .tint(Theme.readMark)
@@ -167,7 +168,5 @@ private struct ProgressFooter: View {
         .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 14)
-        .background(.thickMaterial)
-        .overlay(alignment: .top) { Divider() }
     }
 }
