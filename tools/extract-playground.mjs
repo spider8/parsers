@@ -8,7 +8,24 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const html = readFileSync(join(root, 'tools/sources/playground-descida-recursiva.html'), 'utf8');
+const source = readFileSync(join(root, 'tools/sources/playground-descida-recursiva.html'), 'utf8');
+
+// O original é um playground web, com editor que confere tipos e sugere métodos. O editor do
+// app não faz nenhum dos dois, e a biblioteca fica numa tela própria.
+const WEB_WORDING = [
+  [' Se uma função devolver o tipo errado, o editor sublinha.', ' Os tipos são só documentação: o app os remove antes de rodar e não confere se batem.'],
+  ['O botão <b>Biblioteca</b>, acima do editor, abre o código-fonte inteiro, e a aba <b>Guia da biblioteca</b>, aqui em cima, explica método por método. Ao digitar <code>s.</code> no editor, ele sugere os métodos com a explicação de cada um.',
+    'A tela <b>Biblioteca do Scanner</b>, na seção Referência da barra lateral, explica método por método e mostra o código-fonte inteiro.'],
+  ['detector do playground', 'detector do app'],
+  ['O playground oferece', 'A biblioteca oferece'],
+  ['<code>JSON.parse</code> do seu navegador', '<code>JSON.parse</code> do JavaScriptCore, o motor que roda o seu código'],
+  ['O serviço de linguagem do TypeScript, que roda dentro do editor deste playground, analisa',
+    'O serviço de linguagem do TypeScript, que roda dentro de editores como o VS Code, analisa'],
+];
+const html = WEB_WORDING.reduce((text, [web, native]) => {
+  if (!text.includes(web)) throw new Error(`trecho não encontrado no original: ${web}`);
+  return text.replace(web, native);
+}, source);
 
 function script(id) {
   const re = new RegExp(`<script[^>]*id="${id}"[^>]*>([\\s\\S]*?)</script>`);

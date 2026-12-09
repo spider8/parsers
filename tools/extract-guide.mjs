@@ -13,7 +13,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const html = readFileSync(join(root, 'tools/sources/guia-de-parsers.html'), 'utf8');
+const source = readFileSync(join(root, 'tools/sources/guia-de-parsers.html'), 'utf8');
+
+// O original é uma página web; no app não há navegador, página nem rolagem que avance etapas.
+const WEB_WORDING = [
+  ['Role para acompanhar', 'Avance pelas etapas para acompanhar'],
+  ['são calculados no navegador', 'são calculados pelo app'],
+  ['gerada no navegador', 'gerada pelo app'],
+  ['Números medidos no navegador', 'Números medidos pelo app'],
+  ['executadas nesta página', 'executadas no próprio app'],
+];
+const html = WEB_WORDING.reduce((text, [web, native]) => {
+  if (!text.includes(web)) throw new Error(`trecho não encontrado no original: ${web}`);
+  return text.replace(web, native);
+}, source);
 
 // ---------- árvore HTML mínima ----------
 

@@ -30,7 +30,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>Role para acompanhar o que acontece com uma declaração simples em JavaScript.</p>",
+     "html": "<p>Avance pelas etapas para acompanhar o que acontece com uma declaração simples em JavaScript.</p>",
      "note": false
     },
     {
@@ -1417,7 +1417,7 @@
      "type": "demo",
      "id": "demo-ll",
      "title": null,
-     "caption": "FIRST, FOLLOW e a tabela são calculados no navegador a partir da gramática transformada. A célula em destaque é a consultada no passo atual: linha do topo da pilha, coluna do próximo token."
+     "caption": "FIRST, FOLLOW e a tabela são calculados pelo app a partir da gramática transformada. A célula em destaque é a consultada no passo atual: linha do topo da pilha, coluna do próximo token."
     },
     {
      "type": "proscons",
@@ -2357,7 +2357,7 @@
      "type": "demo",
      "id": "demo-lr",
      "title": null,
-     "caption": "Tabela SLR(1) com 12 estados, gerada no navegador. Em ACTION, <code>s5</code> significa shift para o estado 5 e <code>r4</code> significa reduce pela regra 4. As árvores crescem das folhas para a raiz, na ordem inversa de uma derivação mais à direita."
+     "caption": "Tabela SLR(1) com 12 estados, gerada pelo app. Em ACTION, <code>s5</code> significa shift para o estado 5 e <code>r4</code> significa reduce pela regra 4. As árvores crescem das folhas para a raiz, na ordem inversa de uma derivação mais à direita."
     },
     {
      "type": "heading",
@@ -2749,7 +2749,7 @@
      "type": "demo",
      "id": "demo-peg",
      "title": "Chamadas de regra para analisar ((…(1)…))",
-     "caption": "Números medidos no navegador, executando a regra <code>expr ← term \"+\" expr / term \"-\" expr / term</code> com e sem cache. Cada alternativa que falha depois de analisar <code>term</code> joga o trabalho fora, e a seguinte começa do zero. Sem cache, o custo triplica a cada nível. O eixo vertical é logarítmico."
+     "caption": "Números medidos pelo app, executando a regra <code>expr ← term \"+\" expr / term \"-\" expr / term</code> com e sem cache. Cada alternativa que falha depois de analisar <code>term</code> joga o trabalho fora, e a seguinte começa do zero. Sem cache, o custo triplica a cada nível. O eixo vertical é logarítmico."
     },
     {
      "type": "proscons",
@@ -5050,7 +5050,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>Os trechos de JavaScript são esboços para leitura: mostram a forma de cada técnica e omitem lexer, tratamento de erros e casos de borda. Os diagramas interativos usam implementações reais, executadas nesta página.</p>",
+     "html": "<p>Os trechos de JavaScript são esboços para leitura: mostram a forma de cada técnica e omitem lexer, tratamento de erros e casos de borda. Os diagramas interativos usam implementações reais, executadas no próprio app.</p>",
      "note": true
     }
    ]
