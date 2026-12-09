@@ -100,6 +100,14 @@ Compila em release, monta `build/Parsers.app` e abre. Para abrir direto numa tel
 Rotas: `welcome`, `chapter:<id>` (ids em `Sources/Parsers/Catalog.swift`), `exercise:<id>`,
 `grammar`, `bench`, `library`. Sem `-route`, o app reabre na última tela.
 
+Dois argumentos ajudam a conferir uma tela: `-anchor <id>` rola o capítulo ou a biblioteca até
+uma seção ou um diagrama, e `-appearance` (`light`, `dark`, `light-hc` ou `dark-hc`) troca a
+aparência só daquela execução. Sem ele, o app segue a aparência do sistema.
+
+```bash
+./build.sh run -route chapter:lr -anchor demo-lr -appearance light
+```
+
 ## Testar
 
 ```bash

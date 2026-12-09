@@ -30,7 +30,7 @@ struct RecursiveDescentDemo: View {
                     DemoPanel {
                         PanelLabel("Tokens", note: "o anel marca o próximo")
                         TokenStrip(tokens: trace.tokens, position: current.pos, finished: current.type == .accept)
-                        PanelLabel("Pilha de chamadas", note: "o topo fica em cima")
+                        PanelLabel("Pilha de chamadas", note: "topo em cima")
                         CallStackView(frames: current.stack)
                         PanelLabel("Árvores já montadas")
                         TreeView(

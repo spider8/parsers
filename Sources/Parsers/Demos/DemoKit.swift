@@ -42,11 +42,15 @@ struct PanelLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Numa coluna estreita quem encolhe é a nota, nunca o nome do painel.
             LabelText(title)
+                .fixedSize()
             if let note {
                 Text(note)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
+                    .lineLimit(1)
+                    .help(note)
             }
         }
     }
