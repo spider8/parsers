@@ -21,8 +21,10 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   com o painel fechado.** Declarar o mesmo botão também na barra principal duplica o botão.
 - **`.inspector` aplicado dentro da coluna de detalhe fica embaixo da barra de ferramentas**, que
   vira uma faixa opaca atravessando a janela. Aplicado ao `NavigationSplitView`, o painel ocupa a
-  altura toda e ganha a sua parte da barra, como no app de referência. A linha sob a barra some
-  com `.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)`.
+  altura toda e ganha a sua parte da barra, como no app de referência.
+- **`.toolbarBackgroundVisibility(.hidden)` desliga o efeito de borda da rolagem.** Ele some com a
+  linha sob a barra, mas o texto de qualquer tela que rola passa nítido por baixo do caminho e
+  dos botões. Regra: não usar; o painel continua de altura total sem ele.
 - **`NSRulerView` vertical ganha uma borda rígida (`NSHardPocketView`) que o macOS 26 estica até
   o topo da janela.** Com a barra transparente, isso vira um fio subindo do editor. Recortar a
   régua não adianta, porque quem desenha é o sistema. Regra: a margem dos números de linha é uma
@@ -47,6 +49,13 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - **`@retroactive Identifiable` em `String` só para `.sheet(item:)` vaza para o módulo
   inteiro.** Regra: um tipo pequeno com `id`, privado à tela.
 
+## Conteúdo extraído
+
+- **Os textos vieram de duas páginas web e falavam de navegador, de editor que sublinha tipos e
+  de botões que o app não tem.** Regra: `guide.json` e `exercises.json` não se editam à mão; a
+  frase é trocada na lista `WEB_WORDING` do extrator (`tools/extract-*.mjs`), que falha se o
+  trecho original sumir da fonte.
+
 ## JSON do guia
 
 - **Número inteiro vem como `2.0` do JavaScript.** Trocar `".0"` por `""` estraga `10.05`.
@@ -61,7 +70,11 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 
 ## Testar no app aberto
 
-- Para abrir numa tela: `./build.sh run -route <rota>`.
+- Para abrir numa tela: `./build.sh run -route <rota>`; com `-anchor <id>` o capítulo ou a
+  biblioteca rola até uma seção ou um diagrama (`-route chapter:lr -anchor demo-lr`), e
+  `-appearance light|dark|light-hc|dark-hc` troca a aparência só daquela execução.
+- **`screencapture -l` da janela às vezes traz um retângulo cinza abaixo dela.** O app não tem
+  janela a mais (confira com `CGWindowListCopyWindowInfo`); é a captura. Repita a foto.
 - Com o app em segundo plano, `TextField` do SwiftUI nem sempre aceita texto por
   acessibilidade, e o texto pode cair na barra lateral, que navega por letra digitada. O
   `NSTextView` do editor aceita. Para conferir um laboratório, prefira os botões.
