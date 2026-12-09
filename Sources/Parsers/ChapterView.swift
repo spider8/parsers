@@ -11,18 +11,20 @@ struct ChapterView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                // Coluna de leitura centrada; figuras, código e diagramas saem dela para os dois lados.
+                VStack(spacing: 20) {
                     header.id("top")
                     ForEach(Array(chapter.blocks.enumerated()), id: \.offset) { _, block in
                         ChapterBlockView(block: block)
                             .id(anchor(of: block))
                     }
                     NextChapterButton(current: chapter.id)
+                        .frame(maxWidth: Theme.measure, alignment: .leading)
                         .padding(.top, 24)
                 }
-                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: Theme.pageWidth)
                 .padding(.horizontal, 44)
-                .padding(.top, 30)
+                .padding(.top, 34)
                 .padding(.bottom, 60)
                 .frame(maxWidth: .infinity)
             }
@@ -43,17 +45,15 @@ struct ChapterView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(chapter.eyebrow)
-                .font(Theme.label(10.5))
-                .tracking(1)
-                .foregroundStyle(Theme.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow(chapter.eyebrow, color: Catalog.item(for: .chapter(chapter.id))?.section.color ?? Theme.link)
             Text(chapter.title)
-                .font(.system(size: 30, weight: .semibold, design: .serif))
+                .font(Theme.pageTitle)
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.bottom, 6)
+        .frame(maxWidth: Theme.measure, alignment: .leading)
+        .padding(.bottom, 8)
     }
 
     private func anchor(of block: ChapterBlock) -> String? {
@@ -61,21 +61,29 @@ struct ChapterView: View {
     }
 }
 
-/// Largura confortável para ler texto corrido.
-private let measure: CGFloat = 680
-
 struct ChapterBlockView: View {
     let block: ChapterBlock
 
     var body: some View {
+        content.frame(maxWidth: isWide ? .infinity : Theme.measure, alignment: .leading)
+    }
+
+    /// Blocos que saem da coluna de leitura, como as figuras no app de referência.
+    private var isWide: Bool {
+        switch block {
+        case .code, .facts, .prosCons, .table, .columns, .grammarPair, .figure, .demo: true
+        case .prose, .heading, .uses, .glossary, .refs: false
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch block {
         case .prose(let html, let note):
             RichTextView(html: html, size: note ? 13 : 16, color: note ? Theme.secondary : Theme.prose)
-                .frame(maxWidth: measure, alignment: .leading)
         case .heading(let level, let text, _):
             if level <= 3 {
                 Text(text)
-                    .font(.system(size: 21, weight: .semibold, design: .serif))
+                    .font(Theme.sectionTitle)
                     .foregroundStyle(Theme.text)
                     .padding(.top, 18)
             } else {
@@ -90,7 +98,6 @@ struct ChapterBlockView: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: measure, alignment: .leading)
         case .code(let snippet):
             CodeBlock(snippet: snippet, size: 12.5)
         case .facts(let items):
@@ -129,10 +136,10 @@ struct FigureCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Text(title)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.text)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 11)
                 Divider().overlay(Theme.hairline)
             }
             content
@@ -140,9 +147,9 @@ struct FigureCard<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let caption {
                 Divider().overlay(Theme.hairline)
-                RichTextView(html: caption, size: 13, color: Theme.secondary)
+                RichTextView(html: caption, size: 12, color: Theme.secondary, design: .default)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 11)
             }
         }
         .card()
@@ -187,7 +194,7 @@ private struct FactsGrid: View {
                 VStack(alignment: .leading, spacing: 6) {
                     LabelText(item.term)
                     Text(RichText.plain(item.html))
-                        .font(.system(size: 12.5, design: .monospaced))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -218,7 +225,7 @@ private struct GlossaryList: View {
                 Divider().overlay(Theme.hairline).gridCellColumns(2)
             }
         }
-        .frame(maxWidth: measure + 120, alignment: .leading)
+        .frame(maxWidth: Theme.measure + 120, alignment: .leading)
     }
 }
 
@@ -328,7 +335,7 @@ private struct ColumnsView: View {
             ForEach(Array(columns.enumerated()), id: \.offset) { i, col in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(col.title)
-                        .font(.system(size: 15, weight: .bold, design: .serif))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.text)
                     RichTextView(html: col.html, size: 13.5, color: Theme.secondary)
                     VStack(alignment: .leading, spacing: 6) {
@@ -400,7 +407,7 @@ private struct ReferencesView: View {
                 }
             }
         }
-        .frame(maxWidth: measure, alignment: .leading)
+        .frame(maxWidth: Theme.measure, alignment: .leading)
     }
 }
 
@@ -417,7 +424,7 @@ private struct NextChapterButton: View {
                     VStack(alignment: .leading, spacing: 3) {
                         LabelText("Próximo")
                         Text(next.title)
-                            .font(.system(size: 16, weight: .semibold, design: .serif))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.text)
                     }
                     Spacer()
@@ -442,23 +449,7 @@ struct ChapterInspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 10) {
-                    LabelText("Nesta página")
-                    Button { nav.anchor = "top" } label: {
-                        Text(chapter.title).multilineTextAlignment(.leading)
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
-                    .foregroundStyle(Theme.text)
-                    ForEach(chapter.headings, id: \.anchor) { heading in
-                        Button { nav.anchor = heading.anchor } label: {
-                            Text(heading.text).multilineTextAlignment(.leading)
-                        }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 14, design: .serif))
-                        .foregroundStyle(Theme.prose)
-                    }
-                }
+                PageOutline(title: chapter.title, entries: chapter.headings.map { ($0.text, $0.anchor) }) { nav.anchor = $0 }
 
                 let demos = chapter.blocks.compactMap { if case .demo(let d) = $0 { d } else { nil } }
                 if !demos.isEmpty {

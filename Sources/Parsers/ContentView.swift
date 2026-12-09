@@ -13,15 +13,18 @@ struct ContentView: View {
         } detail: {
             DetailView(route: nav.route)
                 .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
-                .inspector(isPresented: Binding(get: { showInspector && !welcome }, set: { showInspector = $0 })) {
-                    InspectorView(route: nav.route)
-                        .inspectorColumnWidth(min: 280, ideal: 340, max: 460)
-                        .toolbar {
-                            if !welcome {
-                                ToolbarSpacer(.flexible)
-                                ToolbarItem(placement: .primaryAction) { inspectorToggle }
-                            }
-                        }
+        }
+        // Aplicado ao split view, e não ao detalhe, o painel vira uma coluna de altura total, com a
+        // sua parte da barra de ferramentas por cima, como no app de referência.
+        .inspector(isPresented: Binding(get: { showInspector && !welcome }, set: { showInspector = $0 })) {
+            InspectorView(route: nav.route)
+                .inspectorColumnWidth(min: 280, ideal: 340, max: 460)
+                .background { BehindWindowMaterial().ignoresSafeArea() }
+                .toolbar {
+                    if !welcome {
+                        ToolbarSpacer(.flexible)
+                        ToolbarItem(placement: .primaryAction) { inspectorToggle }
+                    }
                 }
         }
         .toolbar {
@@ -42,10 +45,15 @@ struct ContentView: View {
                 .sharedBackgroundVisibility(.hidden)
             }
         }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 
     private var inspectorToggle: some View {
-        Button { showInspector.toggle() } label: { Image(systemName: "book.pages") }
+        Button { showInspector.toggle() } label: {
+            Image(systemName: "book.pages")
+                .symbolVariant(showInspector ? .fill : .none)
+                .foregroundStyle(showInspector ? Color.accentColor : .primary)
+        }
             .help(showInspector ? "Esconder o texto" : "Mostrar o texto")
             .keyboardShortcut("0", modifiers: [.command, .option])
     }

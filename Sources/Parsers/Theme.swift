@@ -35,6 +35,14 @@ enum Theme {
     static let insetRadius: CGFloat = 10
 
     static let serif = Font.system(size: 15, design: .serif)
+    /// Título de página e de seção na fonte do sistema, como no app de referência; a serifa
+    /// fica para o texto corrido.
+    static let pageTitle = Font.system(size: 32, weight: .bold)
+    static let sectionTitle = Font.system(size: 21, weight: .bold)
+
+    /// Coluna de leitura e largura da página, onde cartões e figuras saem da coluna.
+    static let measure: CGFloat = 620
+    static let pageWidth: CGFloat = 800
     static let mono = Font.system(size: 12, design: .monospaced)
 
     /// Rótulo em caixa alta e monoespaçado ("TOKENS", "PASSO A PASSO").
@@ -73,9 +81,69 @@ struct LabelText: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(Theme.label())
-            .tracking(1.2)
+            .font(.system(size: 10.5, weight: .semibold))
+            .tracking(0.9)
             .foregroundStyle(color)
             .lineLimit(1)
+    }
+}
+
+/// A linha pequena acima do título da página, na cor da seção.
+struct Eyebrow: View {
+    let text: String
+    var color: Color = Theme.link
+
+    init(_ text: String, color: Color = Theme.link) {
+        self.text = text
+        self.color = color
+    }
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(1.1)
+            .foregroundStyle(color)
+    }
+}
+
+/// O índice "Nesta página" do painel de leitura.
+struct PageOutline: View {
+    let title: String
+    let entries: [(title: String, anchor: String)]
+    let go: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            LabelText("Nesta página")
+            entry(title, anchor: "top").fontWeight(.semibold).foregroundStyle(Theme.text)
+            ForEach(entries, id: \.anchor) { entry($0.title, anchor: $0.anchor) }
+        }
+    }
+
+    private func entry(_ text: String, anchor: String) -> some View {
+        Button { go(anchor) } label: {
+            Text(text).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 13))
+        .foregroundStyle(Theme.prose)
+    }
+}
+
+/// O vidro do painel de leitura: deixa a área de trabalho aparecer por trás da janela, como as
+/// barras laterais do sistema.
+struct BehindWindowMaterial: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .sidebar
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        view.material = material
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
     }
 }

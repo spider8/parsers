@@ -19,6 +19,13 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   `otool -l build/Parsers.app/Contents/MacOS/Parsers | grep -A4 LC_BUILD_VERSION`.
 - **Item de barra de ferramentas declarado dentro do `.inspector` fica no canto direito mesmo
   com o painel fechado.** Declarar o mesmo botão também na barra principal duplica o botão.
+- **`.inspector` aplicado dentro da coluna de detalhe fica embaixo da barra de ferramentas**, que
+  vira uma faixa opaca atravessando a janela. Aplicado ao `NavigationSplitView`, o painel ocupa a
+  altura toda e ganha a sua parte da barra, como no app de referência. A linha sob a barra some
+  com `.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)`.
+- **Cor fixa de fundo em trechos de código não serve no vidro.** `Theme.codeBackground` sobre o
+  painel translúcido vira um bloco escuro. Regra: fundos dentro do texto são brancos com
+  opacidade, que funcionam nos dois fundos.
 
 ## Estado salvo
 

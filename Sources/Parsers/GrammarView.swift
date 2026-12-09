@@ -12,13 +12,10 @@ struct GrammarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("CONSTRUA SEU PARSER")
-                        .font(Theme.label(10.5))
-                        .tracking(1)
-                        .foregroundStyle(Theme.secondary)
+                    Eyebrow("Construa seu parser", color: Catalog.item(for: .grammar)?.section.color ?? Theme.link)
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(CalcGrammar.fileName)
-                            .font(.system(size: 28, weight: .semibold, design: .monospaced))
+                            .font(Theme.pageTitle)
                             .foregroundStyle(Theme.text)
                         Text(app.grammarSummary)
                             .font(.system(size: 12.5))

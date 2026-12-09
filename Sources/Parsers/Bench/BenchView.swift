@@ -422,7 +422,7 @@ struct BenchInspector: View {
                 <p>A receita muda o caminho sem mudar o destino. Troque a técnica e a árvore final é a mesma; o que muda é a ordem em que os nós nascem. <a href="parsers://chapter/pratt">Pratt</a> e a descida recursiva constroem de cima para baixo; LR(1) monta as folhas primeiro.</p>
                 """)
                 Text("Lendo a árvore")
-                    .font(.system(size: 17, weight: .semibold, design: .serif))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .padding(.top, 4)
                 Text(reading)

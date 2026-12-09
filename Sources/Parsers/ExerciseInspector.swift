@@ -74,7 +74,7 @@ private struct HintsView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.warn.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.warn.opacity(0.1), in: .rect(cornerRadius: Theme.insetRadius))
             }
             HStack {
                 if shown < hints.count {

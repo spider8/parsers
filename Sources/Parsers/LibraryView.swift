@@ -35,7 +35,7 @@ struct LibraryView: View {
         let lib = app.library
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(spacing: 20) {
                     header.id("top")
 
                     heading(.ebnf)
@@ -87,18 +87,22 @@ struct LibraryView: View {
                     if (ts.check('kw', 'if')) return se();   // se() consome o 'if'
                     const nome = ts.expect('ident').value;
                     """, language: .typeScript)
-                    Text("ParseError").font(.system(size: 16, weight: .semibold, design: .serif)).foregroundStyle(Theme.text)
+                    Text("ParseError")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .frame(maxWidth: Theme.measure, alignment: .leading)
                     prose("É o único erro que conta como “rejeitar a entrada”; qualquer outro (TypeError, RangeError) aparece como bug do parser. Normalmente você não o cria à mão: <code>expect</code>, <code>expectEnd</code> e <code>error</code> já lançam com a posição certa. Crie direto com <code>throw new ParseError(msg, pos)</code> só fora de um cursor, como no interpretador da mini-linguagem.")
                     HStack(spacing: 14) {
                         Button("Código do TokenStream") { sourceKey = SourceKey(key: "TokenStream") }
                         Button("Código do ParseError") { sourceKey = SourceKey(key: "ParseError") }
                     }
                     .buttonStyle(.link)
+                    .frame(maxWidth: Theme.measure, alignment: .leading)
 
                     heading(.editor)
                     EditorNotes()
                 }
-                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: Theme.pageWidth)
                 .padding(.horizontal, 44)
                 .padding(.top, 30)
                 .padding(.bottom, 60)
@@ -117,31 +121,30 @@ struct LibraryView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("REFERÊNCIA")
-                .font(Theme.label(10.5))
-                .tracking(1)
-                .foregroundStyle(Theme.secondary)
+            Eyebrow("Referência", color: Catalog.item(for: .library)?.section.color ?? Theme.link)
             Text("Biblioteca do Scanner")
-                .font(.system(size: 30, weight: .semibold, design: .serif))
+                .font(Theme.pageTitle)
                 .foregroundStyle(Theme.text)
             prose("A mesma em todos os exercícios: a tradução da gramática para código e os métodos de <code>Scanner</code>, <code>TokenStream</code> e <code>ParseError</code>.")
             Button("Ver o código-fonte da biblioteca") { sourceKey = SourceKey(key: "Scanner") }
                 .buttonStyle(.link)
         }
-        .padding(.bottom, 6)
+        .frame(maxWidth: Theme.measure, alignment: .leading)
+        .padding(.bottom, 8)
     }
 
     private func heading(_ section: Section) -> some View {
         Text(section.title)
-            .font(.system(size: 21, weight: .semibold, design: .serif))
+            .font(Theme.sectionTitle)
             .foregroundStyle(Theme.text)
+            .frame(maxWidth: Theme.measure, alignment: .leading)
             .padding(.top, 18)
             .id(section.rawValue)
     }
 
     private func prose(_ html: String, note: Bool = false) -> some View {
         RichTextView(html: html, size: note ? 13 : 16, color: note ? Theme.secondary : Theme.prose)
-            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: Theme.measure, alignment: .leading)
     }
 }
 
@@ -511,20 +514,8 @@ struct LibraryInspector: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                LabelText("Nesta página")
-                Button { nav.anchor = "top" } label: { Text("Biblioteca do Scanner") }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
-                    .foregroundStyle(Theme.text)
-                ForEach(LibraryView.Section.allCases) { section in
-                    Button { nav.anchor = section.rawValue } label: { Text(section.title) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 14, design: .serif))
-                        .foregroundStyle(Theme.prose)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            PageOutline(title: "Biblioteca do Scanner", entries: LibraryView.Section.allCases.map { ($0.title, $0.rawValue) }) { nav.anchor = $0 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
     }
