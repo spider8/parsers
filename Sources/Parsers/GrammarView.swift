@@ -20,7 +20,7 @@ struct GrammarView: View {
                         Text(CalcGrammar.fileName)
                             .font(.system(size: 28, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Theme.text)
-                        Text(summary(analysis))
+                        Text(app.grammarSummary)
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.secondary)
                     }
@@ -63,13 +63,6 @@ struct GrammarView: View {
             .padding(.bottom, 60)
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private func summary(_ analysis: Result<GrammarAnalysis, any Error>) -> String {
-        guard case .success(let a) = analysis else { return "erro de sintaxe" }
-        let problems = a.leftRecursive.count + a.undefined.count + a.unreachable.count
-        let rules = a.rules.count == 1 ? "1 regra" : "\(a.rules.count) regras"
-        return problems == 0 ? rules + " · nada a corrigir" : rules + " · " + (problems == 1 ? "1 aviso" : "\(problems) avisos")
     }
 
     private func marks(_ analysis: Result<GrammarAnalysis, any Error>) -> [LineMark] {

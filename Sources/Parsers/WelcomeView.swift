@@ -29,6 +29,7 @@ struct WelcomeView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .ignoresSafeArea(edges: .top)
         .background(Self.canvas)
     }
 
@@ -57,10 +58,12 @@ struct WelcomeView: View {
                     .font(.system(size: 18, design: .serif).italic())
                     .foregroundStyle(Theme.prose)
             }
-            .offset(y: 30)
+            .offset(y: 40)
         }
-        .frame(height: 360)
+        .frame(height: 400)
         .clipped()
+        // Por baixo da barra lateral de vidro, a imagem continua espelhada e desfocada.
+        .backgroundExtensionEffect()
         .accessibilityElement(children: .combine)
     }
 

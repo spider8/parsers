@@ -161,6 +161,14 @@ final class AppModel {
         Result { try GrammarAnalysis(source: progress.grammar) }
     }
 
+    /// "5 regras · 2 avisos", para a barra lateral e a tela Gramática.
+    var grammarSummary: String {
+        guard case .success(let a) = grammarAnalysis else { return "erro de sintaxe" }
+        let problems = a.leftRecursive.count + a.undefined.count + a.unreachable.count
+        let rules = a.rules.count == 1 ? "1 regra" : "\(a.rules.count) regras"
+        return problems == 0 ? rules + " · nada a corrigir" : rules + " · " + (problems == 1 ? "1 aviso" : "\(problems) avisos")
+    }
+
     /// Nome da tela e da seção onde ela fica, para a barra de navegação e os recentes.
     func title(of route: Route) -> String {
         switch route {

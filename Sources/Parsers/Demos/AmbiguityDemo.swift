@@ -62,11 +62,8 @@ private struct ReadingView: View {
         VStack(spacing: 10) {
             TreeView(roots: [reading.tree])
             HStack(spacing: 6) {
-                Text(reading.text + " = ")
-                    .foregroundStyle(Theme.prose)
-                + Text(reading.value)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Theme.text)
+                let value = Text(reading.value).fontWeight(.bold).foregroundStyle(Theme.text)
+                Text("\(Text(reading.text + " = ").foregroundStyle(Theme.prose))\(value)")
                 if chosen {
                     Pill(text: "convenção", color: Theme.pass)
                 } else {

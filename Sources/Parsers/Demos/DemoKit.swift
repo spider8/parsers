@@ -389,10 +389,9 @@ struct ErrorCaret: View {
 
     var body: some View {
         let at = error.at ?? source.count
-        Text(source.isEmpty ? " " : source)
-            .foregroundStyle(Theme.text)
-        + Text("\n" + String(repeating: " ", count: at) + "^ " + RichText.plain(error.message))
+        let caret = Text("\n" + String(repeating: " ", count: at) + "^ " + RichText.plain(error.message))
             .foregroundStyle(Theme.fail)
+        Text("\(Text(source.isEmpty ? " " : source).foregroundStyle(Theme.text))\(caret)")
     }
 }
 

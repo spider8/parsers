@@ -4,7 +4,7 @@ App nativo de macOS para aprender parsers, do texto à árvore. Junta numa janel
 Parsers, os 19 exercícios do Playground de descida recursiva, a Biblioteca do Scanner e uma
 bancada que compara descida recursiva, Pratt e LR(1) na mesma expressão.
 
-SwiftUI, Swift 6 com concorrência estrita, macOS 15 ou mais novo.
+SwiftUI com o visual Liquid Glass, Swift 6 com concorrência estrita, macOS 26 ou mais novo.
 
 ## Rodar
 

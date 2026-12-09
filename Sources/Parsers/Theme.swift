@@ -24,6 +24,8 @@ enum Theme {
     static let panelRaised = Color(hex: 0x2A2A2D)
     static let hairline = Color.white.opacity(0.08)
     static let pass = Color(hex: 0x5BC98A)
+    /// O verde das marcas de lido e da barra de progresso do protótipo.
+    static let readMark = Color(hex: 0x2F9E4C)
     static let fail = Color(hex: 0xF0716B)
     static let warn = Color(hex: 0xF2B15C)
 

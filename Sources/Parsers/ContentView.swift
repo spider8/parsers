@@ -2,39 +2,52 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(Navigator.self) private var nav
-    @State private var showInspector = true
+    @AppStorage("showInspector") private var showInspector = true
 
     var body: some View {
+        // As Boas-vindas ocupam a janela toda, como no app de referência: sem painel de leitura
+        // e sem barra de navegação sobre a imagem. A preferência do painel não muda por isso.
+        let welcome = nav.route == .welcome
         NavigationSplitView {
             Sidebar()
         } detail: {
             DetailView(route: nav.route)
                 .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
-                .inspector(isPresented: $showInspector) {
+                .inspector(isPresented: Binding(get: { showInspector && !welcome }, set: { showInspector = $0 })) {
                     InspectorView(route: nav.route)
                         .inspectorColumnWidth(min: 280, ideal: 340, max: 460)
+                        .toolbar {
+                            if !welcome {
+                                ToolbarSpacer(.flexible)
+                                ToolbarItem(placement: .primaryAction) { inspectorToggle }
+                            }
+                        }
                 }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button { nav.goBack() } label: { Image(systemName: "chevron.left") }
-                    .disabled(!nav.canGoBack)
-                    .help("Voltar")
-                    .keyboardShortcut("[", modifiers: .command)
-                Button { nav.goForward() } label: { Image(systemName: "chevron.right") }
-                    .disabled(!nav.canGoForward)
-                    .help("Avançar")
-                    .keyboardShortcut("]", modifiers: .command)
-            }
-            ToolbarItem(placement: .navigation) {
-                Breadcrumb(route: nav.route)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { showInspector.toggle() } label: { Image(systemName: "sidebar.right") }
-                    .help(showInspector ? "Esconder o texto" : "Mostrar o texto")
-                    .keyboardShortcut("0", modifiers: [.command, .option])
+            if !welcome {
+                ToolbarItemGroup(placement: .navigation) {
+                    Button { nav.goBack() } label: { Image(systemName: "chevron.left") }
+                        .disabled(!nav.canGoBack)
+                        .help("Voltar")
+                        .keyboardShortcut("[", modifiers: .command)
+                    Button { nav.goForward() } label: { Image(systemName: "chevron.right") }
+                        .disabled(!nav.canGoForward)
+                        .help("Avançar")
+                        .keyboardShortcut("]", modifiers: .command)
+                }
+                ToolbarItem(placement: .navigation) {
+                    Breadcrumb(route: nav.route)
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
+    }
+
+    private var inspectorToggle: some View {
+        Button { showInspector.toggle() } label: { Image(systemName: "book.pages") }
+            .help(showInspector ? "Esconder o texto" : "Mostrar o texto")
+            .keyboardShortcut("0", modifiers: [.command, .option])
     }
 }
 
@@ -49,9 +62,27 @@ private struct Breadcrumb: View {
                 Image(systemName: "chevron.compact.right").foregroundStyle(Theme.tertiary)
             }
             Text(title).fontWeight(.semibold)
+            if let position {
+                Text(position).foregroundStyle(Theme.tertiary).monospacedDigit()
+            }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 13))
         .lineLimit(1)
+        .padding(.horizontal, 6)
+    }
+
+    /// "7 de 15": onde a página está na trilha de capítulos ou de exercícios.
+    private var position: String? {
+        switch route {
+        case .chapter:
+            let chapters = Catalog.chapters
+            return chapters.firstIndex { $0.route == route }.map { "\($0 + 1) de \(chapters.count)" }
+        case .exercise(let id):
+            let all = app.book.exercises
+            return all.firstIndex { $0.id == id }.map { "\($0 + 1) de \(all.count)" }
+        default:
+            return nil
+        }
     }
 
     private var parent: String? { app.section(of: route) }

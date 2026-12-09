@@ -10,6 +10,16 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   com as cores do tema escuro. Só figuras estáticas, sem `id`, passam por isso; as que têm
   `id` são diagramas interativos e viram views.
 
+## Visual do macOS
+
+- **O SwiftPM grava a versão mínima do pacote como versão do SDK no executável.** Com
+  `.macOS(.v15)`, o binário dizia "sdk 15.0" mesmo compilado com o Xcode novo, e o AppKit rodava
+  o app no modo de compatibilidade: sem Liquid Glass, barra lateral colada na borda, seleção
+  azul. Regra: o pacote mira macOS 26, e quem duvidar confere com
+  `otool -l build/Parsers.app/Contents/MacOS/Parsers | grep -A4 LC_BUILD_VERSION`.
+- **Item de barra de ferramentas declarado dentro do `.inspector` fica no canto direito mesmo
+  com o painel fechado.** Declarar o mesmo botão também na barra principal duplica o botão.
+
 ## Estado salvo
 
 - **`Codable` sintetizado exige todas as chaves, mesmo as que têm valor padrão.** Um campo novo

@@ -7,38 +7,37 @@ struct Sidebar: View {
     @State private var openModules: Set<Int> = [0]
 
     var body: some View {
-        VStack(spacing: 0) {
-            List(selection: Binding(get: { nav.route }, set: { if let r = $0 { nav.go(r) } })) {
-                NavigationLink(value: Route.welcome) {
-                    Label("Boas-vindas", systemImage: "sparkles")
-                }
+        List(selection: Binding(get: { nav.route }, set: { if let r = $0 { nav.go(r) } })) {
+            NavigationLink(value: Route.welcome) {
+                Label("Boas-vindas", systemImage: "sparkles")
+            }
 
-                ForEach(Catalog.readingSections) { section in
-                    SidebarSection(section: section)
-                }
+            ForEach(Catalog.readingSections) { section in
+                SidebarSection(section: section)
+            }
 
-                Section("Exercícios") {
-                    ForEach(app.book.modules.indices, id: \.self) { m in
-                        DisclosureGroup(isExpanded: moduleBinding(m)) {
-                            ForEach(app.book.exercises(inModule: m)) { ex in
-                                NavigationLink(value: Route.exercise(ex.id)) {
-                                    ExerciseRow(exercise: ex, progress: app.progress.progress(ex.id))
-                                }
+            Section("Exercícios") {
+                ForEach(app.book.modules.indices, id: \.self) { m in
+                    DisclosureGroup(isExpanded: moduleBinding(m)) {
+                        ForEach(app.book.exercises(inModule: m)) { ex in
+                            NavigationLink(value: Route.exercise(ex.id)) {
+                                ExerciseRow(exercise: ex, progress: app.progress.progress(ex.id))
                             }
-                        } label: {
-                            ModuleLabel(index: m, title: app.book.modules[m], exercises: app.book.exercises(inModule: m))
                         }
+                    } label: {
+                        ModuleLabel(index: m, title: app.book.modules[m], exercises: app.book.exercises(inModule: m))
                     }
                 }
-
-                ForEach(Catalog.toolSections) { section in
-                    SidebarSection(section: section)
-                }
             }
-            .listStyle(.sidebar)
 
-            ProgressFooter(value: app.overallProgress)
+            ForEach(Catalog.toolSections) { section in
+                SidebarSection(section: section)
+                }
         }
+        .listStyle(.sidebar)
+        .scrollIndicators(.never)
+        .safeAreaInset(edge: .top, spacing: 4) { GrammarHeader() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ProgressFooter(value: app.overallProgress) }
         .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 340)
         .onChange(of: nav.route, initial: true) { _, route in
             if case .exercise(let id) = route, let ex = app.book.exercise(id: id) { openModules.insert(ex.module) }
@@ -63,9 +62,9 @@ private struct SidebarSection: View {
                             Text(item.title)
                             Spacer(minLength: 4)
                             if case .chapter(let id) = item.route, app.progress.state.visitedChapters.contains(id) {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Theme.secondary)
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white, Theme.readMark)
                                     .help("Lido")
                             }
                         }
@@ -115,19 +114,60 @@ private struct ExerciseRow: View {
     }
 }
 
+/// O arquivo da bancada no topo da barra lateral, como o projeto no app de referência.
+private struct GrammarHeader: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Navigator.self) private var nav
+
+    var body: some View {
+        Button { nav.go(.grammar) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "curlybraces")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color(hex: 0x4A8CF7).gradient, in: RoundedRectangle(cornerRadius: 7))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(CalcGrammar.fileName).font(.system(size: 13, weight: .semibold))
+                    Text(app.grammarSummary).font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .help("Abrir a gramática da bancada")
+    }
+}
+
 private struct ProgressFooter: View {
     let value: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Progresso").font(.system(size: 11, weight: .medium))
-                Spacer()
-                Text("\(Int((value * 100).rounded()))%").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondary)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("Progresso")
+                    Spacer()
+                    Text("\(Int((value * 100).rounded()))%").monospacedDigit()
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color(hex: 0xC8C8CC))
+                ProgressView(value: value)
+                    .progressViewStyle(.linear)
+                    .tint(Theme.readMark)
             }
-            ProgressView(value: value).tint(Theme.pass)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
+        .background(.thickMaterial)
+        .overlay(alignment: .top) { Divider() }
     }
 }
