@@ -126,6 +126,11 @@ public struct GuideParseError: Decodable, Sendable, Hashable {
     public let message: String
     /// Posição na entrada, em caracteres; nil quando o erro não aponta um token.
     public let at: Int?
+
+    public init(message: String, at: Int?) {
+        self.message = message
+        self.at = at
+    }
 }
 
 /// Um nó das árvores que o motor monta. `kind` dá a cor: num, id, op, punct, nt, err, eof.

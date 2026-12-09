@@ -1,0 +1,93 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-09T22:20:00Z"
+ },
+ "title": "Parsers e SQL — apps nativos de macOS",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Parsers · Boas-vindas",
+   "radius": 12,
+   "is_interactive": true
+  },
+  "ParsersPratt.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Parsers · Capítulo (Pratt)",
+   "radius": 12,
+   "is_interactive": true
+  },
+  "ParsersBancada.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Parsers · Bancada de parsing",
+   "radius": 12,
+   "is_interactive": true
+  },
+  "SqlModeloRelacional.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "SQL a fundo · Capítulo (modelo relacional)",
+   "radius": 12,
+   "is_interactive": true
+  },
+  "SqlPlano.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "SQL a fundo · Plano de execução",
+   "radius": 12,
+   "is_interactive": true
+  },
+  "SqlConcorrencia.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "SQL a fundo · Lab de concorrência",
+   "radius": 12,
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "ParsersPratt.dc.html",
+  "ParsersBancada.dc.html",
+  "SqlModeloRelacional.dc.html",
+  "SqlPlano.dc.html",
+  "SqlConcorrencia.dc.html"
+ ],
+ "notes": {
+  "t-parsers": {
+   "x": 0,
+   "y": -300,
+   "text": "Parsers — do texto à árvore",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "t-sql": {
+   "x": 0,
+   "y": 1020,
+   "text": "SQL a fundo",
+   "kind": "title1",
+   "maxW": 4480
+  }
+ },
+ "designSystems": []
+}

@@ -28,15 +28,18 @@ public struct TreeLayout: Sendable {
     public let size: CGSize
     public let nodeHeight: CGFloat
 
-    public init(roots: [GuideTree], charWidth: CGFloat = 7.9, gapX: CGFloat = 12, gapY: CGFloat = 22, rootGap: CGFloat = 22) {
+    public init(
+        roots: [GuideTree], charWidth: CGFloat = 7.9, gapX: CGFloat = 12, gapY: CGFloat = 22, rootGap: CGFloat = 22,
+        minNodeWidth: CGFloat = 30, nodeHeight: CGFloat? = nil
+    ) {
         let padX: CGFloat = 11
         func anyTag(_ t: GuideTree) -> Bool { t.tag != nil || t.children.contains(where: anyTag) }
-        let h: CGFloat = roots.contains(where: anyTag) ? 42 : 28
+        let h: CGFloat = nodeHeight ?? (roots.contains(where: anyTag) ? 42 : 28)
 
         func width(_ t: GuideTree) -> CGFloat {
             let label = CGFloat(t.label.count) * charWidth
             let tag = CGFloat(t.tag?.count ?? 0) * 6.3
-            return max(30, max(label, tag) + 2 * padX)
+            return max(minNodeWidth, max(label, tag) + 2 * padX)
         }
 
         struct Info { var w: CGFloat; var cw: CGFloat; var span: CGFloat; var cx: CGFloat = 0; var y: CGFloat = 0 }
@@ -92,7 +95,7 @@ public struct TreeLayout: Sendable {
         }
         self.nodes = nodes
         self.edges = edges
-        nodeHeight = h
+        self.nodeHeight = h
         size = roots.isEmpty ? .zero : CGSize(width: left - rootGap, height: CGFloat(maxDepth + 1) * h + CGFloat(maxDepth) * gapY)
     }
 }

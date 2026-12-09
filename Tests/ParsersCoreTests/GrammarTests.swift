@@ -42,3 +42,20 @@ import Testing
     #expect(d.size.width <= 440)
     #expect(d.boxes.count == 30)
 }
+
+@Test func calcGrammarIsLeftRecursiveInExprAndTermo() throws {
+    let analysis = try GrammarAnalysis(source: CalcGrammar.source)
+    #expect(analysis.rules.count == 5)
+    #expect(analysis.leftRecursive == ["expr", "termo"])
+    #expect(analysis.undefined.isEmpty)
+    #expect(analysis.unreachable.isEmpty)
+}
+
+@Test func leftRecursionThroughNullablePrefixAndIndirection() throws {
+    let indirect = try GrammarAnalysis(source: "a = b \"x\" ; b = [ \"y\" ] a | \"z\" ;")
+    #expect(indirect.leftRecursive == ["a", "b"])
+    let loop = try GrammarAnalysis(source: "lista = item { \",\" item } ; item = \"n\" ; solta = \"s\" ; ")
+    #expect(loop.leftRecursive.isEmpty)
+    #expect(loop.unreachable == ["solta"])
+    #expect(try GrammarAnalysis(source: "a = b ;").undefined == ["b"])
+}

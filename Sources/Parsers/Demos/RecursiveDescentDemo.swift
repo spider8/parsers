@@ -64,7 +64,7 @@ struct CallStackView: View {
             ForEach(Array(frames.enumerated().reversed()), id: \.offset) { i, frame in
                 let top = i == frames.count - 1
                 HStack {
-                    Text(frame + "()").fontWeight(.semibold)
+                    Text(frame.contains("(") ? frame : frame + "()").fontWeight(.semibold)
                     Spacer()
                     Text("nível \(i + 1)").font(.system(size: 10)).foregroundStyle(Theme.secondary)
                 }
