@@ -15,7 +15,6 @@ struct ExerciseView: View {
         VStack(spacing: 0) {
             ExerciseHeader(session: session)
             Divider().overlay(Theme.hairline)
-            actionBar
             VSplitView {
                 CodeEditor(text: $session.code, marks: session.marks, focusLine: focusLine, revealLine: revealLine)
                     .frame(minHeight: 180)
@@ -24,6 +23,7 @@ struct ExerciseView: View {
                     .frame(minHeight: 200)
             }
         }
+        .toolbar { actions }
         .overlay(alignment: .top) {
             if session.justSolved { SolvedBanner().padding(.top, 70).transition(.move(edge: .top).combined(with: .opacity)) }
         }
@@ -50,30 +50,26 @@ struct ExerciseView: View {
     private var focusLine: Int? { tab == .tryIt ? traceFocusLine : nil }
     @State private var traceFocusLine: Int?
 
-    private var actionBar: some View {
-        HStack(spacing: 10) {
-            Button { session.runTests() } label: {
-                Label("Rodar testes", systemImage: "play.fill")
-            }
-            .keyboardShortcut(.return, modifiers: .command)
-            .buttonStyle(.borderedProminent)
-            .help("Rodar todos os testes (⌘↩)")
-
-            Toggle("Rodar ao editar", isOn: Binding(get: { app.progress.autoRun }, set: { app.progress.autoRun = $0 }))
-                .toggleStyle(.checkbox)
-                .font(.system(size: 12))
-
-            Spacer()
-
+    @ToolbarContentBuilder
+    private var actions: some ToolbarContent {
+        ToolbarSpacer(.flexible, placement: .primaryAction)
+        ToolbarItemGroup(placement: .primaryAction) {
             Button { session.resetToStarter() } label: { Label("Recomeçar", systemImage: "arrow.counterclockwise") }
                 .help("Voltar ao código inicial (dá para desfazer com ⌘Z)")
             Button {
                 if session.progress.solved || session.progress.sawSolution { openSolution() } else { confirmSolution = true }
             } label: { Label("Solução", systemImage: "eye") }
+                .help("Ver a solução")
         }
-        .controlSize(.regular)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            Button { session.runTests() } label: {
+                Label("Rodar testes", systemImage: "play.fill").labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.glassProminent)
+            .keyboardShortcut(.return, modifiers: .command)
+            .help("Rodar todos os testes (⌘↩)")
+        }
     }
 
     private func openSolution() {
@@ -83,16 +79,26 @@ struct ExerciseView: View {
 
     private var bottomPanel: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                TabButton(title: "Testes", badge: testsBadge, selected: tab == .tests) { tab = .tests }
-                TabButton(title: "Experimentar", badge: nil, selected: tab == .tryIt) { tab = .tryIt }
-                TabButton(title: "Console", badge: logCount > 0 ? "\(logCount)" : nil, selected: tab == .console) { tab = .console }
+            HStack(spacing: 12) {
+                Picker("Painel", selection: $tab) {
+                    Text("Testes  \(testsBadge)").monospacedDigit().tag(BottomTab.tests)
+                    Text("Experimentar").tag(BottomTab.tryIt)
+                    Text(logCount > 0 ? "Console  \(logCount)" : "Console").monospacedDigit().tag(BottomTab.console)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
                 Spacer()
                 if session.running { ProgressView().controlSize(.small) }
+                Toggle("Rodar ao editar", isOn: Binding(get: { app.progress.autoRun }, set: { app.progress.autoRun = $0 }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondary)
+                    .help("Roda os testes a cada mudança no código")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Theme.panelRaised.opacity(0.6))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
             Divider().overlay(Theme.hairline)
             switch tab {
             case .tests:
@@ -115,35 +121,6 @@ struct ExerciseView: View {
 
     private var logCount: Int {
         session.results.compactMap { $0 }.reduce(0) { $0 + $1.logs.count } + (session.trace?.logs.count ?? 0)
-    }
-}
-
-private struct TabButton: View {
-    let title: String
-    let badge: String?
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                if let badge {
-                    Text(badge)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Theme.codeBackground, in: Capsule())
-                }
-            }
-            .font(.system(size: 12, weight: selected ? .semibold : .regular))
-            .foregroundStyle(selected ? Theme.text : Theme.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(selected ? Color.white.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -212,9 +189,7 @@ private struct SolvedBanner: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.pass.opacity(0.4)))
-        .shadow(radius: 12, y: 4)
+        .glassEffect(.regular.tint(Theme.pass.opacity(0.2)), in: Capsule())
     }
 }
 

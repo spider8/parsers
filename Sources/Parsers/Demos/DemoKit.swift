@@ -270,23 +270,27 @@ struct StepperBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Button { go(0) } label: { Image(systemName: "backward.end.fill") }
-                    .help("Voltar ao início")
-                    .accessibilityLabel("Voltar ao início")
-                    .disabled(index == 0)
-                Button { go(index - 1) } label: { Image(systemName: "backward.frame.fill") }
-                    .help("Passo anterior")
-                    .accessibilityLabel("Passo anterior")
-                    .disabled(index == 0)
+            HStack(spacing: 10) {
                 Button { togglePlay() } label: {
                     Label(playing ? "Pausar" : "Reproduzir", systemImage: playing ? "pause.fill" : "play.fill")
+                        .frame(minWidth: 82)
                 }
                 .buttonStyle(.borderedProminent)
-                Button { go(index + 1) } label: { Image(systemName: "forward.frame.fill") }
-                    .help("Próximo passo")
-                    .accessibilityLabel("Próximo passo")
-                    .disabled(index >= count - 1)
+                ControlGroup {
+                    Button { go(0) } label: { Image(systemName: "backward.end.fill") }
+                        .help("Voltar ao início")
+                        .accessibilityLabel("Voltar ao início")
+                        .disabled(index == 0)
+                    Button { go(index - 1) } label: { Image(systemName: "backward.frame.fill") }
+                        .help("Passo anterior")
+                        .accessibilityLabel("Passo anterior")
+                        .disabled(index == 0)
+                    Button { go(index + 1) } label: { Image(systemName: "forward.frame.fill") }
+                        .help("Próximo passo")
+                        .accessibilityLabel("Próximo passo")
+                        .disabled(index >= count - 1)
+                }
+                .fixedSize()
                 Slider(
                     value: Binding(get: { Double(index) }, set: { playing = false; index = Int($0.rounded()) }),
                     in: 0...Double(max(1, count - 1)),
@@ -309,7 +313,7 @@ struct StepperBar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+            .background(.fill.quinary, in: RoundedRectangle(cornerRadius: 10))
         }
         .task(id: playing) {
             guard playing else { return }
@@ -354,10 +358,10 @@ struct DemoInput: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 15, design: .monospaced))
                 .foregroundStyle(Theme.text)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.hairline))
+                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
                 .autocorrectionDisabled()
                 .accessibilityLabel(label)
         }
@@ -371,13 +375,10 @@ struct ChipStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 11.5, design: .monospaced))
             .foregroundStyle(selected ? Theme.text : Theme.secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(
-                selected ? Theme.link.opacity(0.18) : Color.white.opacity(configuration.isPressed ? 0.1 : 0.04),
-                in: Capsule()
-            )
-            .overlay(Capsule().strokeBorder(selected ? Theme.link.opacity(0.6) : Theme.hairline))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(selected ? AnyShapeStyle(Theme.link.opacity(0.28)) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
     }
 }
@@ -402,8 +403,8 @@ extension ErrorCaret {
             .textSelection(.enabled)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.fail.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.fail.opacity(0.4)))
+            .background(Theme.fail.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.fail.opacity(0.4)))
     }
 }
 
@@ -415,6 +416,6 @@ struct DemoPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
     }
 }

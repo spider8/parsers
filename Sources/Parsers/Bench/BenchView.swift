@@ -61,8 +61,8 @@ struct BenchView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color(hex: 0x20232D), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0x2E3444)))
+            .background(Color(hex: 0x20232D), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0x2E3444)))
         }
     }
 }
@@ -156,8 +156,8 @@ private struct Blueprint: View {
                 ctx.stroke(grid, with: .color(.white.opacity(0.035)), lineWidth: 1)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Blue.border))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Blue.border))
     }
 
     private var previousCreated: Int {
@@ -383,19 +383,12 @@ private struct RecipePanel: View {
             }
             Divider()
             row("Lookahead", "Tokens espiados antes de decidir") {
-                HStack(spacing: 6) {
-                    Button { options.lookahead -= 1 } label: { Image(systemName: "minus") }
-                        .disabled(options.lookahead <= 1)
-                        .accessibilityLabel("Diminuir lookahead")
+                HStack(spacing: 8) {
                     Text("\(options.lookahead)")
-                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                        .frame(minWidth: 44)
-                    Button { options.lookahead += 1 } label: { Image(systemName: "plus") }
-                        .disabled(options.lookahead >= 3)
-                        .accessibilityLabel("Aumentar lookahead")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    Stepper("Lookahead", value: $options.lookahead, in: 1...3)
+                        .accessibilityValue("\(options.lookahead) tokens")
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
             }
         }
         .controlSize(.small)
