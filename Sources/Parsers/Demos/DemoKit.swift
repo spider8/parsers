@@ -1,0 +1,418 @@
+import ParsersCore
+import SwiftUI
+
+// Peças comuns aos diagramas do guia: fichas de token, árvores, controle de passos e entradas.
+
+/// Cor de cada categoria de nó ou token, como as classes k-* do guia.
+enum KindColor {
+    static func of(_ kind: String) -> Color {
+        switch kind {
+        case "num": TokenPalette.number
+        case "op": TokenPalette.op
+        case "id": TokenPalette.identifier
+        case "kw": TokenPalette.keyword
+        case "nt": TokenPalette.nonterminal
+        case "punct": TokenPalette.punctuation
+        case "err", "bad": Theme.fail
+        default: Theme.secondary
+        }
+    }
+
+    static func of(_ token: GuideToken) -> Color {
+        switch token.type {
+        case .num: TokenPalette.number
+        case .op: TokenPalette.op
+        case .id: TokenPalette.identifier
+        case .lparen, .rparen: TokenPalette.punctuation
+        case .bad: Theme.fail
+        case .eof: Theme.secondary
+        }
+    }
+}
+
+/// Rótulo de painel: caixa alta, com um comentário opcional mais apagado.
+struct PanelLabel: View {
+    let title: String
+    var note: String?
+
+    init(_ title: String, note: String? = nil) {
+        self.title = title
+        self.note = note
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            LabelText(title)
+            if let note {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+        }
+    }
+}
+
+struct TokenChip: View {
+    enum State { case normal, done, current }
+
+    let text: String
+    let caption: String
+    let color: Color
+    var state: State = .normal
+
+    init(_ token: GuideToken, caption: String? = nil, state: State = .normal) {
+        text = token.display
+        self.caption = caption ?? token.kindLabel
+        color = KindColor.of(token)
+        self.state = state
+    }
+
+    init(text: String, caption: String, color: Color, state: State = .normal) {
+        self.text = text
+        self.caption = caption
+        self.color = color
+        self.state = state
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(text)
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+            Text(caption)
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .opacity(0.85)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(color.opacity(0.55)))
+        .overlay {
+            if state == .current {
+                RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.link, lineWidth: 2).padding(-3)
+            }
+        }
+        .opacity(state == .done ? 0.38 : 1)
+    }
+}
+
+/// Os tokens de uma entrada, com os já consumidos apagados e o próximo marcado.
+struct TokenStrip: View {
+    let tokens: [GuideToken]
+    var position: Int?
+    var finished = false
+    var caption: (Int, GuideToken) -> String? = { _, _ in nil }
+
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(Array(tokens.enumerated()), id: \.offset) { i, token in
+                TokenChip(token, caption: caption(i, token), state: state(i))
+            }
+        }
+        .frame(minHeight: 40, alignment: .topLeading)
+        .animation(.easeOut(duration: 0.15), value: position)
+    }
+
+    private func state(_ i: Int) -> TokenChip.State {
+        guard let position else { return .normal }
+        if finished || i < position { return .done }
+        return i == position ? .current : .normal
+    }
+}
+
+/// Dispõe as filhas em linhas, quebrando quando a largura acaba.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for i in row.indices {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = [Row()]
+        for i in subviews.indices {
+            let size = subviews[i].sizeThatFits(.unspecified)
+            let extra = rows[rows.count - 1].indices.isEmpty ? size.width : size.width + spacing
+            if rows[rows.count - 1].width + extra > width, !rows[rows.count - 1].indices.isEmpty {
+                rows.append(Row())
+            }
+            let gap: CGFloat = rows[rows.count - 1].indices.isEmpty ? 0 : spacing
+            rows[rows.count - 1].indices.append(i)
+            rows[rows.count - 1].width += size.width + gap
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+        }
+        return rows
+    }
+}
+
+/// Uma floresta desenhada como no guia: caixas coloridas pelo tipo do nó, ligadas por arestas.
+struct TreeView: View {
+    let roots: [GuideTree]
+    var fresh: Set<Int> = []
+    var empty = "nenhum nó ainda"
+    var minHeight: CGFloat = 60
+
+    var body: some View {
+        let layout = TreeLayout(roots: roots)
+        let pad: CGFloat = 11
+        Group {
+            if roots.isEmpty {
+                Text(empty)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    ZStack(alignment: .topLeading) {
+                        Canvas { ctx, _ in
+                            for edge in layout.edges {
+                                var path = Path()
+                                path.move(to: edge.from)
+                                path.addLine(to: edge.to)
+                                ctx.stroke(
+                                    path,
+                                    with: .color(Color(hex: 0x445068)),
+                                    style: StrokeStyle(lineWidth: 1.4, dash: edge.dashed ? [4, 3] : [])
+                                )
+                            }
+                        }
+                        ForEach(layout.nodes) { node in
+                            TreeNodeBox(node: node, fresh: fresh.contains(node.id))
+                                .offset(x: node.frame.minX, y: node.frame.minY)
+                        }
+                    }
+                    .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
+                    .padding(pad)
+                    .frame(maxWidth: .infinity)
+                }
+                .defaultScrollAnchor(.center)
+            }
+        }
+        .frame(minHeight: minHeight)
+        .animation(.easeOut(duration: 0.2), value: roots)
+    }
+}
+
+private struct TreeNodeBox: View {
+    let node: TreeLayout.Node
+    let fresh: Bool
+
+    var body: some View {
+        let t = node.tree
+        let color = KindColor.of(t.kind)
+        let ghost = t.cls == "is-ghost" || t.cls == "is-dim"
+        VStack(spacing: 2) {
+            if let tag = t.tag {
+                Text(tag)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Theme.secondary)
+            }
+            Text(t.label)
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(color)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .frame(width: node.width, height: node.height)
+        .background(
+            Color(hex: 0x141A26).mix(with: color, by: fresh ? 0.28 : ghost ? 0.05 : 0.09),
+            in: RoundedRectangle(cornerRadius: 5)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(color, style: StrokeStyle(lineWidth: fresh ? 2.4 : 1.3, dash: ghost ? [4, 3] : []))
+        )
+        .overlay(alignment: .topLeading) {
+            if let badge = t.badge {
+                Text("\(badge)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(hex: 0x0C1018))
+                    .frame(width: 18, height: 18)
+                    .background(Theme.text, in: Circle())
+                    .offset(x: -9, y: -9)
+            }
+        }
+        .opacity(t.cls == "is-hidden" ? 0.1 : t.cls == "is-dim" ? 0.6 : 1)
+        .scaleEffect(fresh ? 1.04 : 1)
+    }
+}
+
+/// Os botões de passo do guia: início, anterior, reproduzir, próximo, régua e contagem, com a
+/// mensagem do passo embaixo.
+struct StepperBar: View {
+    @Binding var index: Int
+    let count: Int
+    let message: String
+    var kind: StepKind = .other
+
+    @State private var playing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Button { go(0) } label: { Image(systemName: "backward.end.fill") }
+                    .help("Voltar ao início")
+                    .accessibilityLabel("Voltar ao início")
+                    .disabled(index == 0)
+                Button { go(index - 1) } label: { Image(systemName: "backward.frame.fill") }
+                    .help("Passo anterior")
+                    .accessibilityLabel("Passo anterior")
+                    .disabled(index == 0)
+                Button { togglePlay() } label: {
+                    Label(playing ? "Pausar" : "Reproduzir", systemImage: playing ? "pause.fill" : "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                Button { go(index + 1) } label: { Image(systemName: "forward.frame.fill") }
+                    .help("Próximo passo")
+                    .accessibilityLabel("Próximo passo")
+                    .disabled(index >= count - 1)
+                Slider(
+                    value: Binding(get: { Double(index) }, set: { playing = false; index = Int($0.rounded()) }),
+                    in: 0...Double(max(1, count - 1)),
+                    step: 1
+                )
+                .disabled(count < 2)
+                Text("\(min(index + 1, count)) / \(count)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(minWidth: 52, alignment: .trailing)
+            }
+            .controlSize(.small)
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(kind == .error ? "✗" : kind == .accept ? "✓" : "▸")
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundStyle(kind == .error ? Theme.fail : kind == .accept ? Theme.pass : Theme.link)
+                RichTextView(html: message, size: 14)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+        }
+        .task(id: playing) {
+            guard playing else { return }
+            if index >= count - 1 { index = 0 }
+            while playing, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(1150))
+                guard playing, !Task.isCancelled else { break }
+                if index >= count - 1 { playing = false } else { index += 1 }
+            }
+        }
+        .onChange(of: count) { playing = false }
+    }
+
+    private func go(_ i: Int) {
+        playing = false
+        index = max(0, min(count - 1, i))
+    }
+
+    private func togglePlay() {
+        playing.toggle()
+    }
+}
+
+/// Campo de entrada dos diagramas, monoespaçado, com exemplos prontos ao lado.
+struct DemoInput: View {
+    @Binding var text: String
+    var presets: [String] = []
+    var label = "Entrada"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !presets.isEmpty {
+                HStack(spacing: 6) {
+                    LabelText("entrada")
+                    ForEach(presets, id: \.self) { preset in
+                        Button(preset) { text = preset }
+                            .buttonStyle(ChipStyle(selected: preset == text))
+                    }
+                }
+            }
+            TextField(label, text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15, design: .monospaced))
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.hairline))
+                .autocorrectionDisabled()
+                .accessibilityLabel(label)
+        }
+    }
+}
+
+struct ChipStyle: ButtonStyle {
+    var selected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11.5, design: .monospaced))
+            .foregroundStyle(selected ? Theme.text : Theme.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                selected ? Theme.link.opacity(0.18) : Color.white.opacity(configuration.isPressed ? 0.1 : 0.04),
+                in: Capsule()
+            )
+            .overlay(Capsule().strokeBorder(selected ? Theme.link.opacity(0.6) : Theme.hairline))
+            .contentShape(Capsule())
+    }
+}
+
+/// A entrada com um ^ embaixo de onde o parser parou, e a mensagem.
+struct ErrorCaret: View {
+    let source: String
+    let error: GuideParseError
+
+    var body: some View {
+        let at = error.at ?? source.count
+        Text(source.isEmpty ? " " : source)
+            .foregroundStyle(Theme.text)
+        + Text("\n" + String(repeating: " ", count: at) + "^ " + RichText.plain(error.message))
+            .foregroundStyle(Theme.fail)
+    }
+}
+
+extension ErrorCaret {
+    func styled() -> some View {
+        self
+            .font(.system(size: 13, design: .monospaced))
+            .textSelection(.enabled)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.fail.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.fail.opacity(0.4)))
+    }
+}
+
+/// Um painel dentro de um diagrama.
+struct DemoPanel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) { content }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+    }
+}

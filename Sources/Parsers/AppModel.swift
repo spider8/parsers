@@ -90,6 +90,7 @@ final class ProgressStore {
 final class AppModel {
     let book: ExerciseBook
     let guide: Guide
+    let engine: GuideEngine
     let sources: RuntimeSources
     let runner: ExerciseRunner
     let progress = ProgressStore()
@@ -100,6 +101,7 @@ final class AppModel {
         do {
             book = try ExerciseBook.load(from: dir)
             guide = try Guide.load(from: dir)
+            engine = try GuideEngine(directory: dir)
             sources = try RuntimeSources.load(from: dir)
         } catch {
             fatalError("Recursos do app faltando em \(dir.path): \(error)")

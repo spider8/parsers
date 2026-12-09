@@ -13,6 +13,8 @@ struct DemoView: View {
 
     @ViewBuilder private var content: some View {
         switch demo.id {
+        case "demo-rd": RecursiveDescentDemo()
+        case "demo-pratt": PrattLab()
         default:
             VStack(alignment: .leading, spacing: 10) {
                 if let svg = demo.svg { SVGFigure(svg: svg) }

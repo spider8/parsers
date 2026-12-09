@@ -388,6 +388,12 @@ const rdCode = Object.fromEntries(findAll(template, (n) => n.tag === 'pre').map(
 
 writeFileSync(join(root, 'Resources/guide.json'), JSON.stringify({ chapters, rdCode }, null, 1));
 
+// O motor dos diagramas (lexer, parsers e rastros) não toca no DOM: roda como está no
+// JavaScriptCore.
+const engine = /<script>\s*(\/\* Motor do guia[\s\S]*?)<\/script>/.exec(html);
+if (!engine) throw new Error('script do motor não encontrado');
+writeFileSync(join(root, 'Resources/js/guide-engine.js'), engine[1]);
+
 const kinds = {};
 for (const ch of chapters) for (const b of ch.blocks) kinds[b.type] = (kinds[b.type] ?? 0) + 1;
 console.log(`${chapters.length} capítulos:`, Object.entries(kinds).map(([k, v]) => `${k} ${v}`).join(', '));
