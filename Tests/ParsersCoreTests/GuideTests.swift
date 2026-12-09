@@ -73,3 +73,14 @@ private let guide = try! Guide.load(from: ResourceLocator.directory)
     }
     #expect(count == 5)
 }
+
+@Test func guidePickChipsCarryTheTableTheyFilter() throws {
+    let comparativo = try #require(guide.chapter(id: "comparativo"))
+    let demo = try #require(comparativo.blocks.compactMap { if case .demo(let d) = $0, d.id == "pick-chips" { d } else { nil } }.first)
+    let table = try #require(demo.table)
+    #expect(table.id == "cmp")
+    #expect(table.rows.compactMap(\.key) == ["rd", "ll", "pratt", "lr", "peg", "comb", "earley", "glr"])
+    #expect(demo.options?.map { $0[0] } == ["lang", "dsl", "expr", "spec", "editor", "amb"])
+    // A tabela não sai de novo como bloco solto.
+    #expect(!comparativo.blocks.contains { if case .table = $0 { true } else { false } })
+}

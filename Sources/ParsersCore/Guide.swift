@@ -158,6 +158,8 @@ public struct GuideDemo: Decodable, Sendable, Hashable {
     public let steps: [String]?
     /// Pares (chave, rótulo) dos filtros, quando há.
     public let options: [[String]]?
+    /// A tabela que os filtros destacam, quando há.
+    public let table: GuideTable?
 }
 
 public enum ChapterBlock: Decodable, Sendable, Hashable {
