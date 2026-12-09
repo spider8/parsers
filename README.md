@@ -147,3 +147,8 @@ SwiftUI.
 
 O TypeScript dos exercícios é convertido para JavaScript pelo
 [Sucrase](https://github.com/alangpierce/sucrase), distribuído sob a licença MIT.
+
+## Licença
+
+[MIT](LICENSE). O Sucrase, em `Resources/js/sucrase.js` e `tools/sources/sucrase.js`, mantém a
+licença MIT dos seus autores.
