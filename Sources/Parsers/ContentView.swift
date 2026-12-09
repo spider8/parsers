@@ -89,6 +89,8 @@ struct DetailView: View {
             BenchView()
         case .library:
             LibraryView()
+        case .grammar:
+            GrammarView()
         default:
             placeholder
         }
@@ -117,6 +119,8 @@ struct InspectorView: View {
             BenchInspector()
         case .library:
             LibraryInspector()
+        case .grammar:
+            GrammarInspector()
         default:
             placeholder
         }
