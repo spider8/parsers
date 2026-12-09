@@ -87,6 +87,8 @@ struct DetailView: View {
             }
         case .bench:
             BenchView()
+        case .library:
+            LibraryView()
         default:
             placeholder
         }
@@ -113,6 +115,8 @@ struct InspectorView: View {
             if let chapter = app.guide.chapter(id: id) { ChapterInspector(chapter: chapter).id(id) }
         case .bench:
             BenchInspector()
+        case .library:
+            LibraryInspector()
         default:
             placeholder
         }

@@ -68,5 +68,22 @@ for (const [i, ex] of exercises.entries()) {
 }
 writeFileSync(join(out, 'exercises.json'), json);
 
+// As tabelas da aba Guia do artefato (a Biblioteca do Scanner no app) ficam no script
+// principal, entre PICK e codeBlock; rodam sozinhas porque são só dados.
+const guideStart = html.indexOf('const PICK = [');
+const guideEnd = html.indexOf('const codeBlock', guideStart);
+if (guideStart < 0 || guideEnd < 0) throw new Error('tabelas do guia da biblioteca não encontradas');
+const lib = {};
+vm.createContext(lib);
+vm.runInContext(html.slice(guideStart, guideEnd) + '\n;this.out = { PICK, MISTAKES, SC, TSMAP };', lib);
+const { PICK, MISTAKES, SC, TSMAP } = lib.out;
+const library = {
+  pick: PICK.map(([grammar, situation, code]) => ({ grammar, situation, code })),
+  mistakes: MISTAKES.map(([title, code, why, fix]) => ({ title, code, why, fix })),
+  methods: SC.map(([key, signature, kind, what, returns, use, example, care]) => ({ key, signature, kind, what, returns, use, example, care })),
+  tokenStream: TSMAP.map(([scanner, scannerReturns, tokenStream, difference]) => ({ scanner, scannerReturns, tokenStream, difference })),
+};
+writeFileSync(join(out, 'library.json'), JSON.stringify(library, null, 1));
+
 const tests = exercises.reduce((n, ex) => n + ex.tests.length, 0);
-console.log(`${exercises.length} exercícios, ${tests} testes, ${MODULES.length} módulos`);
+console.log(`${exercises.length} exercícios, ${tests} testes, ${MODULES.length} módulos; biblioteca: ${SC.length} métodos, ${MISTAKES.length} erros comuns`);
