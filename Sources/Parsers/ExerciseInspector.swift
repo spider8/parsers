@@ -94,12 +94,3 @@ private struct HintsView: View {
         }
     }
 }
-
-/// A gramática em EBNF, com realce.
-struct GrammarPanel: View {
-    let grammar: String
-
-    var body: some View {
-        CodeBlock(code: grammar, language: .ebnf)
-    }
-}
