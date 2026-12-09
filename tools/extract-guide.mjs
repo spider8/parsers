@@ -238,7 +238,11 @@ function chapter(section) {
         })),
       });
     } else if (el.tag === 'div' && cls.includes('tbl-wrap')) {
-      push(table(el));
+      // A tabela logo depois dos chips é a que eles filtram: vai dentro do diagrama.
+      const last = out.blocks[out.blocks.length - 1];
+      const { type, ...t } = table(el);
+      if (last?.type === 'demo' && last.options && !last.table) last.table = t;
+      else push({ type, ...t });
     } else if (el.tag === 'div' && cls.includes('chips')) {
       push({
         type: 'demo', id: el.attrs.id, title: null, caption: null,

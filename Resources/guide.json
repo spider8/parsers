@@ -4228,342 +4228,341 @@
        "amb",
        "Gramática ambígua"
       ]
-     ]
-    },
-    {
-     "type": "table",
-     "id": "cmp",
-     "head": [
-      "Técnica",
-      "Gramáticas",
-      "Tempo",
-      "Recursão à esquerda",
-      "Ambiguidade",
-      "Mensagens de erro",
-      "Como se obtém"
      ],
-     "rows": [
-      {
-       "key": "rd",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/descida-recursiva\">Descida recursiva</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "LL(k); mais com backtracking",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code> sem backtracking",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"n\">não</span>, vira laço",
-         "header": false,
-         "tone": "bad"
-        },
-        {
-         "html": "o código decide, sem aviso",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"y\">as melhores</span>, sob controle manual",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "à mão",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "ll",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/ll1\">LL(1) por tabela</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "LL(1)",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code>",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"n\">não</span>",
-         "header": false,
-         "tone": "bad"
-        },
-        {
-         "html": "<span class=\"y\">detectada</span> ao gerar",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "boas: sabe o que esperava",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "gerador",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "pratt",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/pratt\">Pratt</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "expressões com operadores",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code>",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "não se aplica",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "a tabela de forças decide",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "boas, sob controle manual",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "à mão",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "lr",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/lr\">LALR(1) / LR(1)</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "LALR(1) ou LR(1)",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code>",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"y\">sim</span>",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "<span class=\"y\">detectada</span> como conflito",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "<span class=\"m\">fracas</span> por padrão",
-         "header": false,
-         "tone": "fair"
-        },
-        {
-         "html": "gerador",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "peg",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/peg\">PEG / packrat</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "PEG",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code> com cache",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"n\">não</span>, salvo extensões",
-         "header": false,
-         "tone": "bad"
-        },
-        {
-         "html": "impossível: a ordem decide",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"m\">medianas</span>",
-         "header": false,
-         "tone": "fair"
-        },
-        {
-         "html": "gerador ou biblioteca",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "comb",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/combinadores\">Combinadores</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "como PEG, em geral",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code> a exponencial",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"n\">não</span>",
-         "header": false,
-         "tone": "bad"
-        },
-        {
-         "html": "a ordem decide",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "dependem da biblioteca",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "biblioteca",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "earley",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/generalizados\">Earley</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "qualquer CFG",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code> a <code>O(n³)</code>",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"y\">sim</span>",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "devolve todas as árvores",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "boas: sabe o que esperava",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "biblioteca",
-         "header": false,
-         "tone": null
-        }
-       ]
-      },
-      {
-       "key": "glr",
-       "cells": [
-        {
-         "html": "<a href=\"parsers://chapter/generalizados\">GLR</a>",
-         "header": true,
-         "tone": null
-        },
-        {
-         "html": "qualquer CFG",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<code>O(n)</code> a <code>O(n³)</code>",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"y\">sim</span>",
-         "header": false,
-         "tone": "good"
-        },
-        {
-         "html": "devolve todas as árvores",
-         "header": false,
-         "tone": null
-        },
-        {
-         "html": "<span class=\"m\">medianas</span>; boa recuperação",
-         "header": false,
-         "tone": "fair"
-        },
-        {
-         "html": "gerador",
-         "header": false,
-         "tone": null
-        }
-       ]
-      }
-     ]
+     "table": {
+      "id": "cmp",
+      "head": [
+       "Técnica",
+       "Gramáticas",
+       "Tempo",
+       "Recursão à esquerda",
+       "Ambiguidade",
+       "Mensagens de erro",
+       "Como se obtém"
+      ],
+      "rows": [
+       {
+        "key": "rd",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/descida-recursiva\">Descida recursiva</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LL(k); mais com backtracking",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> sem backtracking",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">não</span>, vira laço",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "o código decide, sem aviso",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">as melhores</span>, sob controle manual",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "à mão",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "ll",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/ll1\">LL(1) por tabela</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LL(1)",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">não</span>",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "<span class=\"y\">detectada</span> ao gerar",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "boas: sabe o que esperava",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "gerador",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "pratt",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/pratt\">Pratt</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "expressões com operadores",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "não se aplica",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "a tabela de forças decide",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "boas, sob controle manual",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "à mão",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "lr",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/lr\">LALR(1) / LR(1)</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LALR(1) ou LR(1)",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">sim</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "<span class=\"y\">detectada</span> como conflito",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "<span class=\"m\">fracas</span> por padrão",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "gerador",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "peg",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/peg\">PEG / packrat</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "PEG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> com cache",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">não</span>, salvo extensões",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "impossível: a ordem decide",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"m\">medianas</span>",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "gerador ou biblioteca",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "comb",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/combinadores\">Combinadores</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "como PEG, em geral",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> a exponencial",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">não</span>",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "a ordem decide",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "dependem da biblioteca",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "biblioteca",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "earley",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/generalizados\">Earley</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "qualquer CFG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> a <code>O(n³)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">sim</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "devolve todas as árvores",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "boas: sabe o que esperava",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "biblioteca",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "glr",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/generalizados\">GLR</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "qualquer CFG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> a <code>O(n³)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">sim</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "devolve todas as árvores",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"m\">medianas</span>; boa recuperação",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "gerador",
+          "header": false,
+          "tone": null
+         }
+        ]
+       }
+      ]
+     }
     }
    ]
   },
