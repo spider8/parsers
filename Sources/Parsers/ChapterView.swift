@@ -1,0 +1,501 @@
+import ParsersCore
+import SwiftUI
+
+/// Um capítulo do guia: texto em serifa numa coluna de leitura, com figuras e diagramas
+/// interativos no meio, como no original.
+struct ChapterView: View {
+    @Environment(Navigator.self) private var nav
+    @Environment(AppModel.self) private var app
+    let chapter: Chapter
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header.id("top")
+                    ForEach(Array(chapter.blocks.enumerated()), id: \.offset) { _, block in
+                        ChapterBlockView(block: block)
+                            .id(anchor(of: block))
+                    }
+                    NextChapterButton(current: chapter.id)
+                        .padding(.top, 24)
+                }
+                .frame(maxWidth: 820, alignment: .leading)
+                .padding(.horizontal, 44)
+                .padding(.top, 30)
+                .padding(.bottom, 60)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: nav.anchor, initial: true) { _, anchor in
+                guard let anchor else { return }
+                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(anchor, anchor: .top) }
+                nav.anchor = nil
+            }
+        }
+        .environment(\.openURL, OpenURLAction { url in
+            if url.scheme == "parsers", url.host == "chapter" {
+                nav.go(.chapter(url.lastPathComponent))
+                return .handled
+            }
+            return .systemAction
+        })
+        .onAppear { app.progress.markVisited(chapter.id) }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(chapter.eyebrow)
+                .font(Theme.label(10.5))
+                .tracking(1)
+                .foregroundStyle(Theme.secondary)
+            Text(chapter.title)
+                .font(.system(size: 30, weight: .semibold, design: .serif))
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 6)
+    }
+
+    private func anchor(of block: ChapterBlock) -> String? {
+        if case .heading(_, _, let anchor) = block { anchor } else { nil }
+    }
+}
+
+/// Largura confortável para ler texto corrido.
+private let measure: CGFloat = 680
+
+struct ChapterBlockView: View {
+    let block: ChapterBlock
+
+    var body: some View {
+        switch block {
+        case .prose(let html, let note):
+            RichTextView(html: html, size: note ? 13 : 16, color: note ? Theme.secondary : Theme.prose)
+                .frame(maxWidth: measure, alignment: .leading)
+        case .heading(let level, let text, _):
+            if level <= 3 {
+                Text(text)
+                    .font(.system(size: 21, weight: .semibold, design: .serif))
+                    .foregroundStyle(Theme.text)
+                    .padding(.top, 18)
+            } else {
+                LabelText(text, color: Theme.text).padding(.top, 8)
+            }
+        case .uses(let label, let html):
+            HStack(alignment: .top, spacing: 14) {
+                Rectangle().fill(Theme.tertiary).frame(width: 2)
+                VStack(alignment: .leading, spacing: 6) {
+                    LabelText(label)
+                    RichTextView(html: html, size: 14, color: Theme.secondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: measure, alignment: .leading)
+        case .code(let snippet):
+            CodeBlock(snippet: snippet, size: 12.5)
+        case .facts(let items):
+            FactsGrid(items: items)
+        case .glossary(let items):
+            GlossaryList(items: items)
+        case .prosCons(let pc):
+            ProsConsView(value: pc)
+        case .table(let table):
+            GuideTableView(table: table)
+        case .columns(let columns):
+            ColumnsView(columns: columns)
+        case .grammarPair(let pair):
+            GrammarPairView(pair: pair)
+        case .refs(let refs):
+            ReferencesView(refs: refs)
+        case .figure(let figure):
+            FigureCard(title: figure.title, caption: figure.caption) {
+                SVGFigure(svg: figure.svg, label: figure.label)
+            }
+        case .demo(let demo):
+            DemoView(demo: demo)
+        }
+    }
+}
+
+// MARK: - Peças
+
+/// Moldura comum a figuras e diagramas: título em cima, legenda embaixo.
+struct FigureCard<Content: View>: View {
+    let title: String?
+    let caption: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                Text(title)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                Divider().overlay(Theme.hairline)
+            }
+            content
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let caption {
+                Divider().overlay(Theme.hairline)
+                RichTextView(html: caption, size: 13, color: Theme.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+            }
+        }
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+    }
+}
+
+/// As figuras estáticas do guia, já convertidas para o NSImage desenhar.
+struct SVGFigure: View {
+    let svg: String
+    var label: String?
+
+    var body: some View {
+        if let image = SVGCache.image(svg) {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: image.size.width)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(label ?? "")
+        }
+    }
+}
+
+@MainActor
+enum SVGCache {
+    private static var images: [String: NSImage] = [:]
+
+    static func image(_ svg: String) -> NSImage? {
+        if let hit = images[svg] { return hit }
+        let image = NSImage(data: Data(svg.utf8))
+        images[svg] = image
+        return image
+    }
+}
+
+private struct FactsGrid: View {
+    let items: [Definition]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                VStack(alignment: .leading, spacing: 6) {
+                    LabelText(item.term)
+                    Text(RichText.plain(item.html))
+                        .font(.system(size: 12.5, design: .monospaced))
+                        .foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                if i < items.count - 1 { Divider().overlay(Theme.hairline) }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+    }
+}
+
+private struct GlossaryList: View {
+    let items: [Definition]
+
+    var body: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 14) {
+            ForEach(items, id: \.self) { item in
+                GridRow {
+                    Text(item.term)
+                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(TokenPalette.nonterminal)
+                        .frame(width: 170, alignment: .leading)
+                    RichTextView(html: item.html, size: 15)
+                }
+                Divider().overlay(Theme.hairline).gridCellColumns(2)
+            }
+        }
+        .frame(maxWidth: measure + 120, alignment: .leading)
+    }
+}
+
+private struct ProsConsView: View {
+    let value: ProsCons
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 28) {
+            side("Vantagens", items: value.pros, color: Theme.pass, symbol: "plus")
+            side("Desvantagens", items: value.cons, color: Theme.fail, symbol: "minus")
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func side(_ title: String, items: [String], color: Color, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LabelText(title, color: color)
+            Divider().overlay(Theme.hairline)
+            ForEach(items, id: \.self) { html in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(color)
+                    RichTextView(html: html, size: 14)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+struct GuideTableView: View {
+    let table: GuideTable
+    /// Linhas em destaque (pelas chaves); as demais ficam apagadas. Vazio destaca todas.
+    var highlighted: Set<String> = []
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 10) {
+                GridRow {
+                    ForEach(Array(table.head.enumerated()), id: \.offset) { _, html in
+                        Text(RichText.plain(html).uppercased())
+                            .font(Theme.label(9.5))
+                            .tracking(0.8)
+                            .foregroundStyle(Theme.secondary)
+                            .frame(minWidth: 90, alignment: .leading)
+                    }
+                }
+                Divider().overlay(Theme.hairline)
+                ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                            TableCell(cell: cell)
+                        }
+                    }
+                    .opacity(dimmed(row) ? 0.3 : 1)
+                    Divider().overlay(Theme.hairline)
+                }
+            }
+            .padding(16)
+            .frame(minWidth: 760, alignment: .leading)
+        }
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .animation(.easeOut(duration: 0.2), value: highlighted)
+    }
+
+    private func dimmed(_ row: GuideTable.Row) -> Bool {
+        guard !highlighted.isEmpty, let key = row.key else { return false }
+        return !highlighted.contains(key)
+    }
+}
+
+private struct TableCell: View {
+    let cell: GuideTable.Cell
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let tone = cell.tone {
+                Circle().fill(color(tone)).frame(width: 6, height: 6).offset(y: -1)
+            }
+            if cell.header {
+                Text(RichText.plain(cell.html))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+            } else {
+                RichTextView(html: cell.html, size: 13)
+            }
+        }
+        .frame(maxWidth: 220, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func color(_ tone: GuideTable.Cell.Tone) -> Color {
+        switch tone {
+        case .good: Theme.pass
+        case .fair: Theme.warn
+        case .bad: Theme.fail
+        }
+    }
+}
+
+private struct ColumnsView: View {
+    let columns: [GuideColumn]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(columns.enumerated()), id: \.offset) { i, col in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(col.title)
+                        .font(.system(size: 15, weight: .bold, design: .serif))
+                        .foregroundStyle(Theme.text)
+                    RichTextView(html: col.html, size: 13.5, color: Theme.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(col.links, id: \.self) { link in
+                            if let url = URL(string: link[1]) {
+                                Link(link[0], destination: url)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(Theme.link)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                if i < columns.count - 1 { Divider().overlay(Theme.hairline) }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .top) { Divider().overlay(Theme.hairline) }
+        .overlay(alignment: .bottom) { Divider().overlay(Theme.hairline) }
+    }
+}
+
+private struct GrammarPairView: View {
+    let pair: GrammarPair
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            side(pair.before)
+            Text(pair.arrow)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .frame(width: 90)
+            side(pair.after)
+        }
+    }
+
+    private func side(_ side: GrammarPair.Side) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabelText(side.caption)
+            CodeBlock(snippet: side.code, size: 12.5)
+        }
+    }
+}
+
+private struct ReferencesView: View {
+    let refs: [GuideReference]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(refs, id: \.self) { ref in
+                VStack(alignment: .leading, spacing: 2) {
+                    if let url = URL(string: ref.url) {
+                        Link(destination: url) {
+                            HStack(spacing: 4) {
+                                Text(ref.title)
+                                Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold))
+                            }
+                        }
+                        .font(.system(size: 15, weight: .medium, design: .serif))
+                        .foregroundStyle(Theme.link)
+                    }
+                    Text(ref.note)
+                        .font(.system(size: 13, design: .serif))
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: measure, alignment: .leading)
+    }
+}
+
+private struct NextChapterButton: View {
+    @Environment(Navigator.self) private var nav
+    let current: String
+
+    var body: some View {
+        let chapters = Catalog.chapters
+        if let i = chapters.firstIndex(where: { $0.route == .chapter(current) }), i + 1 < chapters.count {
+            let next = chapters[i + 1]
+            Button { nav.go(next.route) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        LabelText("Próximo")
+                        Text(next.title)
+                            .font(.system(size: 16, weight: .semibold, design: .serif))
+                            .foregroundStyle(Theme.text)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.right").foregroundStyle(Theme.secondary)
+                }
+                .padding(14)
+                .frame(maxWidth: 360)
+                .contentShape(Rectangle())
+                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// O painel da direita num capítulo: o roteiro da página e onde praticar.
+struct ChapterInspector: View {
+    @Environment(Navigator.self) private var nav
+    @Environment(AppModel.self) private var app
+    let chapter: Chapter
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LabelText("Nesta página")
+                    Button { nav.anchor = "top" } label: {
+                        Text(chapter.title).multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 14, weight: .semibold, design: .serif))
+                    .foregroundStyle(Theme.text)
+                    ForEach(chapter.headings, id: \.anchor) { heading in
+                        Button { nav.anchor = heading.anchor } label: {
+                            Text(heading.text).multilineTextAlignment(.leading)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 14, design: .serif))
+                        .foregroundStyle(Theme.prose)
+                    }
+                }
+
+                let demos = chapter.blocks.compactMap { if case .demo(let d) = $0 { d } else { nil } }
+                if !demos.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabelText("Para mexer")
+                        ForEach(demos, id: \.id) { demo in
+                            Label(DemoView.name(of: demo), systemImage: "hand.tap")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    }
+                }
+
+                let practice = (Catalog.practice[chapter.id] ?? []).compactMap(app.book.exercise(id:))
+                if !practice.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabelText("Pratique")
+                        ForEach(practice) { ex in
+                            Button { nav.go(.exercise(ex.id)) } label: {
+                                HStack {
+                                    Image(systemName: app.progress.progress(ex.id).solved ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(app.progress.progress(ex.id).solved ? Theme.pass : Theme.tertiary)
+                                    Text(ex.title).foregroundStyle(Theme.link)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13))
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+        }
+    }
+}

@@ -89,6 +89,7 @@ final class ProgressStore {
 @Observable
 final class AppModel {
     let book: ExerciseBook
+    let guide: Guide
     let sources: RuntimeSources
     let runner: ExerciseRunner
     let progress = ProgressStore()
@@ -98,6 +99,7 @@ final class AppModel {
         let dir = ResourceLocator.directory
         do {
             book = try ExerciseBook.load(from: dir)
+            guide = try Guide.load(from: dir)
             sources = try RuntimeSources.load(from: dir)
         } catch {
             fatalError("Recursos do app faltando em \(dir.path): \(error)")

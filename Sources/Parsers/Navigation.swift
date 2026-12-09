@@ -57,6 +57,8 @@ struct NavSection: Identifiable {
 @Observable
 final class Navigator {
     private(set) var route: Route
+    /// Título dentro do capítulo aberto para onde rolar; quem rola limpa.
+    var anchor: String?
     private var back: [Route] = []
     private var forward: [Route] = []
 

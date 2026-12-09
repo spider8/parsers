@@ -45,8 +45,21 @@ enum Catalog {
             NavItem(route: .chapter("mundo-real"), title: "Quem usa o quê", symbol: "magnifyingglass"),
             NavItem(route: .library, title: "Biblioteca do Scanner", symbol: "books.vertical"),
             NavItem(route: .chapter("glossario"), title: "Glossário", symbol: "book"),
+            NavItem(route: .chapter("fontes"), title: "Fontes e leituras", symbol: "link"),
         ]
     )
+
+    /// Exercícios que treinam o assunto de cada capítulo.
+    static let practice: [String: [String]] = [
+        "conceito": ["hora", "calculadora"],
+        "gramaticas": ["subtracao", "precedencia", "potencia"],
+        "descida-recursiva": ["literais", "binario", "numero", "parenteses", "setas"],
+        "ll1": ["comandos"],
+        "pratt": ["operadores", "posfixo"],
+        "peg": ["setas"],
+        "producao": ["listas", "panico"],
+        "mundo-real": ["json", "sql", "mini"],
+    ]
 
     static let exercisesColor = Color(hex: 0xBEA4FF)
 
@@ -54,10 +67,13 @@ enum Catalog {
     static let toolSections = [build, reference]
 
     /// Capítulos de leitura que contam para o progresso.
-    static var chapterCount: Int {
+    static var chapterCount: Int { chapters.count }
+
+    /// Os capítulos na ordem da barra lateral, para o "próximo capítulo".
+    static var chapters: [NavItem] {
         (readingSections + toolSections).flatMap(\.items).filter {
             if case .chapter = $0.route { return true } else { return false }
-        }.count
+        }
     }
 
     static func item(for route: Route) -> (section: NavSection, item: NavItem)? {

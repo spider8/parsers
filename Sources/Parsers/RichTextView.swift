@@ -87,12 +87,24 @@ struct RichTextView: View {
 /// Código só para leitura, com realce.
 struct CodeBlock: View {
     let code: String
-    var language: CodeLanguage = .typeScript
+    let spans: [HighlightSpan]
     var size: CGFloat = 12
+
+    init(code: String, language: CodeLanguage = .typeScript, size: CGFloat = 12) {
+        self.code = code
+        spans = language.spans(code)
+        self.size = size
+    }
+
+    init(snippet: CodeSnippet, size: CGFloat = 12) {
+        code = snippet.text
+        spans = snippet.spans
+        self.size = size
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            Text(CodePalette.attributed(code, spans: language.spans(code), size: size))
+            Text(CodePalette.attributed(code, spans: spans, size: size))
                 .textSelection(.enabled)
                 .fixedSize()
                 .padding(12)

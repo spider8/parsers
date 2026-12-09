@@ -1,0 +1,49 @@
+import ParsersCore
+import SwiftUI
+
+/// Os diagramas interativos do guia, escolhidos pelo id que o original dava a cada figura.
+struct DemoView: View {
+    let demo: GuideDemo
+
+    var body: some View {
+        FigureCard(title: demo.title ?? Self.name(of: demo), caption: demo.caption) {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch demo.id {
+        default:
+            VStack(alignment: .leading, spacing: 10) {
+                if let svg = demo.svg { SVGFigure(svg: svg) }
+                Label("Diagrama interativo em construção.", systemImage: "hammer")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.tertiary)
+            }
+        }
+    }
+
+    static func name(of demo: GuideDemo) -> String {
+        switch demo.id {
+        case "journey": "Da fila à árvore"
+        case "demo-cst": "CST e AST"
+        case "demo-deriv": "Derivações"
+        case "demo-amb": "Ambiguidade"
+        case "cls-map": "Classes de gramática"
+        case "demo-order": "Ordem de construção"
+        case "demo-rd": "Descida recursiva, passo a passo"
+        case "demo-ll": "LL(1) por tabela"
+        case "demo-pratt": "Forças de ligação"
+        case "demo-lr": "Empilhar e reduzir"
+        case "demo-conf": "Conflitos"
+        case "demo-oc": "Escolha ordenada"
+        case "demo-peg": "Packrat"
+        case "demo-comb": "Combinadores"
+        case "demo-earley": "Earley"
+        case "demo-err": "Recuperação de erros"
+        case "demo-inc": "Edição incremental"
+        case "pick-chips": "Qual técnica serve"
+        default: demo.id
+        }
+    }
+}

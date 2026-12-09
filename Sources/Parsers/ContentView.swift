@@ -81,6 +81,10 @@ struct DetailView: View {
             if let ex = app.book.exercise(id: id) {
                 ExerciseView(session: app.session(for: ex)).id(id)
             }
+        case .chapter(let id):
+            if let chapter = app.guide.chapter(id: id) {
+                ChapterView(chapter: chapter).id(id)
+            }
         default:
             placeholder
         }
@@ -103,6 +107,8 @@ struct InspectorView: View {
         switch route {
         case .exercise(let id):
             if let ex = app.book.exercise(id: id) { ExerciseInspector(session: app.session(for: ex)).id(id) }
+        case .chapter(let id):
+            if let chapter = app.guide.chapter(id: id) { ChapterInspector(chapter: chapter).id(id) }
         default:
             placeholder
         }

@@ -51,6 +51,7 @@ struct Sidebar: View {
 }
 
 private struct SidebarSection: View {
+    @Environment(AppModel.self) private var app
     let section: NavSection
 
     var body: some View {
@@ -58,7 +59,16 @@ private struct SidebarSection: View {
             ForEach(section.items) { item in
                 NavigationLink(value: item.route) {
                     Label {
-                        Text(item.title)
+                        HStack {
+                            Text(item.title)
+                            Spacer(minLength: 4)
+                            if case .chapter(let id) = item.route, app.progress.state.visitedChapters.contains(id) {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Theme.secondary)
+                                    .help("Lido")
+                            }
+                        }
                     } icon: {
                         Image(systemName: item.symbol).foregroundStyle(section.color)
                     }
