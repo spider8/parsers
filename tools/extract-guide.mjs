@@ -387,6 +387,24 @@ function arrowhead(n, style, markers) {
 
 const doc = parseHTML(html);
 const chapters = findAll(doc, (n) => n.tag === 'section' && n.attrs.id).map(chapter);
+
+// Diagramas que vêm do protótipo do app, e não do guia: entram depois do bloco indicado.
+const EXTRA_DEMOS = [
+  {
+    chapter: 'pratt',
+    after: (b) => b.type === 'code',
+    block: {
+      type: 'demo', id: 'pratt-loop', title: 'Siga o laço, um token por vez',
+      caption: 'Este parser de ensino usa <code>+</code> com forças 10·11 e <code>*</code> com 20·21. Avance e veja quando o laço continua na mesma chamada e quando desce para uma nova.',
+    },
+  },
+];
+for (const extra of EXTRA_DEMOS) {
+  const blocks = chapters.find((c) => c.id === extra.chapter).blocks;
+  const at = blocks.findIndex(extra.after);
+  if (at < 0) throw new Error(`não achei onde pôr ${extra.block.id}`);
+  blocks.splice(at + 1, 0, extra.block);
+}
 const template = find(doc, (n) => n.tag === 'template' && n.attrs.id === 'tpl-rd-code');
 const rdCode = Object.fromEntries(findAll(template, (n) => n.tag === 'pre').map((pre) => [pre.attrs['data-fn'], codeSegments(find(pre, (n) => n.tag === 'code'))]));
 

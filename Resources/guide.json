@@ -1994,6 +1994,12 @@
      ]
     },
     {
+     "type": "demo",
+     "id": "pratt-loop",
+     "title": "Siga o laço, um token por vez",
+     "caption": "Este parser de ensino usa <code>+</code> com forças 10·11 e <code>*</code> com 20·21. Avance e veja quando o laço continua na mesma chamada e quando desce para uma nova."
+    },
+    {
      "type": "prose",
      "html": "<p>O parâmetro <code>minForca</code> é a força do operador que está esperando à esquerda. O laço continua enquanto o próximo operador puxar mais que isso. Quando aparece um operador mais fraco, a função devolve o que montou e deixa o operador para quem a chamou.</p>",
      "note": false
