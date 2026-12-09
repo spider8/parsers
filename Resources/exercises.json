@@ -1,0 +1,4424 @@
+{
+ "modules": [
+  "Primeiros passos",
+  "Recursão e estrutura",
+  "Expressões",
+  "Linguagens de verdade",
+  "Técnicas de produção"
+ ],
+ "reference": [
+  [
+   "Sequência",
+   "A B",
+   "A(); B();",
+   "Cada regra consome a sua parte."
+  ],
+  [
+   "Alternativa",
+   "A | B",
+   "if (s.check(inicioDeA)) A();\nelse B();",
+   "check: só olha, quem consome é A() ou B()."
+  ],
+  [
+   "Opcional",
+   "[ A ]",
+   "if (s.check(inicioDeA)) A();",
+   "check: A() consome."
+  ],
+  [
+   "Repetição",
+   "{ A }",
+   "while (s.check(inicioDeA)) A();",
+   "check: A() consome; o laço só decide se continua."
+  ],
+  [
+   "Terminal",
+   "\"x\"",
+   "s.expect('x');",
+   "expect: você consome, e ele é obrigatório."
+  ],
+  [
+   "Terminal opcional",
+   "[ \"x\" ]",
+   "if (s.match('x')) …",
+   "match: você consome, e ele pode faltar."
+  ],
+  [
+   "Separador",
+   "A { \",\" A }",
+   "A();\nwhile (s.match(',')) A();",
+   "match na vírgula, que você consome; A() consome o resto."
+  ],
+  [
+   "Operador repetido",
+   "A { ( \"+\" | \"-\" ) A }",
+   "let op;\nA();\nwhile ((op = s.match(/[-+]/))) A();",
+   "match devolve qual operador veio, ou null para sair do laço."
+  ],
+  [
+   "Faixa",
+   "\"a\"..\"z\"",
+   "s.expect(/[a-z]/);",
+   "expect com RegExp."
+  ]
+ ],
+ "exercises": [
+  {
+   "id": "hora",
+   "mod": 0,
+   "title": "Sequência",
+   "concept": "sequência e fim da entrada",
+   "tags": [
+    "sequência",
+    "fim da entrada"
+   ],
+   "summary": "Seu primeiro parser. Uma regra que é só uma sequência vira uma função que consome cada símbolo, em ordem. Reconheça horários no formato <code>HH:MM</code>: exatamente dois dígitos, dois-pontos e mais dois dígitos.",
+   "grammar": "(* uma sequência: cada símbolo, em ordem *)\nhora   = digito digito \":\" digito digito ;\ndigito = \"0\"..\"9\" ;",
+   "returns": "Qualquer valor (por exemplo <code>true</code>) se a entrada for válida. Para entradas inválidas, lance <code>ParseError</code>; <code>s.expect()</code> já faz isso por você. A gramática só olha a forma: <code>99:99</code> é aceito.",
+   "theory": "<p>Na descida recursiva, <b>cada regra da gramática vira uma função</b>. Uma sequência <code>A B C</code> vira três chamadas, uma após a outra: <code>A(); B(); C();</code>. Um terminal como <code>\":\"</code> vira <code>s.expect(':')</code>, que consome o texto ou lança um erro apontando a posição.</p><p>Um detalhe que pega todo mundo: depois de reconhecer <code>hora</code>, a entrada precisa ter <b>acabado</b>. Sem <code>s.expectEnd()</code>, a entrada <code>12:300</code> seria aceita, porque o parser leu <code>12:30</code> e simplesmente parou.</p><p>O código é TypeScript: o tipo depois dos parênteses diz o que a função devolve. <code>parse(src: string): boolean</code> devolve um booleano; <code>hora(): void</code> não devolve nada, só consome a entrada. Se uma função devolver o tipo errado, o editor sublinha.</p><p>Curioso para saber como <code>s.expect</code> funciona por dentro? O botão <b>Biblioteca</b>, acima do editor, abre o código-fonte inteiro, e a aba <b>Guia da biblioteca</b>, aqui em cima, explica método por método. Ao digitar <code>s.</code> no editor, ele sugere os métodos com a explicação de cada um.</p>",
+   "hints": [
+    "<code>digito</code> é uma faixa de caracteres: <code>s.expect(/[0-9]/, 'um dígito')</code> casa uma RegExp na posição atual.",
+    "<code>hora()</code> só precisa chamar <code>digito()</code> duas vezes, <code>s.expect(':')</code> e <code>digito()</code> mais duas vezes.",
+    "Se <code>12:300</code> está passando como válido, confira se <code>parse</code> chama <code>s.expectEnd()</code> no final."
+   ],
+   "sample": "12:30",
+   "starter": "// Regra → função. Terminal → s.expect(...).\n// O tipo depois dos parênteses diz o que a função devolve: void = nada.\n// parse(src) deve aceitar exatamente: digito digito \":\" digito digito\n\nlet s: Scanner; // o Scanner da entrada atual\n\nfunction parse(src: string): boolean {\n  s = new Scanner(src);\n  hora();\n  // TODO: garanta que a entrada inteira foi consumida\n  return true;\n}\n\nfunction hora(): void {\n  digito();\n  // TODO: complete a sequência\n}\n\nfunction digito(): void {\n  s.expect(/[0-9]/, 'um dígito');\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): boolean {\n  s = new Scanner(src);\n  hora();\n  s.expectEnd();\n  return true;\n}\n\nfunction hora(): void {\n  digito(); digito();\n  s.expect(':');\n  digito(); digito();\n}\n\nfunction digito(): void {\n  s.expect(/[0-9]/, 'um dígito');\n}\n",
+   "tests": [
+    {
+     "in": "12:30"
+    },
+    {
+     "in": "00:00"
+    },
+    {
+     "in": "23:59"
+    },
+    {
+     "in": "99:99"
+    },
+    {
+     "in": "1:30",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "12:3",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "12:300",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "12-30",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "ab:cd",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": " 12:30",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1230",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "12:30 ",
+     "reject": true,
+     "pos": 5
+    }
+   ],
+   "nivel": 1,
+   "mundo": "Todo parser termina conferindo o fim da entrada. É por isso que <code>JSON.parse('1 2')</code> falha: o primeiro valor foi lido sem problema, e sobrou texto depois dele."
+  },
+  {
+   "id": "literais",
+   "mod": 0,
+   "title": "Alternativas",
+   "concept": "escolher pelo próximo caractere",
+   "tags": [
+    "alternativa",
+    "lookahead"
+   ],
+   "summary": "Uma alternativa <code>A | B | C</code> significa seguir <b>um</b> dos caminhos. O parser decide olhando o próximo caractere sem consumi-lo: esse é o <i>lookahead</i>.",
+   "grammar": "(* escolha um caminho olhando o próximo caractere *)\nliteral = \"true\" | \"false\" | \"null\" ;",
+   "returns": "O valor JavaScript correspondente: <code>true</code>, <code>false</code> ou <code>null</code>.",
+   "theory": "<p>Cada alternativa começa com um caractere diferente: <code>t</code>, <code>f</code> ou <code>n</code>. O conjunto de caracteres que podem iniciar uma alternativa se chama <b>FIRST</b>. Quando os FIRST das alternativas não se sobrepõem, basta espiar <code>s.peek()</code> para saber qual caminho seguir, sem tentativa e erro.</p><p>Se nenhum caminho combina, a entrada é inválida: lance um erro que diga o que era esperado. Uma boa mensagem de erro é a lista dos FIRST: “esperava true, false ou null”.</p>",
+   "hints": [
+    "<code>switch (s.peek())</code> com os casos <code>'t'</code>, <code>'f'</code> e <code>'n'</code> é a tradução direta da regra.",
+    "Dentro de cada caso, <code>s.expect('true')</code> consome a palavra inteira. No <code>default</code>, use <code>s.error('esperava true, false ou null')</code>.",
+    "<code>truex</code> não é um literal: é o <code>expectEnd()</code> que rejeita."
+   ],
+   "sample": "false",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): boolean | null {\n  s = new Scanner(src);\n  const v = literal();\n  s.expectEnd();\n  return v;\n}\n\nfunction literal(): boolean | null {\n  // Espie o próximo caractere com s.peek() e escolha a alternativa.\n  if (s.peek() === 't') {\n    s.expect('true');\n    return true;\n  }\n  // TODO: \"false\" e \"null\"\n  s.error('esperava true, false ou null');\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): boolean | null {\n  s = new Scanner(src);\n  const v = literal();\n  s.expectEnd();\n  return v;\n}\n\nfunction literal(): boolean | null {\n  switch (s.peek()) {\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:  s.error('esperava true, false ou null');\n  }\n}\n",
+   "tests": [
+    {
+     "in": "true",
+     "out": true
+    },
+    {
+     "in": "false",
+     "out": false
+    },
+    {
+     "in": "null",
+     "out": null
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "tru",
+     "reject": true
+    },
+    {
+     "in": "truex",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "TRUE",
+     "reject": true
+    },
+    {
+     "in": "nil",
+     "reject": true
+    },
+    {
+     "in": "falsy",
+     "reject": true
+    },
+    {
+     "in": " true",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "truefalse",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "null ",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 1,
+   "mundo": "Decidir pelo próximo símbolo, sem voltar atrás, é o que define um parser <b>LL(1)</b>: um símbolo de lookahead. Todo parser de JSON começa cada valor com um <code>switch</code> como este."
+  },
+  {
+   "id": "binario",
+   "mod": 0,
+   "title": "Repetição",
+   "concept": "{ } vira um while",
+   "tags": [
+    "{ } → while",
+    "valor semântico"
+   ],
+   "summary": "Chaves <code>{ ... }</code> significam “zero ou mais vezes”; em código, um <code>while</code>. Reconheça números binários e devolva o valor decimal.",
+   "grammar": "(* { x } repete x zero ou mais vezes *)\nbinario = bit { bit } ;\nbit     = \"0\" | \"1\" ;",
+   "returns": "O valor em decimal, como <code>number</code>. <code>\"101\"</code> → <code>5</code>.",
+   "theory": "<p><code>bit { bit }</code> é “um bit, depois zero ou mais bits”, ou seja, <b>um ou mais</b>. A repetição vira um laço cuja condição é o FIRST do que se repete: <code>while (s.check(/[01]/))</code>.</p><p>Este é o primeiro exercício com <b>valor semântico</b>: além de reconhecer, cada função devolve algo. <code>bit()</code> devolve 0 ou 1; <code>binario()</code> acumula <code>v = v * 2 + bit()</code>. É assim que parsers constroem resultados: cada regra entrega um valor para quem a chamou.</p>",
+   "hints": [
+    "Faça <code>bit()</code> retornar um número: <code>s.expect(/[01]/, 'um bit') === '1' ? 1 : 0</code>.",
+    "Em <code>binario()</code>, leia o primeiro bit fora do laço (ele é obrigatório) e os demais dentro do <code>while</code>.",
+    "<code>s.check(p)</code> testa sem consumir: devolve o texto casado ou <code>null</code>."
+   ],
+   "sample": "1011",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = binario();\n  s.expectEnd();\n  return v;\n}\n\nfunction binario(): number {\n  let v = bit();\n  // TODO: enquanto o próximo caractere for um bit, acumule v = v * 2 + bit()\n  return v;\n}\n\nfunction bit(): number {\n  // TODO: consuma \"0\" ou \"1\" e retorne 0 ou 1\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = binario();\n  s.expectEnd();\n  return v;\n}\n\nfunction binario(): number {\n  let v = bit();\n  while (s.check(/[01]/)) {\n    v = v * 2 + bit();\n  }\n  return v;\n}\n\nfunction bit(): number {\n  return s.expect(/[01]/, 'um bit (0 ou 1)') === '1' ? 1 : 0;\n}\n",
+   "tests": [
+    {
+     "in": "0",
+     "out": 0
+    },
+    {
+     "in": "1",
+     "out": 1
+    },
+    {
+     "in": "101",
+     "out": 5
+    },
+    {
+     "in": "0010",
+     "out": 2
+    },
+    {
+     "in": "00",
+     "out": 0
+    },
+    {
+     "in": "11111111",
+     "out": 255
+    },
+    {
+     "in": "1000000000",
+     "out": 512
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "102",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 0",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "b101",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "12",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 1,
+   "mundo": "É assim que um lexer transforma os dígitos de um número em valor: o mesmo laço, com <code>v * 10</code> no lugar de <code>v * 2</code>."
+  },
+  {
+   "id": "numero",
+   "mod": 0,
+   "title": "Opcional",
+   "concept": "[ ] vira um if",
+   "tags": [
+    "[ ] → if",
+    "faixas"
+   ],
+   "summary": "Colchetes <code>[ ... ]</code> significam “talvez”: zero ou uma vez; em código, um <code>if</code>. Reconheça números decimais com sinal e parte fracionária opcionais, sem zeros à esquerda.",
+   "grammar": "(* [ x ] é opcional: aparece zero ou uma vez *)\nnumero  = [ \"-\" ] inteiro [ \".\" digitos ] ;\ninteiro = \"0\" | naozero { digito } ;\ndigitos = digito { digito } ;\nnaozero = \"1\"..\"9\" ;\ndigito  = \"0\"..\"9\" ;",
+   "returns": "O valor como <code>number</code>. <code>\"-3.14\"</code> → <code>-3.14</code>.",
+   "theory": "<p>Opcional vira <code>if</code> com a mesma ideia de lookahead: <code>s.match('-')</code> consome o sinal só se ele estiver lá, e devolve <code>null</code> caso contrário.</p><p>Repare na regra <code>inteiro</code>: ela proíbe zeros à esquerda. Se o primeiro dígito é <code>0</code>, o inteiro <b>termina ali</b>. Então <code>007</code> para no primeiro zero, sobra <code>07</code>, e o <code>expectEnd()</code> rejeita. A gramática decide; o código só obedece.</p><p>Para o valor, guarde a posição inicial e no fim converta o trecho consumido: <code>Number(s.src.slice(inicio, s.pos))</code>.</p>",
+   "hints": [
+    "<code>s.match(str)</code> consome e devolve a string se ela estiver na posição atual; senão devolve <code>null</code>. Perfeito para opcionais.",
+    "Em <code>inteiro()</code>: <code>if (s.match('0')) return;</code>. Senão, um <code>naozero</code> seguido de um laço de dígitos.",
+    "<code>1.</code> é inválido porque depois do ponto vem <code>digitos</code>, que exige pelo menos um dígito."
+   ],
+   "sample": "-12.75",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const inicio = s.pos;\n  numero();\n  s.expectEnd();\n  return Number(s.src.slice(inicio, s.pos));\n}\n\nfunction numero(): void {\n  // TODO: [ \"-\" ]\n  inteiro();\n  // TODO: [ \".\" digitos ]\n}\n\nfunction inteiro(): void {\n  // TODO: \"0\" | naozero { digito }\n}\n\nfunction digitos(): void {\n  s.expect(/[0-9]/, 'um dígito');\n  while (s.check(/[0-9]/)) s.next();\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const inicio = s.pos;\n  numero();\n  s.expectEnd();\n  return Number(s.src.slice(inicio, s.pos));\n}\n\nfunction numero(): void {\n  s.match('-');                  // [ \"-\" ]\n  inteiro();\n  if (s.match('.')) digitos();   // [ \".\" digitos ]\n}\n\nfunction inteiro(): void {\n  if (s.match('0')) return;      // \"0\"\n  s.expect(/[1-9]/, 'um dígito');  // naozero\n  while (s.check(/[0-9]/)) s.next();\n}\n\nfunction digitos(): void {\n  s.expect(/[0-9]/, 'um dígito');\n  while (s.check(/[0-9]/)) s.next();\n}\n",
+   "tests": [
+    {
+     "in": "0",
+     "out": 0
+    },
+    {
+     "in": "42",
+     "out": 42
+    },
+    {
+     "in": "-7",
+     "out": -7
+    },
+    {
+     "in": "3.14",
+     "out": 3.14
+    },
+    {
+     "in": "-0.5",
+     "out": -0.5
+    },
+    {
+     "in": "10.05",
+     "out": 10.05
+    },
+    {
+     "in": "1200",
+     "out": 1200
+    },
+    {
+     "in": "0.0",
+     "out": 0
+    },
+    {
+     "in": "100.001",
+     "out": 100.001
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "007",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ".5",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "--1",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1.2.3",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "+1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "-01",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "00",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1e5",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "A regra que proíbe <code>007</code> é a do JSON (RFC 8259). É ela que faz <code>JSON.parse('007')</code> lançar um erro, enquanto <code>JSON.parse('0.7')</code> funciona."
+  },
+  {
+   "id": "parenteses",
+   "mod": 1,
+   "title": "Recursão",
+   "concept": "uma regra que chama a si mesma",
+   "tags": [
+    "recursão",
+    "pilha de chamadas"
+   ],
+   "summary": "Agora uma regra que se refere a si mesma. Reconheça sequências de parênteses balanceados e devolva a profundidade máxima de aninhamento.",
+   "grammar": "(* uma regra pode chamar a si mesma *)\nseq   = { grupo } ;\ngrupo = \"(\" seq \")\" ;",
+   "returns": "A profundidade máxima, como <code>number</code>. Vazio → <code>0</code>; <code>\"(())()\"</code> → <code>2</code>.",
+   "theory": "<p>Aqui o nome “descida recursiva” se explica: <code>grupo</code> chama <code>seq</code>, que chama <code>grupo</code>, e assim por diante. A <b>pilha de chamadas</b> do JavaScript faz o papel da pilha de um autômato: cada <code>(</code> aberto é uma chamada que ainda não retornou.</p><p>Observe também <i>quando</i> o laço de <code>seq</code> para: assim que o próximo caractere não é <code>(</code>. Quem decide se um <code>)</code> é bem-vindo é o chamador: <code>grupo</code>, que espera fechar, ou o <code>expectEnd()</code> do topo, que não espera nada.</p>",
+   "hints": [
+    "<code>seq()</code> devolve o maior valor entre os grupos que leu (ou 0). <code>grupo()</code> devolve <code>1 + seq()</code>.",
+    "A condição do laço em <code>seq</code> é <code>s.check('(')</code>.",
+    "Abra a aba Experimentar com <code>(()(()))</code> e veja a árvore de chamadas: cada nível de parênteses é um nível da pilha."
+   ],
+   "sample": "(()(()))",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const prof = seq();\n  s.expectEnd();\n  return prof;\n}\n\nfunction seq(): number {\n  let max = 0;\n  // TODO: enquanto houver um grupo, leia-o e atualize max\n  return max;\n}\n\nfunction grupo(): number {\n  s.expect('(');\n  // TODO: o conteúdo e o \")\"; devolva a profundidade deste grupo\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const prof = seq();\n  s.expectEnd();\n  return prof;\n}\n\nfunction seq(): number {\n  let max = 0;\n  while (s.check('(')) {\n    max = Math.max(max, grupo());\n  }\n  return max;\n}\n\nfunction grupo(): number {\n  s.expect('(');\n  const dentro = seq();\n  s.expect(')');\n  return 1 + dentro;\n}\n",
+   "tests": [
+    {
+     "in": "",
+     "out": 0
+    },
+    {
+     "in": "()",
+     "out": 1
+    },
+    {
+     "in": "()()()",
+     "out": 1
+    },
+    {
+     "in": "(())",
+     "out": 2
+    },
+    {
+     "in": "(()(()))",
+     "out": 3
+    },
+    {
+     "in": "(((((((((((((((((((((((((((((())))))))))))))))))))))))))))))",
+     "out": 30
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(()",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "())",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")(",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "( )",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "A profundidade da pilha de chamadas acompanha o aninhamento da entrada. Por isso parsers de produção impõem um limite: sem ele, um arquivo com milhares de <code>(</code> seguidos derruba o processo por estouro de pilha."
+  },
+  {
+   "id": "listas",
+   "mod": 1,
+   "title": "Listas e erros precisos",
+   "concept": "separadores e posição do erro",
+   "tags": [
+    "separadores",
+    "posição do erro"
+   ],
+   "summary": "Listas aninhadas separadas por vírgula: o padrão <code>x { \",\" x }</code> que aparece em toda linguagem. Aqui os testes também conferem a <b>posição</b> de cada erro.",
+   "grammar": "lista     = \"[\" [ elementos ] \"]\" ;\nelementos = elemento { \",\" elemento } ;\nelemento  = inteiro | lista ;\ninteiro   = [ \"-\" ] digito { digito } ;\ndigito    = \"0\"..\"9\" ;",
+   "returns": "O array correspondente: <code>\"[1,[2,[]],-3]\"</code> → <code>[1, [2, []], -3]</code>. Em caso de erro, o <code>pos</code> do <code>ParseError</code> deve apontar o primeiro caractere que não se encaixa.",
+   "theory": "<p>Duas ideias novas. A primeira é o idioma da <b>lista com separador</b>: leia um elemento e depois <code>while (s.match(','))</code> leia outro. Isso proíbe a vírgula sobrando no fim sem nenhum código extra.</p><p>A segunda é decidir o opcional <code>[ elementos ]</code>. Pelo FIRST de <code>elemento</code> (um dígito, <code>-</code> ou <code>[</code>), ou pelo caminho inverso: se o próximo é <code>]</code>, a lista está vazia.</p><p>Um bom parser aponta <b>onde</b> errou: na posição do primeiro caractere que nenhuma regra aceita. Os métodos do Scanner já fazem isso, desde que você os chame no momento certo.</p>",
+   "hints": [
+    "Em <code>lista()</code>: depois do <code>[</code>, <code>if (!s.check(']'))</code> leia os elementos; por fim, <code>s.expect(']')</code>.",
+    "<code>elemento()</code> escolhe pelo próximo caractere: <code>[</code> leva a <code>lista()</code>; <code>-</code> ou dígito leva a <code>inteiro()</code>; qualquer outro é erro ali mesmo.",
+    "Em <code>[1,,2]</code> o erro está na posição 3 (a segunda vírgula), onde <code>elemento</code> esperava um inteiro ou uma lista."
+   ],
+   "sample": "[1,[2,[]],-3]",
+   "starter": "let s: Scanner;\n\n// uma lista guarda números ou outras listas\ntype Lista = (number | Lista)[];\n\nfunction parse(src: string): Lista {\n  s = new Scanner(src);\n  const v = lista();\n  s.expectEnd();\n  return v;\n}\n\nfunction lista(): Lista {\n  s.expect('[');\n  const itens: Lista = [];\n  // TODO: [ elementos ]\n  s.expect(']');\n  return itens;\n}\n\nfunction elemento(): number | Lista {\n  // TODO: inteiro | lista\n}\n\nfunction inteiro(): number {\n  const inicio = s.pos;\n  s.match('-');\n  s.expect(/[0-9]/, 'um dígito');\n  while (s.check(/[0-9]/)) s.next();\n  return Number(s.src.slice(inicio, s.pos));\n}\n",
+   "solution": "let s: Scanner;\n\n// uma lista guarda números ou outras listas\ntype Lista = (number | Lista)[];\n\nfunction parse(src: string): Lista {\n  s = new Scanner(src);\n  const v = lista();\n  s.expectEnd();\n  return v;\n}\n\nfunction lista(): Lista {\n  s.expect('[');\n  const itens: Lista = [];\n  if (!s.check(']')) {\n    itens.push(elemento());\n    while (s.match(',')) itens.push(elemento());\n  }\n  s.expect(']');\n  return itens;\n}\n\nfunction elemento(): number | Lista {\n  if (s.check('[')) return lista();\n  if (s.check(/[-0-9]/)) return inteiro();\n  s.error('esperava um inteiro ou uma lista');\n}\n\nfunction inteiro(): number {\n  const inicio = s.pos;\n  s.match('-');\n  s.expect(/[0-9]/, 'um dígito');\n  while (s.check(/[0-9]/)) s.next();\n  return Number(s.src.slice(inicio, s.pos));\n}\n",
+   "tests": [
+    {
+     "in": "[]",
+     "out": []
+    },
+    {
+     "in": "[7]",
+     "out": [
+      7
+     ]
+    },
+    {
+     "in": "[1,2,3]",
+     "out": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "in": "[12,-345]",
+     "out": [
+      12,
+      -345
+     ]
+    },
+    {
+     "in": "[1,[2,[3,[]]],-4]",
+     "out": [
+      1,
+      [
+       2,
+       [
+        3,
+        []
+       ]
+      ],
+      -4
+     ]
+    },
+    {
+     "in": "[[],[[]]]",
+     "out": [
+      [],
+      [
+       []
+      ]
+     ]
+    },
+    {
+     "in": "[[[[]]]]",
+     "out": [
+      [
+       [
+        []
+       ]
+      ]
+     ]
+    },
+    {
+     "in": "[1,2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "[1,,2]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[1,]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[,1]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[1 2]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[1]]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[-]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[[1]",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "[1[2]]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[1-2]",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Vírgula sobrando é decisão de projeto de cada linguagem: JSON proíbe; JavaScript, Go e Rust aceitam. Na gramática, a diferença entre as duas escolhas é uma linha."
+  },
+  {
+   "id": "comandos",
+   "mod": 1,
+   "title": "Fatoração à esquerda",
+   "concept": "alternativas com o mesmo começo",
+   "tags": [
+    "fatoração",
+    "LL(1)"
+   ],
+   "summary": "Três alternativas que começam do mesmo jeito. Olhar um caractere à frente não basta para escolher; a saída é <b>fatorar</b> o prefixo comum.",
+   "grammar": "comando = nome \"=\" inteiro\n        | nome \"(\" [ inteiro { \",\" inteiro } ] \")\"\n        | nome ;\nnome    = letra { letra | digito } ;\ninteiro = digito { digito } ;\nletra   = \"a\"..\"z\" ;\ndigito  = \"0\"..\"9\" ;",
+   "returns": "Um objeto descrevendo o comando:<br><code>x=10</code> → <code>{ tipo: \"atrib\", nome: \"x\", valor: 10 }</code><br><code>f(1,2)</code> → <code>{ tipo: \"chamada\", nome: \"f\", args: [1, 2] }</code><br><code>x</code> → <code>{ tipo: \"ref\", nome: \"x\" }</code>",
+   "theory": "<p>As três alternativas de <code>comando</code> começam com <code>nome</code>. Os conjuntos FIRST colidem: espiar o próximo caractere (uma letra) não diz qual caminho seguir. Escrita assim, a gramática <b>não é LL(1)</b>.</p><p>A técnica clássica é <b>fatorar à esquerda</b>: reconhecer o prefixo comum uma vez e só então decidir pelo que vem depois.</p><pre class=\"ebnf\">comando = nome ( \"=\" inteiro\n               | \"(\" [ args ] \")\"\n               | (* nada *) ) ;</pre><p>A linguagem é a mesma; só mudou a forma da gramática. A alternativa vazia (ε) é a escolhida quando o próximo caractere não é <code>=</code> nem <code>(</code>.</p>",
+   "hints": [
+    "Leia o nome primeiro: <code>const n = nome()</code>. Depois decida com <code>s.match('=')</code>, <code>s.match('(')</code> ou nenhum dos dois.",
+    "Para os argumentos, o mesmo idioma das listas: <code>if (!s.check(')'))</code> leia um inteiro e depois <code>while (s.match(','))</code>.",
+    "Em <code>f(1)x</code>, quem rejeita é o <code>expectEnd()</code>, na posição 4."
+   ],
+   "sample": "soma(1,2,3)",
+   "starter": "let s: Scanner;\n\ntype Comando =\n  | { tipo: 'atrib'; nome: string; valor: number }\n  | { tipo: 'chamada'; nome: string; args: number[] }\n  | { tipo: 'ref'; nome: string };\n\nfunction parse(src: string): Comando {\n  s = new Scanner(src);\n  const c = comando();\n  s.expectEnd();\n  return c;\n}\n\nfunction comando(): Comando {\n  const n = nome();\n  // TODO: decida pelo que vem depois do nome\n  return { tipo: 'ref', nome: n };\n}\n\nfunction nome(): string {\n  return s.expect(/[a-z][a-z0-9]*/, 'um nome');\n}\n\nfunction inteiro(): number {\n  return Number(s.expect(/[0-9]+/, 'um inteiro'));\n}\n",
+   "solution": "let s: Scanner;\n\ntype Comando =\n  | { tipo: 'atrib'; nome: string; valor: number }\n  | { tipo: 'chamada'; nome: string; args: number[] }\n  | { tipo: 'ref'; nome: string };\n\nfunction parse(src: string): Comando {\n  s = new Scanner(src);\n  const c = comando();\n  s.expectEnd();\n  return c;\n}\n\nfunction comando(): Comando {\n  const n = nome();                     // prefixo comum, lido uma vez\n  if (s.match('=')) {\n    return { tipo: 'atrib', nome: n, valor: inteiro() };\n  }\n  if (s.match('(')) {\n    const args: number[] = [];\n    if (!s.check(')')) {\n      args.push(inteiro());\n      while (s.match(',')) args.push(inteiro());\n    }\n    s.expect(')');\n    return { tipo: 'chamada', nome: n, args };\n  }\n  return { tipo: 'ref', nome: n };      // a alternativa vazia\n}\n\nfunction nome(): string {\n  return s.expect(/[a-z][a-z0-9]*/, 'um nome');\n}\n\nfunction inteiro(): number {\n  return Number(s.expect(/[0-9]+/, 'um inteiro'));\n}\n",
+   "tests": [
+    {
+     "in": "x=10",
+     "out": {
+      "tipo": "atrib",
+      "nome": "x",
+      "valor": 10
+     }
+    },
+    {
+     "in": "total=0",
+     "out": {
+      "tipo": "atrib",
+      "nome": "total",
+      "valor": 0
+     }
+    },
+    {
+     "in": "soma(1,2)",
+     "out": {
+      "tipo": "chamada",
+      "nome": "soma",
+      "args": [
+       1,
+       2
+      ]
+     }
+    },
+    {
+     "in": "f()",
+     "out": {
+      "tipo": "chamada",
+      "nome": "f",
+      "args": []
+     }
+    },
+    {
+     "in": "ab1(7)",
+     "out": {
+      "tipo": "chamada",
+      "nome": "ab1",
+      "args": [
+       7
+      ]
+     }
+    },
+    {
+     "in": "y",
+     "out": {
+      "tipo": "ref",
+      "nome": "y"
+     }
+    },
+    {
+     "in": "v2",
+     "out": {
+      "tipo": "ref",
+      "nome": "v2"
+     }
+    },
+    {
+     "in": "x=",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "=1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "f(1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x==1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(1)x",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "X=1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(,)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,2",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "f(a)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "x=y",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f()()",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x=1=2",
+     "reject": true,
+     "pos": 3
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Instruções que começam com um nome são o caso clássico. Em C, Go ou JavaScript, só depois de ler <code>x</code> o parser descobre se vem uma atribuição, uma chamada ou só uma expressão."
+  },
+  {
+   "id": "subtracao",
+   "mod": 2,
+   "title": "Recursão à esquerda",
+   "concept": "trocar recursão por laço",
+   "tags": [
+    "recursão à esquerda",
+    "associatividade"
+   ],
+   "summary": "Esta gramática está correta, mas não pode ser traduzida ao pé da letra: <code>expr</code> começa chamando <code>expr</code>. Reescreva-a sem perder a associatividade à esquerda.",
+   "grammar": "(* atenção: recursiva à esquerda! *)\nexpr   = expr \"-\" num\n       | expr \"+\" num\n       | num ;\nnum    = digito { digito } ;\ndigito = \"0\"..\"9\" ;",
+   "returns": "O valor da expressão. Subtração associa à esquerda: <code>10-3-2</code> é <code>(10-3)-2</code> = <code>5</code>, não <code>9</code>.",
+   "theory": "<p>Traduzir <code>expr = expr \"-\" num</code> literalmente dá uma função cuja primeira ação é chamar a si mesma, sem consumir nada: recursão infinita. O código inicial faz exatamente isso. Rode os testes e veja o detector do playground apontar o problema.</p><p>Leia a gramática de outro jeito: ela descreve <i>um num seguido de zero ou mais pares operador-num</i>.</p><pre class=\"ebnf\">expr = num { ( \"+\" | \"-\" ) num } ;</pre><p>Em código, um laço que <b>acumula da esquerda para a direita</b>, o que garante <code>(10-3)-2</code>.</p><p>Cuidado com a troca tentadora por <code>expr = num \"-\" expr</code>. Ela não entra em loop, mas associa à <b>direita</b> e calcula <code>10-(3-2) = 9</code>.</p>",
+   "hints": [
+    "Comece com <code>let v = num();</code> e então <code>while</code> o próximo caractere for <code>+</code> ou <code>-</code>.",
+    "Dentro do laço: <code>const op = s.next(); const dir = num(); v = op === '+' ? v + dir : v - dir;</code>",
+    "Se algum teste dá 9 em vez de 5, sua versão está associando à direita."
+   ],
+   "sample": "10-3-2",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\n// Tradução literal da gramática. Rode os testes (Ctrl ou ⌘ + Enter)\n// para ver o que acontece, depois reescreva expr().\nfunction expr(): number {\n  const esq = expr();          // expr \"-\" num | expr \"+\" num\n  const op = s.expect(/[-+]/, 'um operador');\n  const dir = num();\n  return op === '+' ? esq + dir : esq - dir;\n}\n\nfunction num(): number {\n  return Number(s.expect(/[0-9]+/, 'um número'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\n// expr = num { (\"+\" | \"-\") num }\nfunction expr(): number {\n  let v = num();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const dir = num();\n    v = op === '+' ? v + dir : v - dir;\n  }\n  return v;\n}\n\nfunction num(): number {\n  return Number(s.expect(/[0-9]+/, 'um número'));\n}\n",
+   "tests": [
+    {
+     "in": "7",
+     "out": 7
+    },
+    {
+     "in": "10-3",
+     "out": 7
+    },
+    {
+     "in": "10-3-2",
+     "out": 5
+    },
+    {
+     "in": "1+2-3+4",
+     "out": 4
+    },
+    {
+     "in": "100-1-1-1",
+     "out": 97
+    },
+    {
+     "in": "8-4-2-1",
+     "out": 1
+    },
+    {
+     "in": "5-10",
+     "out": -5
+    },
+    {
+     "in": "0-5-5",
+     "out": -10
+    },
+    {
+     "in": "1-",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1+",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "-1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1--2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1+-2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 - 2",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Geradores de parser da família LR, como Yacc e Bison, aceitam recursão à esquerda sem problema, e até a preferem. Para parsers descendentes ela é fatal. É uma das diferenças práticas entre as duas famílias.",
+   "links": [
+    [
+     "Crafting Interpreters: Parsing Expressions",
+     "https://craftinginterpreters.com/parsing-expressions.html",
+     "Bob Nystrom monta esta mesma escada de regras, passo a passo."
+    ]
+   ]
+  },
+  {
+   "id": "precedencia",
+   "mod": 2,
+   "title": "Precedência",
+   "concept": "um nível por regra",
+   "tags": [
+    "precedência",
+    "níveis"
+   ],
+   "summary": "Multiplicação antes de soma. Na descida recursiva, cada nível de precedência ganha sua própria regra; quanto mais embaixo na gramática, mais forte o operador liga.",
+   "grammar": "expr   = termo { ( \"+\" | \"-\" ) termo } ;\ntermo  = fator { ( \"*\" | \"/\" ) fator } ;\nfator  = numero | \"(\" expr \")\" ;\nnumero = digito { digito } ;\ndigito = \"0\"..\"9\" ;",
+   "returns": "O valor da expressão, como <code>number</code>. <code>2+3*4</code> → <code>14</code>; <code>(2+3)*4</code> → <code>20</code>.",
+   "theory": "<p>Por que <code>2+3*4</code> dá 14? Porque <code>expr</code> só enxerga <i>termos</i>, e <code>3*4</code> inteiro é um termo: quando <code>expr</code> recebe o controle de volta, a multiplicação já foi resolvida lá embaixo. A precedência está <b>na forma da gramática</b>, não numa tabela.</p><p>Os parênteses fecham o ciclo: <code>fator</code> pode ser uma <code>expr</code> inteira, então a recursão volta ao topo. É recursão indireta, e é segura porque <code>(</code> é consumido antes de recursar.</p>",
+   "hints": [
+    "<code>termo()</code> tem a mesma forma de <code>expr()</code>, só que com <code>*</code> e <code>/</code>, chamando <code>fator()</code>.",
+    "<code>fator()</code>: <code>if (s.match('('))</code> leia <code>expr()</code> e depois <code>s.expect(')')</code>; senão, <code>numero()</code>.",
+    "Na aba Experimentar, compare a árvore de <code>2+3*4</code> com a de <code>2*3+4</code>."
+   ],
+   "sample": "1+2*(3-1)/4",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\nfunction expr(): number {\n  let v = termo();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const r = termo();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  // TODO: fator { (\"*\" | \"/\") fator }\n  return fator();\n}\n\nfunction fator(): number {\n  // TODO: numero | \"(\" expr \")\"\n  return numero();\n}\n\nfunction numero(): number {\n  return Number(s.expect(/[0-9]+/, 'um número'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\nfunction expr(): number {\n  let v = termo();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const r = termo();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  let v = fator();\n  while (s.check(/[*\\/]/)) {\n    const op = s.next();\n    const r = fator();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction fator(): number {\n  if (s.match('(')) {\n    const v = expr();\n    s.expect(')');\n    return v;\n  }\n  return numero();\n}\n\nfunction numero(): number {\n  return Number(s.expect(/[0-9]+/, 'um número'));\n}\n",
+   "tests": [
+    {
+     "in": "42",
+     "out": 42
+    },
+    {
+     "in": "2+3*4",
+     "out": 14
+    },
+    {
+     "in": "(2+3)*4",
+     "out": 20
+    },
+    {
+     "in": "8/4/2",
+     "out": 1
+    },
+    {
+     "in": "2*3+4*5",
+     "out": 26
+    },
+    {
+     "in": "((7))",
+     "out": 7
+    },
+    {
+     "in": "10-2*3-1",
+     "out": 3
+    },
+    {
+     "in": "1+2*(3-1)/4",
+     "out": 2
+    },
+    {
+     "in": "7/2",
+     "out": 3.5
+    },
+    {
+     "in": "2*(3+(4-1))*2",
+     "out": 24
+    },
+    {
+     "in": "2*3*4",
+     "out": 24
+    },
+    {
+     "in": "(1+2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1+*2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2(3)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1+2)",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "*",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1/",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1+2)(3)",
+     "reject": true,
+     "pos": 5
+    }
+   ],
+   "nivel": 2,
+   "mundo": "A gramática oficial do C é escrita assim, uma regra por nível, com mais de dez níveis. Funciona, mas cada número atravessa todas as funções da escada antes de ser reconhecido. O exercício do parser de Pratt mostra a alternativa."
+  },
+  {
+   "id": "potencia",
+   "mod": 2,
+   "title": "Associação à direita",
+   "concept": "potência, menos unário e espaços",
+   "tags": [
+    "associação à direita",
+    "espaços"
+   ],
+   "summary": "Potência associa à direita (<code>2^3^2</code> = <code>2^9</code>), o menos unário liga mais fraco que <code>^</code>, e agora espaços podem aparecer entre os símbolos.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\nexpr     = termo { ( \"+\" | \"-\" ) termo } ;\ntermo    = unario { ( \"*\" | \"/\" ) unario } ;\nunario   = \"-\" unario | potencia ;\npotencia = primario [ \"^\" unario ] ;\nprimario = numero | \"(\" expr \")\" ;\nnumero   = digito { digito } [ \".\" digito { digito } ] ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "O valor, como <code>number</code>. <code>2^3^2</code> → <code>512</code>; <code>-2^2</code> → <code>-4</code>; <code>2^-1</code> → <code>0.5</code>.",
+   "theory": "<p>Associatividade à esquerda virou laço; à <b>direita</b> vira recursão. Em <code>potencia = primario [ \"^\" unario ]</code>, o lado direito volta para a cadeia que leva a <code>potencia</code>, então <code>2^3^2</code> se aninha como <code>2^(3^2)</code>.</p><p>O expoente é um <code>unario</code>, não um <code>primario</code>: isso permite <code>2^-1</code>. E como <code>unario</code> fica <i>acima</i> de <code>potencia</code>, <code>-2^2</code> é <code>-(2^2)</code>, como na matemática.</p><p>Sobre os espaços: a técnica mais limpa é uma função de <b>token</b> que pula espaços antes de casar cada símbolo, em vez de espalhar <code>skipWs()</code> pelo código. Espaço <i>dentro</i> de um número (<code>1 2</code>) continua proibido.</p>",
+   "hints": [
+    "O código inicial já tem <code>tok(p)</code>: pula espaços e tenta casar <code>p</code>. Use-o no lugar de <code>s.match()</code>.",
+    "<code>unario()</code>: <code>if (tok('-')) return -unario();</code> senão <code>return potencia();</code>.",
+    "<code>potencia()</code>: leia a base; <code>if (tok('^')) return base ** unario();</code>. A recursão faz o trabalho da associação à direita."
+   ],
+   "sample": "-2^3^2 + (1.5 * 4)",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// Pula espaços e tenta casar p. Use no lugar de s.match().\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\nfunction expr(): number {\n  let v = termo(), op;\n  while ((op = tok(/[-+]/))) {\n    const r = termo();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  let v = unario(), op;\n  while ((op = tok(/[*\\/]/))) {\n    const r = unario();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unario(): number {\n  // TODO: \"-\" unario | potencia\n  return potencia();\n}\n\nfunction potencia(): number {\n  // TODO: primario [ \"^\" unario ]\n  return primario();\n}\n\nfunction primario(): number {\n  if (tok('(')) {\n    const v = expr();\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  s.skipWs();\n  return Number(s.expect(/[0-9]+(\\.[0-9]+)?/, 'um número'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\nfunction expr(): number {\n  let v = termo(), op;\n  while ((op = tok(/[-+]/))) {\n    const r = termo();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  let v = unario(), op;\n  while ((op = tok(/[*\\/]/))) {\n    const r = unario();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unario(): number {\n  if (tok('-')) return -unario();\n  return potencia();\n}\n\nfunction potencia(): number {\n  const base = primario();\n  if (tok('^')) return base ** unario();   // recursão: associa à direita\n  return base;\n}\n\nfunction primario(): number {\n  if (tok('(')) {\n    const v = expr();\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  s.skipWs();\n  return Number(s.expect(/[0-9]+(\\.[0-9]+)?/, 'um número'));\n}\n",
+   "tests": [
+    {
+     "in": "2^3^2",
+     "out": 512
+    },
+    {
+     "in": "-2^2",
+     "out": -4
+    },
+    {
+     "in": "(-2)^2",
+     "out": 4
+    },
+    {
+     "in": "2^-1",
+     "out": 0.5
+    },
+    {
+     "in": "--3",
+     "out": 3
+    },
+    {
+     "in": " 1 + 2 * 3 ",
+     "out": 7
+    },
+    {
+     "in": "2 ^ 3 ^ 0",
+     "out": 2
+    },
+    {
+     "in": "-(1+2)*3",
+     "out": -9
+    },
+    {
+     "in": "4^0.5",
+     "out": 2
+    },
+    {
+     "in": "1.5 * 2",
+     "out": 3
+    },
+    {
+     "in": "2*-3",
+     "out": -6
+    },
+    {
+     "in": "10 / 4",
+     "out": 2.5
+    },
+    {
+     "in": "2^3^2^0",
+     "out": 8
+    },
+    {
+     "in": "(2^3)^2",
+     "out": 64
+    },
+    {
+     "in": "-2^-2",
+     "out": -0.25
+    },
+    {
+     "in": "8 - 2 - 1",
+     "out": 5
+    },
+    {
+     "in": "2^",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "2^^3",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "- ",
+     "reject": true
+    },
+    {
+     "in": "1.+2",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "( 1 + 2",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "2 ^",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 +* 2",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Em Python, <code>-2 ** 2</code> é <code>-4</code>, pela mesma construção de gramática deste exercício. O JavaScript preferiu proibir: <code>-2 ** 2</code> é erro de sintaxe, e você precisa escrever os parênteses."
+  },
+  {
+   "id": "operadores",
+   "mod": 2,
+   "title": "Tabela de precedência",
+   "concept": "parser de Pratt",
+   "tags": [
+    "Pratt",
+    "não associativo"
+   ],
+   "summary": "Sete níveis de precedência, operadores de dois caracteres, um ternário que associa à direita e comparações <b>não associativas</b>. Uma função por nível funciona, mas existe um jeito mais compacto.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\nexpr       = ou [ \"?\" expr \":\" expr ] ;\nou         = e { \"||\" e } ;\ne          = igualdade { \"&&\" igualdade } ;\nigualdade  = comparacao { ( \"==\" | \"!=\" ) comparacao } ;\ncomparacao = soma [ ( \"<=\" | \">=\" | \"<\" | \">\" ) soma ] ;\nsoma       = produto { ( \"+\" | \"-\" ) produto } ;\nproduto    = unario { ( \"*\" | \"/\" | \"%\" ) unario } ;\nunario     = ( \"!\" | \"-\" ) unario | primario ;\nprimario   = numero | \"true\" | \"false\" | \"(\" expr \")\" ;\nnumero     = digito { digito } ;\ndigito     = \"0\"..\"9\" ;",
+   "returns": "O valor (<code>number</code> ou <code>boolean</code>) com a semântica do JavaScript, sendo que <code>==</code> se comporta como <code>===</code> e <code>!=</code> como <code>!==</code>. <code>1 &lt; 2 &lt; 3</code> precisa ser <b>rejeitado</b>: a regra <code>comparacao</code> aceita no máximo um operador.",
+   "theory": "<p>Uma função por nível dá sete funções quase iguais. O <b>parser de Pratt</b> (ou <i>precedence climbing</i>) troca todas por uma só, guiada por uma tabela de <i>binding power</i>:</p><pre class=\"src\">function expr(minBp: number): Valor {\n  let esq = prefixo();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const dir = expr(BP[op] + 1);   // +1: associa à esquerda\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}</pre><p>Associar à direita é chamar <code>expr(BP[op])</code>, sem o <code>+1</code>. E a comparação não associativa? Depois de aplicar uma comparação, se o próximo operador do mesmo laço também for de comparação, é erro.</p><p>Ao casar operadores, tente os de dois caracteres primeiro (<code>&lt;=</code> antes de <code>&lt;</code>): é a regra do <b>maior casamento</b>.</p>",
+   "hints": [
+    "A RegExp <code>OP</code> do código inicial já lista os operadores longos primeiro. <code>s.check(OP)</code> devolve o operador sem consumir.",
+    "O ternário é um operador infixo especial: ao ver <code>?</code>, leia <code>expr(0)</code>, exija <code>:</code> e leia o ramo final com <code>expr(BP['?'])</code>, sem <code>+1</code>.",
+    "Prefixos: <code>!</code> e <code>-</code> leem o operando com <code>expr(8)</code>, que é mais forte que todos os infixos e por isso não engole nenhum deles."
+   ],
+   "sample": "1 + 2 * 3 == 7 ? -4 : 0",
+   "starter": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power de cada operador infixo: maior = liga mais forte\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // o operador, sem consumir (ou null)\n}\n\nfunction expr(minBp: number): Valor {\n  let esq = prefixo();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternário \"?\" (leia expr(0), exija \":\", leia o ramo final)\n    // TODO: comparação não associativa\n    const dir = expr(BP[op] + 1);\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}\n\nfunction prefixo(): Valor {\n  s.skipWs();\n  // TODO: \"!\" e \"-\" unários, \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "solution": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction expr(minBp: number): Valor {\n  let esq = prefixo();\n  let ultimaFoiCmp = false;\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const sim = expr(0);\n      s.skipWs();\n      s.expect(':');\n      const nao = expr(BP['?']);          // sem +1: associa à direita\n      esq = esq ? sim : nao;\n      continue;\n    }\n    if (CMP.has(op) && ultimaFoiCmp) s.error('comparações não são associativas: use parênteses', pos);\n    ultimaFoiCmp = CMP.has(op);\n    const dir = expr(BP[op] + 1);\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}\n\nfunction prefixo(): Valor {\n  s.skipWs();\n  if (s.match('!')) return !expr(8);\n  if (s.match('-')) return -expr(8);\n  if (s.match('(')) {\n    const v = expr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2 * 3 == 7",
+     "out": true
+    },
+    {
+     "in": "1 < 2 && 2 < 3",
+     "out": true
+    },
+    {
+     "in": "true || true && false",
+     "out": true
+    },
+    {
+     "in": "10 % 4 * 2",
+     "out": 4
+    },
+    {
+     "in": "3 - 1 - 1",
+     "out": 1
+    },
+    {
+     "in": "-(3 - 5) >= 2",
+     "out": true
+    },
+    {
+     "in": "!true || 1 > 0",
+     "out": true
+    },
+    {
+     "in": "!!false",
+     "out": false
+    },
+    {
+     "in": "1 == 1 == true",
+     "out": true
+    },
+    {
+     "in": "1 <= 1 && !(2 >= 3)",
+     "out": true
+    },
+    {
+     "in": "2 > 1 ? 10 : 20",
+     "out": 10
+    },
+    {
+     "in": "false ? 1 : false ? 2 : 3",
+     "out": 3
+    },
+    {
+     "in": "true ? false ? 1 : 2 : 3",
+     "out": 2
+    },
+    {
+     "in": "1 != 2",
+     "out": true
+    },
+    {
+     "in": "(1 + 2) * 3 % 5",
+     "out": 4
+    },
+    {
+     "in": "8 / 2 / 2",
+     "out": 2
+    },
+    {
+     "in": "true ? 1 : false ? 2 : 3",
+     "out": 1
+    },
+    {
+     "in": "1 < 2 == true",
+     "out": true
+    },
+    {
+     "in": "2 == 2 > 1",
+     "out": false
+    },
+    {
+     "in": "1 == true",
+     "out": false
+    },
+    {
+     "in": "0 != false",
+     "out": true
+    },
+    {
+     "in": "(1 < 2) < 3",
+     "out": true
+    },
+    {
+     "in": "7 % 4 % 2",
+     "out": 1
+    },
+    {
+     "in": "2 - -2",
+     "out": 4
+    },
+    {
+     "in": "!(1 > 2) && !false",
+     "out": true
+    },
+    {
+     "in": "1 < 2 < 3",
+     "reject": true
+    },
+    {
+     "in": "1 >= 2 > 3",
+     "reject": true
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "? 1 : 2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "true ? 1",
+     "reject": true,
+     "pos": 8
+    },
+    {
+     "in": "true ? 1 2",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "1 = 1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 <> 2",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "&& true",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "É a técnica que os parsers escritos à mão usam para expressões binárias. O Clang, o compilador de Go e o do TypeScript têm um laço como este, guiado por uma tabela de precedência.",
+   "links": [
+    [
+     "Pratt Parsers: Expression Parsing Made Easy",
+     "https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/",
+     "O texto de Bob Nystrom que popularizou a técnica."
+    ],
+    [
+     "Simple but Powerful Pratt Parsing",
+     "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+     "Alex Kladov (rust-analyzer) explica o binding power dos dois lados do operador."
+    ]
+   ]
+  },
+  {
+   "id": "posfixo",
+   "mod": 2,
+   "title": "Cadeias pós-fixas",
+   "concept": "acesso, índice e chamada num laço",
+   "tags": [
+    "pós-fixo",
+    "associa à esquerda"
+   ],
+   "summary": "Depois de um valor podem vir <code>.nome</code>, <code>[índice]</code> e <code>(argumentos)</code>, em qualquer ordem e quantas vezes for: <code>a.b[0](x).c</code>. Monte a árvore dessa cadeia, que se aninha para a esquerda.",
+   "grammar": "(* a forma natural seria recursiva à esquerda: posfixo = posfixo \".\" nome | ... *)\nexpr     = unario ;\nunario   = ( \"-\" | \"!\" ) unario | posfixo ;\nposfixo  = primario { \".\" nome | \"[\" expr \"]\" | \"(\" [ args ] \")\" } ;\nargs     = expr { \",\" expr } ;\nprimario = nome | numero | \"(\" expr \")\" ;\nnome     = letra { letra | digito } ;\nnumero   = digito { digito } ;\nletra    = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "Uma árvore em que cada nó é um objeto pequeno:<pre class=\"src\">a        → { id: \"a\" }\n42       → { num: 42 }\na.b      → { membro: \"b\", de: A }\na[i]     → { indice: I, de: A }\nf(x, y)  → { chama: F, args: [X, Y] }\n-a, !a   → { op: \"-\", arg: A }</pre>O campo <code>de</code> (ou <code>chama</code>) guarda o que veio <b>antes</b> do sufixo. Assim, <code>a.b.c</code> é <code>{ membro: \"c\", de: { membro: \"b\", de: { id: \"a\" } } }</code>.",
+   "theory": "<p>Você já viu este problema. A gramática mais natural para <code>a.b.c</code> diz que um posfixo é <i>um posfixo</i> seguido de <code>.nome</code>: recursão à esquerda, como na subtração. A cura é a mesma: ler o primeiro <code>primario</code> e depois um <b>laço</b> que, a cada volta, embrulha o que já foi lido num nó novo.</p><pre class=\"src\">let no = primario();\nfor (;;) {\n  if (s.match('.')) no = { membro: nome(), de: no };\n  else if (/* \"[\" ou \"(\" */) { /* ... */ }\n  else return no;\n}</pre><p>O nó acumulado vira <b>filho</b> do novo. É isso que faz <code>a.b.c</code> significar <code>(a.b).c</code>: a associação à esquerda sai de graça do laço.</p><p>Repare também na precedência. <code>unario</code> chama <code>posfixo</code>, então o sufixo liga mais forte que o prefixo: <code>-a.b</code> é <code>-(a.b)</code>, e <code>!f(x)</code> nega o resultado da chamada. Para o contrário, parênteses: <code>(-a).b</code>.</p><p>Dentro de <code>[ ]</code> e de <code>( )</code> a gramática volta para <code>expr</code>, lá do topo. É recursão indireta, e é segura porque o <code>[</code> ou o <code>(</code> já foi consumido antes.</p>",
+   "hints": [
+    "Um <code>for (;;)</code> com um <code>if</code> para cada sufixo e um <code>else return no</code> no fim: o laço só para quando o próximo caractere não começa nenhum sufixo.",
+    "Em cada volta, o nó antigo vai para dentro do novo: <code>no = { indice: i, de: no }</code> e <code>no = { chama: no, args }</code>.",
+    "Argumentos são uma lista com separador: <code>if (!s.check(')'))</code> leia um <code>expr()</code> e depois <code>while (s.match(','))</code>. Em <code>a[]</code>, quem rejeita é o próprio <code>expr()</code>, na posição 2."
+   ],
+   "sample": "usuarios[0].nome(x,-y).tamanho",
+   "starter": "let s: Scanner;\n\n// cada nó da árvore é um destes objetos\ntype No =\n  | { id: string }\n  | { num: number }\n  | { membro: string; de: No }\n  | { indice: No; de: No }\n  | { chama: No; args: No[] }\n  | { op: string; arg: No };\n\nfunction parse(src: string): No {\n  s = new Scanner(src);\n  const e = expr();\n  s.expectEnd();\n  return e;\n}\n\nfunction expr(): No {\n  return unario();\n}\n\nfunction unario(): No {\n  const op = s.match(/[-!]/);\n  if (op) return { op, arg: unario() };\n  return posfixo();\n}\n\nfunction posfixo(): No {\n  let no = primario();\n  // Por enquanto só o primeiro \".nome\" é lido.\n  // TODO: transforme em laço e acrescente \"[\" expr \"]\" e \"(\" [ args ] \")\".\n  if (s.match('.')) no = { membro: nome(), de: no };\n  return no;\n}\n\nfunction primario(): No {\n  if (s.match('(')) {\n    const e = expr();\n    s.expect(')');\n    return e;\n  }\n  if (s.check(/[0-9]/)) return { num: Number(s.expect(/[0-9]+/, 'um número')) };\n  return { id: nome() };\n}\n\nfunction nome(): string {\n  return s.expect(/[A-Za-z_][A-Za-z0-9_]*/, 'um nome');\n}\n",
+   "solution": "let s: Scanner;\n\n// cada nó da árvore é um destes objetos\ntype No =\n  | { id: string }\n  | { num: number }\n  | { membro: string; de: No }\n  | { indice: No; de: No }\n  | { chama: No; args: No[] }\n  | { op: string; arg: No };\n\nfunction parse(src: string): No {\n  s = new Scanner(src);\n  const e = expr();\n  s.expectEnd();\n  return e;\n}\n\nfunction expr(): No {\n  return unario();\n}\n\nfunction unario(): No {\n  const op = s.match(/[-!]/);\n  if (op) return { op, arg: unario() };\n  return posfixo();\n}\n\n// posfixo = primario { \".\" nome | \"[\" expr \"]\" | \"(\" [ args ] \")\" }\nfunction posfixo(): No {\n  let no = primario();\n  for (;;) {\n    if (s.match('.')) {\n      no = { membro: nome(), de: no };          // o nó antigo vira filho do novo\n    } else if (s.match('[')) {\n      const i = expr();\n      s.expect(']');\n      no = { indice: i, de: no };\n    } else if (s.match('(')) {\n      const args: No[] = [];\n      if (!s.check(')')) {\n        args.push(expr());\n        while (s.match(',')) args.push(expr());\n      }\n      s.expect(')');\n      no = { chama: no, args };\n    } else {\n      return no;                                 // nenhum sufixo: a cadeia acabou\n    }\n  }\n}\n\nfunction primario(): No {\n  if (s.match('(')) {\n    const e = expr();\n    s.expect(')');\n    return e;\n  }\n  if (s.check(/[0-9]/)) return { num: Number(s.expect(/[0-9]+/, 'um número')) };\n  return { id: nome() };\n}\n\nfunction nome(): string {\n  return s.expect(/[A-Za-z_][A-Za-z0-9_]*/, 'um nome');\n}\n",
+   "tests": [
+    {
+     "in": "a",
+     "out": {
+      "id": "a"
+     }
+    },
+    {
+     "in": "42",
+     "out": {
+      "num": 42
+     }
+    },
+    {
+     "in": "a.b",
+     "out": {
+      "membro": "b",
+      "de": {
+       "id": "a"
+      }
+     }
+    },
+    {
+     "in": "-a.b",
+     "out": {
+      "op": "-",
+      "arg": {
+       "membro": "b",
+       "de": {
+        "id": "a"
+       }
+      }
+     }
+    },
+    {
+     "in": "a.b.c",
+     "out": {
+      "membro": "c",
+      "de": {
+       "membro": "b",
+       "de": {
+        "id": "a"
+       }
+      }
+     }
+    },
+    {
+     "in": "m[0]",
+     "out": {
+      "indice": {
+       "num": 0
+      },
+      "de": {
+       "id": "m"
+      }
+     }
+    },
+    {
+     "in": "m[0][1]",
+     "out": {
+      "indice": {
+       "num": 1
+      },
+      "de": {
+       "indice": {
+        "num": 0
+       },
+       "de": {
+        "id": "m"
+       }
+      }
+     }
+    },
+    {
+     "in": "f()",
+     "out": {
+      "chama": {
+       "id": "f"
+      },
+      "args": []
+     }
+    },
+    {
+     "in": "f(1,x)",
+     "out": {
+      "chama": {
+       "id": "f"
+      },
+      "args": [
+       {
+        "num": 1
+       },
+       {
+        "id": "x"
+       }
+      ]
+     }
+    },
+    {
+     "in": "f(1)(2)",
+     "out": {
+      "chama": {
+       "chama": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "num": 1
+        }
+       ]
+      },
+      "args": [
+       {
+        "num": 2
+       }
+      ]
+     }
+    },
+    {
+     "in": "a.b(c)[d].e",
+     "out": {
+      "membro": "e",
+      "de": {
+       "indice": {
+        "id": "d"
+       },
+       "de": {
+        "chama": {
+         "membro": "b",
+         "de": {
+          "id": "a"
+         }
+        },
+        "args": [
+         {
+          "id": "c"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "in": "(-a).b",
+     "out": {
+      "membro": "b",
+      "de": {
+       "op": "-",
+       "arg": {
+        "id": "a"
+       }
+      }
+     }
+    },
+    {
+     "in": "!f(x)",
+     "out": {
+      "op": "!",
+      "arg": {
+       "chama": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "id": "x"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "in": "--a",
+     "out": {
+      "op": "-",
+      "arg": {
+       "op": "-",
+       "arg": {
+        "id": "a"
+       }
+      }
+     }
+    },
+    {
+     "in": "f(g(x),h.y)",
+     "out": {
+      "chama": {
+       "id": "f"
+      },
+      "args": [
+       {
+        "chama": {
+         "id": "g"
+        },
+        "args": [
+         {
+          "id": "x"
+         }
+        ]
+       },
+       {
+        "membro": "y",
+        "de": {
+         "id": "h"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "in": "a[b[c]]",
+     "out": {
+      "indice": {
+       "indice": {
+        "id": "c"
+       },
+       "de": {
+        "id": "b"
+       }
+      },
+      "de": {
+       "id": "a"
+      }
+     }
+    },
+    {
+     "in": "(a)(b)",
+     "out": {
+      "chama": {
+       "id": "a"
+      },
+      "args": [
+       {
+        "id": "b"
+       }
+      ]
+     }
+    },
+    {
+     "in": "_x1.y_2",
+     "out": {
+      "membro": "y_2",
+      "de": {
+       "id": "_x1"
+      }
+     }
+    },
+    {
+     "in": "a[-1].b",
+     "out": {
+      "membro": "b",
+      "de": {
+       "indice": {
+        "op": "-",
+        "arg": {
+         "num": 1
+        }
+       },
+       "de": {
+        "id": "a"
+       }
+      }
+     }
+    },
+    {
+     "in": "f(-x)[!y]",
+     "out": {
+      "indice": {
+       "op": "!",
+       "arg": {
+        "id": "y"
+       }
+      },
+      "de": {
+       "chama": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "op": "-",
+         "arg": {
+          "id": "x"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "in": "a.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ".a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a..b",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "f(",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(,)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "f(1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a.1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1.5",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a.(b)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f)(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a!",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a[1]]",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a.b.",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Num parser de Pratt, acesso, índice e chamada são só operadores pós-fixos com a precedência mais alta. No parser do TypeScript, este laço mora em <code>parseMemberExpressionRest</code> e <code>parseCallExpressionRest</code>."
+  },
+  {
+   "id": "calculadora",
+   "mod": 3,
+   "title": "Lexer e tokens",
+   "concept": "separar léxico de sintaxe",
+   "tags": [
+    "lexer",
+    "tokens"
+   ],
+   "summary": "Divida o trabalho em duas etapas: um <b>lexer</b> que transforma o texto em tokens e um parser que só enxerga tokens. Variáveis, funções com vários argumentos e erros na posição certa do texto original.",
+   "grammar": "(* léxico: espaços são descartados *)\nnumero   = digito { digito } [ \".\" digito { digito } ] ;\nident    = letra { letra | digito | \"_\" } ;\nsimbolo  = \"+\" | \"-\" | \"*\" | \"/\" | \"^\" | \"(\" | \")\" | \",\" ;\n\n(* sintaxe: sobre tokens *)\nexpr     = termo { ( \"+\" | \"-\" ) termo } ;\ntermo    = unario { ( \"*\" | \"/\" ) unario } ;\nunario   = \"-\" unario | potencia ;\npotencia = primario [ \"^\" unario ] ;\nprimario = numero\n         | ident [ \"(\" [ expr { \",\" expr } ] \")\" ]\n         | \"(\" expr \")\" ;\nletra    = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "O valor numérico, usando a constante global <code>ENV</code>: <code>ENV.vars</code> tem <code>pi</code>, <code>e</code>, <code>x = 3</code> e <code>y = 4</code>; <code>ENV.fns</code> tem <code>sqrt</code>, <code>max</code>, <code>min</code>, <code>abs</code> e <code>hypot</code>. Um nome desconhecido lança <code>ParseError</code> na posição em que o nome começa.",
+   "dts": "/** Ambiente da calculadora: as variáveis e funções que podem aparecer nas expressões. */\ndeclare const ENV: {\n  /** pi, e, x = 3 e y = 4 */\n  readonly vars: { readonly pi: number; readonly e: number; readonly x: number; readonly y: number };\n  /** sqrt, max, min, abs e hypot (as do Math) */\n  readonly fns: { readonly sqrt: (x: number) => number; readonly max: (...v: number[]) => number; readonly min: (...v: number[]) => number; readonly abs: (x: number) => number; readonly hypot: (...v: number[]) => number };\n};",
+   "prelude": "const ENV = Object.freeze({\n  vars: { pi: Math.PI, e: Math.E, x: 3, y: 4 },\n  fns: { sqrt: Math.sqrt, max: Math.max, min: Math.min, abs: Math.abs, hypot: Math.hypot },\n});",
+   "theory": "<p>Até aqui o parser lia caracteres. Com espaços, números e nomes, fica mais limpo dividir: o <b>lexer</b> é um laço simples que produz uma lista de tokens <code>{ type, value, start, end }</code>; o parser consome essa lista sem pensar em espaços nem em dígitos.</p><p>O playground oferece um <code>TokenStream</code> com a mesma cara do Scanner (<code>peek</code>, <code>check</code>, <code>match</code>, <code>expect</code>), só que comparando por tipo e valor de token: <code>ts.match('op', '+')</code>.</p><p>Guardar <code>start</code> em cada token é o que permite erros precisos: <code>ts.error(msg)</code> aponta o início do token atual no texto original, e <code>ts.error(msg, t)</code> aponta o token <code>t</code>.</p>",
+   "hints": [
+    "Lexer: pule espaços; tente número, depois <code>/[a-zA-Z][a-zA-Z0-9_]*/</code> para nomes, depois <code>/[-+*\\/^(),]/</code> para símbolos. Se nada casar, <code>s.error('caractere inesperado')</code>.",
+    "<code>primario()</code> com nome: guarde o token; se vier <code>(</code>, leia os argumentos e chame <code>ENV.fns[t.value](...args)</code>; senão, procure em <code>ENV.vars</code> com <code>Object.hasOwn</code>.",
+    "Para o erro de nome desconhecido no lugar certo: <code>ts.error('variável desconhecida: ' + t.value, t)</code>."
+   ],
+   "sample": "sqrt(x*x + y*y) * max(1, 2, pi)",
+   "starter": "let ts: TokenStream;\n\nfunction parse(src: string): number {\n  ts = new TokenStream(lex(src), src);\n  const v = expr();\n  ts.expectEnd();\n  return v;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const tokens: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) {\n      tokens.push({ type: 'num', value: Number(m), start, end: s.pos });\n    }\n    // TODO: nomes (type 'ident') e símbolos (type 'op')\n    else {\n      s.error('caractere inesperado');\n    }\n  }\n  return tokens;\n}\n\n// ---------- parser ----------\nfunction expr(): number {\n  let v = termo(), t;\n  while ((t = ts.match('op', '+') || ts.match('op', '-'))) {\n    const r = termo();\n    v = t.value === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  // TODO: unario { (\"*\" | \"/\") unario }\n  return unario();\n}\n\nfunction unario(): number {\n  // TODO: \"-\" unario | potencia\n  return potencia();\n}\n\nfunction potencia(): number {\n  // TODO: primario [ \"^\" unario ]\n  return primario();\n}\n\nfunction primario(): number {\n  const t = ts.peek();\n  if (t.type === 'num') return ts.next().value;\n  // TODO: nome (variável ou chamada) e \"(\" expr \")\"\n  ts.error('esperava um número, nome ou \"(\"');\n}\n",
+   "solution": "let ts: TokenStream;\n\nfunction parse(src: string): number {\n  ts = new TokenStream(lex(src), src);\n  const v = expr();\n  ts.expectEnd();\n  return v;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const tokens: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) {\n      tokens.push({ type: 'num', value: Number(m), start, end: s.pos });\n    } else if ((m = s.match(/[a-zA-Z][a-zA-Z0-9_]*/))) {\n      tokens.push({ type: 'ident', value: m, start, end: s.pos });\n    } else if ((m = s.match(/[-+*\\/^(),]/))) {\n      tokens.push({ type: 'op', value: m, start, end: s.pos });\n    } else {\n      s.error('caractere inesperado: ' + JSON.stringify(s.peek()));\n    }\n  }\n  return tokens;\n}\n\n// ---------- parser ----------\nfunction expr(): number {\n  let v = termo(), t;\n  while ((t = ts.match('op', '+') || ts.match('op', '-'))) {\n    const r = termo();\n    v = t.value === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction termo(): number {\n  let v = unario(), t;\n  while ((t = ts.match('op', '*') || ts.match('op', '/'))) {\n    const r = unario();\n    v = t.value === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unario(): number {\n  if (ts.match('op', '-')) return -unario();\n  return potencia();\n}\n\nfunction potencia(): number {\n  const base = primario();\n  if (ts.match('op', '^')) return base ** unario();\n  return base;\n}\n\nfunction primario(): number {\n  const t = ts.peek();\n  if (t.type === 'num') return ts.next().value;\n  if (t.type === 'ident') {\n    ts.next();\n    if (ts.match('op', '(')) {\n      const args: number[] = [];\n      if (!ts.check('op', ')')) {\n        args.push(expr());\n        while (ts.match('op', ',')) args.push(expr());\n      }\n      ts.expect('op', ')');\n      if (!Object.hasOwn(ENV.fns, t.value)) ts.error('função desconhecida: ' + t.value, t);\n      return ENV.fns[t.value](...args);\n    }\n    if (!Object.hasOwn(ENV.vars, t.value)) ts.error('variável desconhecida: ' + t.value, t);\n    return ENV.vars[t.value];\n  }\n  if (ts.match('op', '(')) {\n    const v = expr();\n    ts.expect('op', ')');\n    return v;\n  }\n  ts.error('esperava um número, nome ou \"(\"');\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2",
+     "out": 3
+    },
+    {
+     "in": "sqrt(x*x + y*y)",
+     "out": 5
+    },
+    {
+     "in": "max(1, 2, x)",
+     "out": 3
+    },
+    {
+     "in": "2 * pi",
+     "out": 6.283185307179586
+    },
+    {
+     "in": "hypot(x, y) - 5",
+     "out": 0
+    },
+    {
+     "in": "abs(-x) ^ 2",
+     "out": 9
+    },
+    {
+     "in": "-x^2",
+     "out": -9
+    },
+    {
+     "in": "min(max(1, 2), 10 / 4)",
+     "out": 2
+    },
+    {
+     "in": "e ^ 0",
+     "out": 1
+    },
+    {
+     "in": "10 - 4 - 3",
+     "out": 3
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": 512
+    },
+    {
+     "in": "  3.5*  2 ",
+     "out": 7
+    },
+    {
+     "in": "max(sqrt(16), abs(-2) * 3)",
+     "out": 6
+    },
+    {
+     "in": "hypot() + 1",
+     "out": 1
+    },
+    {
+     "in": "2 ^ -1",
+     "out": 0.5
+    },
+    {
+     "in": "(x + y) * (x - y)",
+     "out": -7
+    },
+    {
+     "in": "1 + @",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "2 3",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "max(1 2)",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "sqrt(1,)",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "foo(",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "3.x",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "z + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 + nope(2)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "x_1 + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "x2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "toString",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "constructor(1)",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "sqrt + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "pi(2)",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "max(1,,2)",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "2 * ",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Quase todo compilador separa lexer e parser. Com tokens que guardam <code>start</code> e <code>end</code>, a mesma lista serve para mensagens de erro, realce de sintaxe e source maps."
+  },
+  {
+   "id": "json",
+   "mod": 3,
+   "title": "JSON completo",
+   "concept": "uma especificação de verdade",
+   "tags": [
+    "RFC 8259",
+    "escapes"
+   ],
+   "summary": "Uma linguagem real, com especificação (RFC 8259): strings com escapes, números com expoente, espaços em qualquer lugar e nenhuma tolerância a vírgula sobrando. <code>JSON.parse</code> está bloqueado, claro.",
+   "grammar": "(* espaços (\" \", \\t, \\n, \\r) podem aparecer entre quaisquer tokens *)\njson      = valor ;\nvalor     = objeto | array | string | numero | \"true\" | \"false\" | \"null\" ;\nobjeto    = \"{\" [ membro { \",\" membro } ] \"}\" ;\nmembro    = string \":\" valor ;\narray     = \"[\" [ valor { \",\" valor } ] \"]\" ;\nstring    = '\"' { caractere | escape } '\"' ;\nescape    = \"\\\" ( '\"' | \"\\\" | \"/\" | \"b\" | \"f\" | \"n\" | \"r\" | \"t\" | \"u\" hex hex hex hex ) ;\ncaractere = ? qualquer caractere exceto aspas, barra invertida e controles ? ;\nnumero    = [ \"-\" ] ( \"0\" | \"1\"..\"9\" { digito } ) [ fracao ] [ expoente ] ;\nfracao    = \".\" digito { digito } ;\nexpoente  = ( \"e\" | \"E\" ) [ \"+\" | \"-\" ] digito { digito } ;\nhex       = digito | \"a\"..\"f\" | \"A\"..\"F\" ;\ndigito    = \"0\"..\"9\" ;",
+   "returns": "O valor JavaScript equivalente, o mesmo que <code>JSON.parse</code> devolveria. Objetos são comparados sem levar em conta a ordem das chaves.",
+   "fprelude": "const JSON=__noJSON;",
+   "theory": "<p>Nada de novo em técnica: só tudo junto, sob uma especificação que não perdoa. Os pontos que costumam escapar:</p><ul><li><b>Espaços</b>: pule antes de cada token (ou depois de cada um), mas sempre do mesmo jeito.</li><li><b>Strings</b> são lidas caractere a caractere; <code>\\u00e9</code> vira <code>String.fromCharCode(parseInt('00e9', 16))</code>, que é <code>é</code>. Uma quebra de linha ou tab literal dentro da string é inválida (caractere de controle).</li><li><b>Números</b>: <code>01</code>, <code>1.</code>, <code>.5</code> e <code>+1</code> são inválidos. Reconheça seguindo a gramática e converta o trecho com <code>Number()</code>.</li><li><b>Objetos e arrays</b>: a decisão entre vazio e o primeiro item vem do lookahead, como nas listas do módulo anterior.</li></ul>",
+   "hints": [
+    "Estruture em <code>valor()</code>, <code>objeto()</code>, <code>array()</code>, <code>string()</code> e <code>numero()</code>, pulando espaços no início de <code>valor()</code> e ao redor de cada pontuação.",
+    "Uma RegExp fiel à gramática resolve o número: <code>/-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?/</code>. Em <code>01</code> ela casa só o <code>0</code>, e quem rejeita é quem vem depois.",
+    "Em <code>string()</code>: laço até <code>\"</code>; se o caractere for <code>''</code> (fim), erro de string não terminada; se for menor que <code>' '</code>, erro de controle; se for <code>\\</code>, trate o escape."
+   ],
+   "sample": "{ \"nome\": \"Ana\", \"tags\": [\"dev\", \"pg\"], \"nota\": 9.5e0, \"ok\": true, \"obs\": \"café\" }",
+   "starter": "let s: Scanner;\n\n// qualquer valor que um JSON pode representar\ntype Json = null | boolean | number | string | Json[] | { [chave: string]: Json };\n\nfunction parse(src: string): Json {\n  s = new Scanner(src);\n  const v = valor();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction valor(): Json {\n  s.skipWs();\n  switch (s.peek()) {\n    case '{': return objeto();\n    case '[': return array();\n    case '\"': return string();\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:\n      if (s.check(/[-0-9]/)) return numero();\n      s.error('esperava um valor JSON');\n  }\n}\n\nfunction objeto(): { [chave: string]: Json } {\n  // TODO: \"{\" [ membro { \",\" membro } ] \"}\"\n}\n\nfunction array(): Json[] {\n  // TODO: \"[\" [ valor { \",\" valor } ] \"]\"\n}\n\nfunction string(): string {\n  // TODO: lembre dos escapes \\\" \\\\ \\/ \\b \\f \\n \\r \\t \\uXXXX\n}\n\nfunction numero(): number {\n  // TODO\n}\n",
+   "solution": "let s: Scanner;\n\n// qualquer valor que um JSON pode representar\ntype Json = null | boolean | number | string | Json[] | { [chave: string]: Json };\n\nfunction parse(src: string): Json {\n  s = new Scanner(src);\n  const v = valor();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction valor(): Json {\n  s.skipWs();\n  switch (s.peek()) {\n    case '{': return objeto();\n    case '[': return array();\n    case '\"': return string();\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:\n      if (s.check(/[-0-9]/)) return numero();\n      s.error('esperava um valor JSON');\n  }\n}\n\nfunction objeto(): { [chave: string]: Json } {\n  s.expect('{');\n  const obj: { [chave: string]: Json } = {};\n  s.skipWs();\n  if (!s.check('}')) {\n    do {\n      s.skipWs();\n      const k = string();\n      s.skipWs();\n      s.expect(':');\n      obj[k] = valor();\n      s.skipWs();\n    } while (s.match(','));\n  }\n  s.expect('}');\n  return obj;\n}\n\nfunction array(): Json[] {\n  s.expect('[');\n  const arr: Json[] = [];\n  s.skipWs();\n  if (!s.check(']')) {\n    do {\n      arr.push(valor());\n      s.skipWs();\n    } while (s.match(','));\n  }\n  s.expect(']');\n  return arr;\n}\n\nconst ESC = { '\"': '\"', '\\\\': '\\\\', '/': '/', b: '\\b', f: '\\f', n: '\\n', r: '\\r', t: '\\t' };\n\nfunction string(): string {\n  s.expect('\"');\n  let out = '';\n  for (;;) {\n    const c = s.peek();\n    if (c === '\"') break;\n    if (c === '') s.error('string não terminada');\n    if (c < ' ') s.error('caractere de controle dentro de string');\n    s.next();\n    if (c !== '\\\\') { out += c; continue; }\n    const e = s.next();\n    if (e === 'u') {\n      const h = s.expect(/[0-9a-fA-F]{4}/, '4 dígitos hexadecimais');\n      out += String.fromCharCode(parseInt(h, 16));\n    } else if (Object.hasOwn(ESC, e)) {\n      out += ESC[e];\n    } else {\n      s.error('escape inválido: \\\\' + e, s.pos - 1);\n    }\n  }\n  s.expect('\"');\n  return out;\n}\n\nfunction numero(): number {\n  const m = s.expect(/-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?/, 'um número');\n  return Number(m);\n}\n",
+   "tests": [
+    {
+     "in": "{\"a\":1}",
+     "out": {
+      "a": 1
+     }
+    },
+    {
+     "in": "[1,2,{\"b\":[true,false,null]}]",
+     "out": [
+      1,
+      2,
+      {
+       "b": [
+        true,
+        false,
+        null
+       ]
+      }
+     ]
+    },
+    {
+     "in": "\"hello\"",
+     "out": "hello"
+    },
+    {
+     "in": "\"esc: \\\" \\\\ \\/ \\b \\f \\n \\r \\t\"",
+     "out": "esc: \" \\ / \b \f \n \r \t"
+    },
+    {
+     "in": "\"\\u00e9\\u4e2d\\u0041\"",
+     "out": "é中A"
+    },
+    {
+     "in": "{\"emoji\":\"\\ud83d\\ude00\"}",
+     "out": {
+      "emoji": "😀"
+     }
+    },
+    {
+     "in": "\"\\u00E9 \\u00e9\"",
+     "out": "é é"
+    },
+    {
+     "in": "\"café 中文\"",
+     "out": "café 中文"
+    },
+    {
+     "in": "-0.5e+3",
+     "out": -500
+    },
+    {
+     "in": "1E2",
+     "out": 100
+    },
+    {
+     "in": "0",
+     "out": 0
+    },
+    {
+     "in": " { \"x\" : [ ] , \"y\" : { } } ",
+     "out": {
+      "x": [],
+      "y": {}
+     }
+    },
+    {
+     "in": "{\"nested\":{\"deep\":{\"deeper\":[[[]]]}}}",
+     "out": {
+      "nested": {
+       "deep": {
+        "deeper": [
+         [
+          []
+         ]
+        ]
+       }
+      }
+     }
+    },
+    {
+     "in": "123.456e-2",
+     "out": 1.23456
+    },
+    {
+     "in": "\n\t[ 1 ,\r\n 2 ]\n",
+     "out": [
+      1,
+      2
+     ]
+    },
+    {
+     "in": "[-0, 10, 2.5E-3]",
+     "out": [
+      0,
+      10,
+      0.0025
+     ]
+    },
+    {
+     "in": "{\"a\":1,\"a\":2}",
+     "out": {
+      "a": 2
+     }
+    },
+    {
+     "in": "{\"\":0,\" \":1}",
+     "out": {
+      "": 0,
+      " ": 1
+     }
+    },
+    {
+     "in": "\"\"",
+     "out": ""
+    },
+    {
+     "in": "[[],{},\"\",0,null]",
+     "out": [
+      [],
+      {},
+      "",
+      0,
+      null
+     ]
+    },
+    {
+     "in": "1.0e+0",
+     "out": 1
+    },
+    {
+     "in": "{\"a\":1,}",
+     "reject": true
+    },
+    {
+     "in": "[1,2,]",
+     "reject": true
+    },
+    {
+     "in": "{'a':1}",
+     "reject": true
+    },
+    {
+     "in": "'abc'",
+     "reject": true
+    },
+    {
+     "in": "01",
+     "reject": true
+    },
+    {
+     "in": "1.",
+     "reject": true
+    },
+    {
+     "in": ".5",
+     "reject": true
+    },
+    {
+     "in": "+1",
+     "reject": true
+    },
+    {
+     "in": "\"abc",
+     "reject": true
+    },
+    {
+     "in": "\"tab\there\"",
+     "reject": true
+    },
+    {
+     "in": "[1 2]",
+     "reject": true
+    },
+    {
+     "in": "{\"a\" 1}",
+     "reject": true
+    },
+    {
+     "in": "tru",
+     "reject": true
+    },
+    {
+     "in": "nul",
+     "reject": true
+    },
+    {
+     "in": "nulll",
+     "reject": true
+    },
+    {
+     "in": "\"\\x41\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\u12G4\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\u00e\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\",
+     "reject": true
+    },
+    {
+     "in": "[",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":1}}",
+     "reject": true
+    },
+    {
+     "in": "",
+     "reject": true
+    },
+    {
+     "in": "-",
+     "reject": true
+    },
+    {
+     "in": "1e",
+     "reject": true
+    },
+    {
+     "in": "NaN",
+     "reject": true
+    },
+    {
+     "in": "[1,,2]",
+     "reject": true
+    },
+    {
+     "in": "{1:2}",
+     "reject": true
+    },
+    {
+     "in": "\"line\nbreak\"",
+     "reject": true
+    },
+    {
+     "in": "[] []",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":}",
+     "reject": true
+    },
+    {
+     "in": "[01]",
+     "reject": true
+    },
+    {
+     "in": "\f[]",
+     "reject": true
+    },
+    {
+     "in": " []",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":1 \"b\":2}",
+     "reject": true
+    },
+    {
+     "in": "[1,2",
+     "reject": true
+    },
+    {
+     "in": "-01",
+     "reject": true
+    },
+    {
+     "in": "2.e3",
+     "reject": true
+    },
+    {
+     "in": "{,}",
+     "reject": true
+    }
+   ],
+   "nivel": 3,
+   "mundo": "A especificação inteira cabe em poucas páginas e, mesmo assim, parsers reais divergem nos cantos: escapes, números enormes, chaves repetidas. Aqui, o gabarito é o <code>JSON.parse</code> do seu navegador.",
+   "links": [
+    [
+     "RFC 8259",
+     "https://www.rfc-editor.org/rfc/rfc8259",
+     "A especificação do JSON. A gramática está nas seções 2 a 7."
+    ]
+   ]
+  },
+  {
+   "id": "sql",
+   "mod": 3,
+   "title": "SELECT de SQL",
+   "concept": "palavras-chave e AST",
+   "tags": [
+    "palavras-chave",
+    "AST"
+   ],
+   "summary": "Um subconjunto de SQL: palavras-chave sem diferenciar maiúsculas, <code>AND</code> ligando mais forte que <code>OR</code>, <code>IS [NOT] NULL</code> e cláusulas opcionais em ordem fixa. A saída é uma árvore com formato definido.",
+   "grammar": "(* palavras-chave não diferenciam maiúsculas de minúsculas *)\nconsulta   = \"SELECT\" colunas \"FROM\" ident [ where ] [ order ] [ limit ] [ \";\" ] ;\ncolunas    = \"*\" | ident { \",\" ident } ;\nwhere      = \"WHERE\" cond ;\norder      = \"ORDER\" \"BY\" item { \",\" item } ;\nitem       = ident [ \"ASC\" | \"DESC\" ] ;\nlimit      = \"LIMIT\" inteiro ;\ncond       = conj { \"OR\" conj } ;\nconj       = neg { \"AND\" neg } ;\nneg        = \"NOT\" neg | \"(\" cond \")\" | comparacao ;\ncomparacao = operando ( opcmp operando | \"IS\" [ \"NOT\" ] \"NULL\" ) ;\nopcmp      = \"=\" | \"<>\" | \"!=\" | \"<=\" | \">=\" | \"<\" | \">\" ;\noperando   = ident | inteiro | texto ;\ntexto      = \"'\" { ? qualquer caractere exceto aspa simples ? | \"''\" } \"'\" ;\nident      = letra { letra | digito | \"_\" } ;  (* que não seja palavra-chave *)\ninteiro    = digito { digito } ;\nletra      = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigito     = \"0\"..\"9\" ;",
+   "returns": "Um objeto com este formato (identificadores mantêm a grafia original):<pre class=\"src\">{\n  select: \"*\" ou [\"col\", ...],\n  from: \"tabela\",\n  where: null ou Cond,\n  orderBy: [{ col: \"nome\", dir: \"ASC\" ou \"DESC\" }],  // [] se ausente\n  limit: null ou número\n}\nCond = { op: \"OR\" | \"AND\", left: Cond, right: Cond }   // à esquerda\n     | { op: \"NOT\", expr: Cond }\n     | { op: \"=\", \"&lt;&gt;\", \"&lt;\", \"&gt;\", \"&lt;=\" ou \"&gt;=\", left: Op, right: Op }\n     | { op: \"IS NULL\" ou \"IS NOT NULL\", expr: Op }\nOp   = { col: \"idade\" } | { num: 18 } | { str: \"texto\" }</pre><code>!=</code> é normalizado para <code>\"&lt;&gt;\"</code>; <code>dir</code> padrão é <code>\"ASC\"</code>. Os testes conferem também a <b>posição</b> de vários erros: o início do token que não se encaixa (ou o fim do texto, se faltou alguma coisa).",
+   "theory": "<p>É o tipo de parser que mora dentro de um banco de dados. Três observações:</p><ul><li><b>Palavras-chave no lexer</b>: leia todo identificador com uma RegExp e só depois verifique se, em maiúsculas, ele pertence ao conjunto reservado. Assim <code>select</code>, <code>SELECT</code> e <code>SeLeCt</code> viram o mesmo token, e <code>selected</code> continua sendo um nome.</li><li><b>Precedência lógica</b>: <code>cond → conj → neg</code> é a mesma escada de <code>expr → termo → fator</code>. <code>NOT</code> faz o papel do menos unário.</li><li><b>Parênteses sem ambiguidade</b>: <code>(</code> só pode abrir uma condição agrupada, porque nenhum operando começa com <code>(</code>.</li></ul>",
+   "hints": [
+    "Tokens sugeridos: <code>kw</code> (valor em maiúsculas), <code>ident</code>, <code>num</code>, <code>str</code> (já sem aspas e com <code>''</code> convertido em <code>'</code>) e <code>op</code>.",
+    "As cláusulas opcionais viram uma sequência de <code>if</code>s: <code>if (ts.match('kw', 'WHERE')) where = cond();</code>, depois ORDER, depois LIMIT. A ordem fixa vem de graça.",
+    "Normalize <code>!=</code> para <code>&lt;&gt;</code> já no lexer: o parser nem precisa saber que existem duas grafias."
+   ],
+   "sample": "SELECT nome, email FROM clientes WHERE ativo = 1 AND (cidade = 'Curitiba' OR vip = 1) ORDER BY nome LIMIT 20;",
+   "starter": "let ts: TokenStream;\n\n// a árvore que parse() devolve (veja o formato no enunciado)\ntype Operando = { col: string } | { num: number } | { str: string };\ntype Cond =\n  | { op: 'OR' | 'AND'; left: Cond; right: Cond }\n  | { op: 'NOT'; expr: Cond }\n  | { op: '=' | '<>' | '<' | '>' | '<=' | '>='; left: Operando; right: Operando }\n  | { op: 'IS NULL' | 'IS NOT NULL'; expr: Operando };\ntype Ordem = { col: string; dir: 'ASC' | 'DESC' };\ntype Consulta = {\n  select: '*' | string[];\n  from: string;\n  where: Cond | null;\n  orderBy: Ordem[];\n  limit: number | null;\n};\n\nconst KW = new Set(['SELECT', 'FROM', 'WHERE', 'ORDER', 'BY', 'ASC', 'DESC',\n  'LIMIT', 'AND', 'OR', 'NOT', 'IS', 'NULL']);\n\nfunction parse(src: string): Consulta {\n  ts = new TokenStream(lex(src), src);\n  const q = consulta();\n  ts.expectEnd();\n  return q;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  const push = (type: string, value: any, start: number) => out.push({ type, value, start, end: s.pos });\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[A-Za-z][A-Za-z0-9_]*/))) {\n      const up = m.toUpperCase();\n      if (KW.has(up)) push('kw', up, start); else push('ident', m, start);\n    } else if ((m = s.match(/[0-9]+/))) {\n      push('num', Number(m), start);\n    } else if ((m = s.match(/<>|!=|<=|>=|[=<>*,;()]/))) {\n      push('op', m === '!=' ? '<>' : m, start);\n    }\n    // TODO: textos entre aspas simples, com '' representando uma aspa\n    else s.error('caractere inesperado');\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction consulta(): Consulta {\n  ts.expect('kw', 'SELECT');\n  const select = colunas();\n  ts.expect('kw', 'FROM');\n  const from = ts.expect('ident').value;\n  let where: Cond | null = null, orderBy: Ordem[] = [], limit: number | null = null;\n  // TODO: [ where ] [ order ] [ limit ] [ \";\" ]\n  return { select, from, where, orderBy, limit };\n}\n\nfunction colunas(): '*' | string[] {\n  if (ts.match('op', '*')) return '*';\n  const cols = [ts.expect('ident').value];\n  while (ts.match('op', ',')) cols.push(ts.expect('ident').value);\n  return cols;\n}\n\nfunction cond(): Cond {\n  // TODO: conj { \"OR\" conj }\n}\n",
+   "solution": "let ts: TokenStream;\n\n// a árvore que parse() devolve (veja o formato no enunciado)\ntype Operando = { col: string } | { num: number } | { str: string };\ntype Cond =\n  | { op: 'OR' | 'AND'; left: Cond; right: Cond }\n  | { op: 'NOT'; expr: Cond }\n  | { op: '=' | '<>' | '<' | '>' | '<=' | '>='; left: Operando; right: Operando }\n  | { op: 'IS NULL' | 'IS NOT NULL'; expr: Operando };\ntype Ordem = { col: string; dir: 'ASC' | 'DESC' };\ntype Consulta = {\n  select: '*' | string[];\n  from: string;\n  where: Cond | null;\n  orderBy: Ordem[];\n  limit: number | null;\n};\n\nconst KW = new Set(['SELECT', 'FROM', 'WHERE', 'ORDER', 'BY', 'ASC', 'DESC',\n  'LIMIT', 'AND', 'OR', 'NOT', 'IS', 'NULL']);\n\nfunction parse(src: string): Consulta {\n  ts = new TokenStream(lex(src), src);\n  const q = consulta();\n  ts.expectEnd();\n  return q;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  const push = (type: string, value: any, start: number) => out.push({ type, value, start, end: s.pos });\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[A-Za-z][A-Za-z0-9_]*/))) {\n      const up = m.toUpperCase();\n      if (KW.has(up)) push('kw', up, start); else push('ident', m, start);\n    } else if ((m = s.match(/[0-9]+/))) {\n      push('num', Number(m), start);\n    } else if ((m = s.match(/<>|!=|<=|>=|[=<>*,;()]/))) {\n      push('op', m === '!=' ? '<>' : m, start);\n    } else if (s.match(\"'\")) {\n      let txt = '';\n      for (;;) {\n        if (s.eof()) s.error('texto não terminado', start);\n        if (s.match(\"''\")) { txt += \"'\"; continue; }\n        if (s.match(\"'\")) break;\n        txt += s.next();\n      }\n      push('str', txt, start);\n    } else s.error('caractere inesperado');\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction consulta(): Consulta {\n  ts.expect('kw', 'SELECT');\n  const select = colunas();\n  ts.expect('kw', 'FROM');\n  const from = ts.expect('ident').value;\n  let where: Cond | null = null, orderBy: Ordem[] = [], limit: number | null = null;\n  if (ts.match('kw', 'WHERE')) where = cond();\n  if (ts.match('kw', 'ORDER')) {\n    ts.expect('kw', 'BY');\n    orderBy.push(item());\n    while (ts.match('op', ',')) orderBy.push(item());\n  }\n  if (ts.match('kw', 'LIMIT')) limit = ts.expect('num').value;\n  ts.match('op', ';');\n  return { select, from, where, orderBy, limit };\n}\n\nfunction colunas(): '*' | string[] {\n  if (ts.match('op', '*')) return '*';\n  const cols = [ts.expect('ident').value];\n  while (ts.match('op', ',')) cols.push(ts.expect('ident').value);\n  return cols;\n}\n\nfunction item(): Ordem {\n  const col = ts.expect('ident').value;\n  const d = ts.match('kw', 'ASC') || ts.match('kw', 'DESC');\n  return { col, dir: d ? d.value : 'ASC' };\n}\n\nfunction cond(): Cond {\n  let left = conj();\n  while (ts.match('kw', 'OR')) left = { op: 'OR', left, right: conj() };\n  return left;\n}\n\nfunction conj(): Cond {\n  let left = neg();\n  while (ts.match('kw', 'AND')) left = { op: 'AND', left, right: neg() };\n  return left;\n}\n\nfunction neg(): Cond {\n  if (ts.match('kw', 'NOT')) return { op: 'NOT', expr: neg() };\n  if (ts.match('op', '(')) {\n    const c = cond();\n    ts.expect('op', ')');\n    return c;\n  }\n  return comparacao();\n}\n\nconst CMP = ['=', '<>', '<=', '>=', '<', '>'];\n\nfunction comparacao(): Cond {\n  const left = operando();\n  if (ts.match('kw', 'IS')) {\n    const not = ts.match('kw', 'NOT');\n    ts.expect('kw', 'NULL');\n    return { op: not ? 'IS NOT NULL' : 'IS NULL', expr: left };\n  }\n  const t = ts.peek();\n  if (t.type === 'op' && CMP.includes(t.value)) {\n    ts.next();\n    return { op: t.value, left, right: operando() };\n  }\n  ts.error('esperava um operador de comparação ou IS');\n}\n\nfunction operando(): Operando {\n  const t = ts.peek();\n  if (t.type === 'ident') { ts.next(); return { col: t.value }; }\n  if (t.type === 'num')   { ts.next(); return { num: t.value }; }\n  if (t.type === 'str')   { ts.next(); return { str: t.value }; }\n  ts.error('esperava uma coluna, número ou texto');\n}\n",
+   "tests": [
+    {
+     "in": "SELECT * FROM users",
+     "out": {
+      "select": "*",
+      "from": "users",
+      "where": null,
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "select id, name from users where age >= 18",
+     "out": {
+      "select": [
+       "id",
+       "name"
+      ],
+      "from": "users",
+      "where": {
+       "op": ">=",
+       "left": {
+        "col": "age"
+       },
+       "right": {
+        "num": 18
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE x = 1 OR y = 2 AND z = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "=",
+        "left": {
+         "col": "x"
+        },
+        "right": {
+         "num": 1
+        }
+       },
+       "right": {
+        "op": "AND",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "y"
+         },
+         "right": {
+          "num": 2
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "z"
+         },
+         "right": {
+          "num": 3
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE (x = 1 OR y = 2) AND NOT z <> 'abc'",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "OR",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "x"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "y"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "NOT",
+        "expr": {
+         "op": "<>",
+         "left": {
+          "col": "z"
+         },
+         "right": {
+          "str": "abc"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT nome FROM pessoas WHERE apelido IS NOT NULL ORDER BY nome DESC, id LIMIT 10;",
+     "out": {
+      "select": [
+       "nome"
+      ],
+      "from": "pessoas",
+      "where": {
+       "op": "IS NOT NULL",
+       "expr": {
+        "col": "apelido"
+       }
+      },
+      "orderBy": [
+       {
+        "col": "nome",
+        "dir": "DESC"
+       },
+       {
+        "col": "id",
+        "dir": "ASC"
+       }
+      ],
+      "limit": 10
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE s = 'it''s'",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "=",
+       "left": {
+        "col": "s"
+       },
+       "right": {
+        "str": "it's"
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE a != b",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "<>",
+       "left": {
+        "col": "a"
+       },
+       "right": {
+        "col": "b"
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SeLeCt * fRoM Pedidos LiMiT 5",
+     "out": {
+      "select": "*",
+      "from": "Pedidos",
+      "where": null,
+      "orderBy": [],
+      "limit": 5
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE a = 1 AND b = 2 AND c = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "AND",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "b"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "c"
+        },
+        "right": {
+         "num": 3
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE a = 1 OR b = 2 OR c = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "OR",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "b"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "c"
+        },
+        "right": {
+         "num": 3
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT (x IS NULL OR 0 < x)",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "NOT",
+       "expr": {
+        "op": "OR",
+        "left": {
+         "op": "IS NULL",
+         "expr": {
+          "col": "x"
+         }
+        },
+        "right": {
+         "op": "<",
+         "left": {
+          "num": 0
+         },
+         "right": {
+          "col": "x"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT selected, fromage FROM t ORDER BY selected ASC",
+     "out": {
+      "select": [
+       "selected",
+       "fromage"
+      ],
+      "from": "t",
+      "where": null,
+      "orderBy": [
+       {
+        "col": "selected",
+        "dir": "ASC"
+       }
+      ],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT * FROM t WHERE nome = ''",
+     "out": {
+      "select": "*",
+      "from": "t",
+      "where": {
+       "op": "=",
+       "left": {
+        "col": "nome"
+       },
+       "right": {
+        "str": ""
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT a = 1 AND b = 2",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "NOT",
+        "expr": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "b"
+        },
+        "right": {
+         "num": 2
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT NOT a IS NULL",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "NOT",
+       "expr": {
+        "op": "NOT",
+        "expr": {
+         "op": "IS NULL",
+         "expr": {
+          "col": "a"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE s = '''' OR s = 'a'''",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "=",
+        "left": {
+         "col": "s"
+        },
+        "right": {
+         "str": "'"
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "s"
+        },
+        "right": {
+         "str": "a'"
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a FROM t WHERE 'x' <= nome AND 10 > idade",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "<=",
+        "left": {
+         "str": "x"
+        },
+        "right": {
+         "col": "nome"
+        }
+       },
+       "right": {
+        "op": ">",
+        "left": {
+         "num": 10
+        },
+        "right": {
+         "col": "idade"
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT a, b , c FROM t ORDER BY b desc , a ASC limit 3 ;",
+     "out": {
+      "select": [
+       "a",
+       "b",
+       "c"
+      ],
+      "from": "t",
+      "where": null,
+      "orderBy": [
+       {
+        "col": "b",
+        "dir": "DESC"
+       },
+       {
+        "col": "a",
+        "dir": "ASC"
+       }
+      ],
+      "limit": 3
+     }
+    },
+    {
+     "in": "SELECT order_id, by_1 FROM limits",
+     "out": {
+      "select": [
+       "order_id",
+       "by_1"
+      ],
+      "from": "limits",
+      "where": null,
+      "orderBy": [],
+      "limit": null
+     }
+    },
+    {
+     "in": "SELECT FROM t",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "SELECT * FROM",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "SELECT a, FROM t",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "SELECT * FROM t WHERE",
+     "reject": true,
+     "pos": 21
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = ",
+     "reject": true
+    },
+    {
+     "in": "SELECT * FROM t LIMIT x",
+     "reject": true,
+     "pos": 22
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 'abc",
+     "reject": true
+    },
+    {
+     "in": "SELECT * FROM t ORDER a",
+     "reject": true,
+     "pos": 22
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 1 b = 2",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT * FROM select",
+     "reject": true,
+     "pos": 14
+    },
+    {
+     "in": "SELECT * FROM t WHERE a IS 1",
+     "reject": true,
+     "pos": 27
+    },
+    {
+     "in": "SELECT * FROM t;;",
+     "reject": true,
+     "pos": 16
+    },
+    {
+     "in": "SELECT * FROM t WHERE a < b < c",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT * FROM t LIMIT 5 WHERE a = 1",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "SELECT * FROM t WHERE (a = 1",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT 1 FROM t",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = (1)",
+     "reject": true,
+     "pos": 26
+    },
+    {
+     "in": "SELECT *, a FROM t",
+     "reject": true,
+     "pos": 8
+    },
+    {
+     "in": "SELECT * FROM t WHERE a",
+     "reject": true,
+     "pos": 23
+    },
+    {
+     "in": "SELECT * FROM t ORDER BY",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "SELECT * FROM t LIMIT",
+     "reject": true,
+     "pos": 21
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 1 AND",
+     "reject": true,
+     "pos": 31
+    },
+    {
+     "in": "SELECT * FROM t WHERE a @ 1",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "O PostgreSQL não faz isso à mão: a gramática dele (<code>gram.y</code>) é compilada pelo Bison, um gerador LALR(1), e o SQLite usa o Lemon, da mesma família. Parsers descendentes escritos à mão são mais comuns em compiladores: GCC, Clang, Go, Rust e TypeScript."
+  },
+  {
+   "id": "regex",
+   "mod": 3,
+   "title": "Parser de regex",
+   "concept": "concatenação sem operador",
+   "tags": [
+    "concatenação implícita",
+    "três níveis"
+   ],
+   "summary": "Expressões regulares também têm gramática, e um parser por trás. O detalhe curioso: em <code>ab|c*</code> a concatenação <b>não tem operador</b>; ela é só uma coisa depois da outra. Transforme o padrão em árvore.",
+   "grammar": "(* especiais: ( ) [ ] | * + ? . \\ ^ $   Todo o resto é literal, inclusive o espaço *)\nregex    = alt ;\nalt      = concat { \"|\" concat } ;\nconcat   = { repet } ;\nrepet    = atomo [ \"*\" | \"+\" | \"?\" ] ;\natomo    = \"(\" alt \")\" | classe | \".\" | \"\\\" qualquer | literal ;\nclasse   = \"[\" [ \"^\" ] faixa { faixa } \"]\" ;\nfaixa    = cchar [ \"-\" cchar ] ;\ncchar    = \"\\\" qualquer | ? qualquer caractere exceto ] e \\ ? ;\nliteral  = ? qualquer caractere que não seja especial ? ;\nqualquer = ? qualquer caractere ? ;",
+   "returns": "Uma árvore com estes nós:<pre class=\"src\">a        → { lit: \"a\" }\n.        → { ponto: true }\n[a-z_]   → { classe: [[\"a\", \"z\"], [\"_\", \"_\"]], neg: false }\n[^0-9]   → { classe: [[\"0\", \"9\"]], neg: true }\nx*       → { rep: X, quant: \"*\" }      // também \"+\" e \"?\"\nab       → { seq: [A, B] }\na|b      → { alt: [A, B] }</pre>Parênteses só agrupam: <code>(a)</code> é <code>{ lit: \"a\" }</code>. Uma sequência de <b>um</b> item é o próprio item, e a sequência vazia é <code>{ seq: [] }</code>; o mesmo vale para <code>alt</code> com uma opção só. O escape <code>\\d</code> vale <code>[0-9]</code>; qualquer outro <code>\\x</code> é o literal <code>x</code>. Em <code>[z-a]</code> a faixa está invertida: rejeite.",
+   "theory": "<p>A escada de precedência é a de sempre, com três degraus: <code>alt</code> (o <code>|</code>, o mais fraco), <code>concat</code> e <code>repet</code> (o quantificador, o mais forte). Por isso <code>ab*</code> repete só o <code>b</code>, e <code>a|bc</code> é <code>a</code> <i>ou</i> <code>bc</code>. É <code>expr → termo → fator</code> com outros nomes.</p><p>A novidade está em <code>concat = { repet }</code>: não existe um símbolo entre os itens para o laço consumir. A pergunta do laço deixa de ser “veio o operador?” e passa a ser <b>“o próximo caractere pode começar um átomo?”</b>. Costuma ser mais fácil responder pelo avesso, com o que vem <i>depois</i> de uma concatenação, o conjunto <b>FOLLOW</b>: aqui, <code>|</code>, <code>)</code> ou o fim da entrada.</p><pre class=\"src\">while (!s.eof() &amp;&amp; !s.check(/[|)]/)) itens.push(repet());</pre><p>O quantificador é um operador <b>pós-fixo</b>, como no exercício das cadeias, mas no máximo um por átomo: em <code>a**</code>, o segundo <code>*</code> não tem o que repetir, e o erro aparece quando <code>atomo</code> dá de cara com ele.</p><p>Por fim, a classe <code>[...]</code> é uma pequena linguagem dentro da outra, com regras próprias: lá dentro <code>.</code>, <code>*</code> e <code>(</code> são caracteres comuns. É por isso que parsers de regex leem caractere a caractere, sem lexer separado: o significado de um caractere depende de onde o parser está.</p>",
+   "hints": [
+    "<code>concat()</code>: junte <code>repet()</code> num array enquanto o próximo caractere não for <code>|</code>, <code>)</code> ou o fim. <code>repet()</code>: leia um <code>atomo()</code> e depois <code>s.match(/[*+?]/)</code>.",
+    "Em <code>atomo()</code>, trate nesta ordem: <code>(</code>, <code>[</code>, <code>.</code>, <code>\\</code>. Depois, se o caractere for um dos que não podem aparecer soltos (<code>* + ? ] ^ $</code>), <code>s.error(...)</code>. O que sobrar é literal: <code>{ lit: s.next() }</code>.",
+    "Na classe: <code>s.match('^')</code> para a negação, depois uma <code>faixa()</code> obrigatória e outras enquanto não vier <code>]</code>. Cada faixa lê um caractere e, se vier <code>-</code>, mais um."
+   ],
+   "sample": "(ab|c)*[a-z0-9_]+\\.",
+   "starter": "let s: Scanner;\n\n// os nós da árvore (veja o formato no enunciado)\ntype Re =\n  | { lit: string }\n  | { ponto: true }\n  | { classe: [string, string][]; neg: boolean }\n  | { rep: Re; quant: string }\n  | { seq: Re[] }\n  | { alt: Re[] };\n\nfunction parse(src: string): Re {\n  s = new Scanner(src);\n  const r = alt();\n  s.expectEnd();\n  return r;\n}\n\nfunction alt(): Re {\n  const opcoes = [concat()];\n  while (s.match('|')) opcoes.push(concat());\n  return opcoes.length === 1 ? opcoes[0] : { alt: opcoes };\n}\n\nfunction concat(): Re {\n  const itens: Re[] = [];\n  // TODO: { repet }. Não há operador para consumir: repita enquanto o\n  // próximo caractere não for \"|\", \")\" nem o fim da entrada.\n  itens.push(repet());\n  return itens.length === 1 ? itens[0] : { seq: itens };\n}\n\nfunction repet(): Re {\n  const a = atomo();\n  // TODO: [ \"*\" | \"+\" | \"?\" ]\n  return a;\n}\n\nfunction atomo(): Re {\n  if (s.match('(')) {\n    const r = alt();\n    s.expect(')');\n    return r;\n  }\n  // TODO: classe, ponto, escape e os caracteres que não podem aparecer soltos\n  return { lit: s.next() };\n}\n",
+   "solution": "let s: Scanner;\n\n// os nós da árvore (veja o formato no enunciado)\ntype Re =\n  | { lit: string }\n  | { ponto: true }\n  | { classe: [string, string][]; neg: boolean }\n  | { rep: Re; quant: string }\n  | { seq: Re[] }\n  | { alt: Re[] };\n\nfunction parse(src: string): Re {\n  s = new Scanner(src);\n  const r = alt();\n  s.expectEnd();\n  return r;\n}\n\nfunction alt(): Re {\n  const opcoes = [concat()];\n  while (s.match('|')) opcoes.push(concat());\n  return opcoes.length === 1 ? opcoes[0] : { alt: opcoes };\n}\n\n// concat = { repet }: quem encerra a sequência é \"|\", \")\" ou o fim (o FOLLOW de concat)\nfunction concat(): Re {\n  const itens: Re[] = [];\n  while (!s.eof() && !s.check(/[|)]/)) itens.push(repet());\n  return itens.length === 1 ? itens[0] : { seq: itens };\n}\n\nfunction repet(): Re {\n  const a = atomo();\n  const quant = s.match(/[*+?]/);\n  return quant ? { rep: a, quant } : a;\n}\n\nfunction atomo(): Re {\n  if (s.match('(')) {\n    const r = alt();\n    s.expect(')');\n    return r;\n  }\n  if (s.check('[')) return classe();\n  if (s.match('.')) return { ponto: true };\n  if (s.match('\\\\')) {\n    const c = s.next();\n    return c === 'd' ? { classe: [['0', '9']], neg: false } : { lit: c };\n  }\n  if (s.check(/[*+?\\]^$]/)) s.error('esperava um átomo, encontrou ' + JSON.stringify(s.peek()));\n  return { lit: s.next() };\n}\n\nfunction classe(): Re {\n  s.expect('[');\n  const neg = s.match('^') !== null;\n  const faixas = [faixa()];\n  while (!s.check(']')) faixas.push(faixa());\n  s.expect(']');\n  return { classe: faixas, neg };\n}\n\nfunction faixa(): [string, string] {\n  const de = cchar();\n  if (!s.match('-')) return [de, de];\n  const pos = s.pos;\n  const ate = cchar();\n  if (ate < de) s.error('faixa invertida: ' + de + '-' + ate, pos);\n  return [de, ate];\n}\n\nfunction cchar(): string {\n  if (s.match('\\\\')) return s.next();\n  if (s.check(']')) s.error('esperava um caractere da classe');\n  return s.next();\n}\n",
+   "tests": [
+    {
+     "in": "a",
+     "out": {
+      "lit": "a"
+     }
+    },
+    {
+     "in": "abc",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "b"
+       },
+       {
+        "lit": "c"
+       }
+      ]
+     }
+    },
+    {
+     "in": "a|b",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     }
+    },
+    {
+     "in": "a|bc",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": [
+         {
+          "lit": "b"
+         },
+         {
+          "lit": "c"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "in": "ab*",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "rep": {
+         "lit": "b"
+        },
+        "quant": "*"
+       }
+      ]
+     }
+    },
+    {
+     "in": "(ab)*",
+     "out": {
+      "rep": {
+       "seq": [
+        {
+         "lit": "a"
+        },
+        {
+         "lit": "b"
+        }
+       ]
+      },
+      "quant": "*"
+     }
+    },
+    {
+     "in": "a(b|c)d",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "alt": [
+         {
+          "lit": "b"
+         },
+         {
+          "lit": "c"
+         }
+        ]
+       },
+       {
+        "lit": "d"
+       }
+      ]
+     }
+    },
+    {
+     "in": "",
+     "out": {
+      "seq": []
+     }
+    },
+    {
+     "in": "()",
+     "out": {
+      "seq": []
+     }
+    },
+    {
+     "in": "a|",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": []
+       }
+      ]
+     }
+    },
+    {
+     "in": "|",
+     "out": {
+      "alt": [
+       {
+        "seq": []
+       },
+       {
+        "seq": []
+       }
+      ]
+     }
+    },
+    {
+     "in": "a||b",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": []
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     }
+    },
+    {
+     "in": ".",
+     "out": {
+      "ponto": true
+     }
+    },
+    {
+     "in": "a.c?",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "ponto": true
+       },
+       {
+        "rep": {
+         "lit": "c"
+        },
+        "quant": "?"
+       }
+      ]
+     }
+    },
+    {
+     "in": "[abc]",
+     "out": {
+      "classe": [
+       [
+        "a",
+        "a"
+       ],
+       [
+        "b",
+        "b"
+       ],
+       [
+        "c",
+        "c"
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "[a-z]",
+     "out": {
+      "classe": [
+       [
+        "a",
+        "z"
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "[^0-9_]",
+     "out": {
+      "classe": [
+       [
+        "0",
+        "9"
+       ],
+       [
+        "_",
+        "_"
+       ]
+      ],
+      "neg": true
+     }
+    },
+    {
+     "in": "[a-zA-Z_][a-zA-Z0-9_]*",
+     "out": {
+      "seq": [
+       {
+        "classe": [
+         [
+          "a",
+          "z"
+         ],
+         [
+          "A",
+          "Z"
+         ],
+         [
+          "_",
+          "_"
+         ]
+        ],
+        "neg": false
+       },
+       {
+        "rep": {
+         "classe": [
+          [
+           "a",
+           "z"
+          ],
+          [
+           "A",
+           "Z"
+          ],
+          [
+           "0",
+           "9"
+          ],
+          [
+           "_",
+           "_"
+          ]
+         ],
+         "neg": false
+        },
+        "quant": "*"
+       }
+      ]
+     }
+    },
+    {
+     "in": "\\d+",
+     "out": {
+      "rep": {
+       "classe": [
+        [
+         "0",
+         "9"
+        ]
+       ],
+       "neg": false
+      },
+      "quant": "+"
+     }
+    },
+    {
+     "in": "\\.",
+     "out": {
+      "lit": "."
+     }
+    },
+    {
+     "in": "a\\|b",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "|"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     }
+    },
+    {
+     "in": "\\\\",
+     "out": {
+      "lit": "\\"
+     }
+    },
+    {
+     "in": "[\\]]",
+     "out": {
+      "classe": [
+       [
+        "]",
+        "]"
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "[.*+(]",
+     "out": {
+      "classe": [
+       [
+        ".",
+        "."
+       ],
+       [
+        "*",
+        "*"
+       ],
+       [
+        "+",
+        "+"
+       ],
+       [
+        "(",
+        "("
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "[-a]",
+     "out": {
+      "classe": [
+       [
+        "-",
+        "-"
+       ],
+       [
+        "a",
+        "a"
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "[a\\-z]",
+     "out": {
+      "classe": [
+       [
+        "a",
+        "a"
+       ],
+       [
+        "-",
+        "-"
+       ],
+       [
+        "z",
+        "z"
+       ]
+      ],
+      "neg": false
+     }
+    },
+    {
+     "in": "(a|b)?c+",
+     "out": {
+      "seq": [
+       {
+        "rep": {
+         "alt": [
+          {
+           "lit": "a"
+          },
+          {
+           "lit": "b"
+          }
+         ]
+        },
+        "quant": "?"
+       },
+       {
+        "rep": {
+         "lit": "c"
+        },
+        "quant": "+"
+       }
+      ]
+     }
+    },
+    {
+     "in": "((a))",
+     "out": {
+      "lit": "a"
+     }
+    },
+    {
+     "in": "a-b",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "-"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     }
+    },
+    {
+     "in": " a",
+     "out": {
+      "seq": [
+       {
+        "lit": " "
+       },
+       {
+        "lit": "a"
+       }
+      ]
+     }
+    },
+    {
+     "in": "(a|b)(c|d)",
+     "out": {
+      "seq": [
+       {
+        "alt": [
+         {
+          "lit": "a"
+         },
+         {
+          "lit": "b"
+         }
+        ]
+       },
+       {
+        "alt": [
+         {
+          "lit": "c"
+         },
+         {
+          "lit": "d"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "in": "(|a)",
+     "out": {
+      "alt": [
+       {
+        "seq": []
+       },
+       {
+        "lit": "a"
+       }
+      ]
+     }
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(a",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "*",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a**",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a|*",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(*a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[^]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[a",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[a-]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[z-a]",
+     "reject": true
+    },
+    {
+     "in": "\\",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a+?",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a?*",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "^a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a$",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(a|b",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a(?)",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Depois da árvore vem a máquina: a construção de Thompson transforma cada nó num pedaço de autômato. Em Go, o pacote <code>regexp/syntax</code> faz este parse, e o resultado roda em tempo linear no tamanho do texto.",
+   "links": [
+    [
+     "Regular Expression Matching Can Be Simple And Fast",
+     "https://swtch.com/~rsc/regexp/regexp1.html",
+     "Russ Cox: da árvore ao autômato, e por que backtracking pode explodir."
+    ]
+   ]
+  },
+  {
+   "id": "setas",
+   "mod": 4,
+   "title": "Tentativa e retorno",
+   "concept": "backtracking quando um símbolo não basta",
+   "tags": [
+    "backtracking",
+    "lookahead ilimitado"
+   ],
+   "summary": "<code>(a, b) =&gt; a + b</code> é uma função; <code>(a + b) * 2</code> é uma conta entre parênteses. As duas começam com <code>(</code>, e só dá para saber qual é qual depois do <code>)</code>, que pode estar longe. Quando um símbolo de lookahead não decide, o parser <b>tenta</b> um caminho e, se der errado, <b>volta</b>.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\nexpr    = funcao | soma ;\nfuncao  = params \"=>\" expr ;\nparams  = nome | \"(\" [ nome { \",\" nome } ] \")\" ;\nsoma    = produto { ( \"+\" | \"-\" ) produto } ;\nproduto = atomo { \"*\" atomo } ;\natomo   = numero | nome | \"(\" expr \")\" ;\nnome    = letra { letra | digito } ;\nnumero  = digito { digito } ;\nletra   = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigito  = \"0\"..\"9\" ;",
+   "returns": "Uma árvore compacta:<pre class=\"src\">42               → 42\nx                → \"x\"\na + b            → [\"+\", \"a\", \"b\"]            // também \"-\" e \"*\"\n(a, b) =&gt; a + b  → { params: [\"a\", \"b\"], corpo: [\"+\", \"a\", \"b\"] }</pre>Parênteses só agrupam. Os testes conferem a <b>posição</b> de alguns erros: depois que a seta <code>=&gt;</code> foi lida, um erro no corpo precisa ser apontado no corpo, e não lá atrás.",
+   "theory": "<p>Fatorar não resolve este caso. O prefixo comum existe, mas por dentro dos parênteses as duas alternativas têm formas diferentes: uma lista de nomes num caso, uma expressão qualquer no outro. E a decisão depende de um <code>=&gt;</code> que só aparece depois do <code>)</code>: nenhum número fixo de símbolos de lookahead basta. A gramática não é LL(k) para nenhum k.</p><p>A saída é <b>especular</b>: guardar a posição, tentar a alternativa mais específica e, se ela lançar <code>ParseError</code>, restaurar a posição e seguir pela outra. O cursor é só um índice, então voltar é uma atribuição:</p><pre class=\"src\">const inicio = s.pos;\ntry { return regra(); }\ncatch (e) {\n  if (!(e instanceof ParseError)) throw e;\n  s.pos = inicio;\n  return null;\n}</pre><p>O cuidado está em <b>até onde</b> especular. Se a função inteira for uma tentativa, um erro no corpo (<code>(a, b) =&gt; a +</code>) desfaz tudo, o parser tenta ler <code>(a, b)</code> como expressão e reclama da vírgula, na posição 2: um erro verdadeiro, no lugar errado. Especule só o cabeçalho, <code>params \"=&gt;\"</code>. Passou da seta, é função com certeza: daí em diante os erros valem. Esse ponto sem volta é o que os parsers PEG chamam de <i>cut</i>.</p><p>Backtracking tem preço: o trecho tentado é lido duas vezes. Aqui é barato, porque <code>params</code> falha logo. Quando a regra tentada chama <code>expr</code> de novo, cada nível de aninhamento pode dobrar o trabalho, e a cura clássica é guardar os resultados por posição (memoização, o <i>packrat parsing</i>). Na árvore de chamadas do Experimentar, as tentativas que falharam aparecem marcadas.</p>",
+   "hints": [
+    "Complete <code>tenta()</code>: <code>try { return regra(); } catch (e) { ... }</code>. No <code>catch</code>, relance o que não for <code>ParseError</code>, restaure <code>s.pos = inicio</code> e devolva <code>null</code>.",
+    "Escreva uma regra só para o cabeçalho, <code>params()</code> seguido de <code>s.expect('=&gt;')</code>, devolvendo a lista de nomes. É ela que você passa para <code>tenta</code>.",
+    "Em <code>expr()</code>: <code>const ps = tenta(cabecalho);</code> Se não for <code>null</code>, devolva <code>{ params: ps, corpo: expr() }</code>, com o <code>expr()</code> do corpo <b>fora</b> da tentativa. Compare com <code>null</code>, e lembre que em <code>() =&gt; 1</code> a lista de parâmetros é vazia."
+   ],
+   "sample": "(a, b) => (c) => a * (b + c)",
+   "starter": "let s: Scanner;\n\ntype Expr = number | string | [string, Expr, Expr] | { params: string[]; corpo: Expr };\n\nfunction parse(src: string): Expr {\n  s = new Scanner(src);\n  const e = expr();\n  s.skipWs();\n  s.expectEnd();\n  return e;\n}\n\n// Pula espaços e tenta casar p.\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\n// Roda a regra. Se ela lançar ParseError, o cursor deve voltar\n// para onde estava e o resultado deve ser null.\nfunction tenta<T>(regra: () => T): T | null {\n  const inicio = s.pos;\n  // TODO: try/catch. Qualquer erro que não seja ParseError é bug: relance.\n  return regra();\n}\n\nfunction expr(): Expr {\n  // TODO: se a entrada começa com params \"=>\", é uma função.\n  // Especule com tenta(); se não for função, siga por soma().\n  return soma();\n}\n\nfunction params(): string[] {\n  if (!tok('(')) return [nome()];\n  const ps: string[] = [];\n  if (tok(')')) return ps;\n  ps.push(nome());\n  while (tok(',')) ps.push(nome());\n  s.skipWs();\n  s.expect(')');\n  return ps;\n}\n\nfunction soma(): Expr {\n  let e = produto(), op;\n  while ((op = tok(/[-+]/))) e = [op, e, produto()];\n  return e;\n}\n\nfunction produto(): Expr {\n  let e = atomo();\n  while (tok('*')) e = ['*', e, atomo()];\n  return e;\n}\n\nfunction atomo(): Expr {\n  if (tok('(')) {\n    const e = expr();\n    s.skipWs();\n    s.expect(')');\n    return e;\n  }\n  s.skipWs();\n  if (s.check(/[0-9]/)) return Number(s.expect(/[0-9]+/, 'um número'));\n  return nome();\n}\n\nfunction nome(): string {\n  s.skipWs();\n  return s.expect(/[A-Za-z][A-Za-z0-9]*/, 'um nome');\n}\n",
+   "solution": "let s: Scanner;\n\ntype Expr = number | string | [string, Expr, Expr] | { params: string[]; corpo: Expr };\n\nfunction parse(src: string): Expr {\n  s = new Scanner(src);\n  const e = expr();\n  s.skipWs();\n  s.expectEnd();\n  return e;\n}\n\n// Pula espaços e tenta casar p.\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\n// Roda a regra. Se ela lançar ParseError, volta o cursor e devolve null.\nfunction tenta<T>(regra: () => T): T | null {\n  const inicio = s.pos;\n  try {\n    return regra();\n  } catch (e) {\n    if (!(e instanceof ParseError)) throw e;   // bug de verdade: deixa passar\n    s.pos = inicio;\n    return null;\n  }\n}\n\nfunction expr(): Expr {\n  const ps = tenta(cabecalho);                 // especula só até a seta\n  if (ps !== null) return { params: ps, corpo: expr() };   // passou da seta: sem volta\n  return soma();\n}\n\n// params \"=>\"\nfunction cabecalho(): string[] {\n  const ps = params();\n  s.skipWs();\n  s.expect('=>');\n  return ps;\n}\n\nfunction params(): string[] {\n  if (!tok('(')) return [nome()];\n  const ps: string[] = [];\n  if (tok(')')) return ps;\n  ps.push(nome());\n  while (tok(',')) ps.push(nome());\n  s.skipWs();\n  s.expect(')');\n  return ps;\n}\n\nfunction soma(): Expr {\n  let e = produto(), op;\n  while ((op = tok(/[-+]/))) e = [op, e, produto()];\n  return e;\n}\n\nfunction produto(): Expr {\n  let e = atomo();\n  while (tok('*')) e = ['*', e, atomo()];\n  return e;\n}\n\nfunction atomo(): Expr {\n  if (tok('(')) {\n    const e = expr();\n    s.skipWs();\n    s.expect(')');\n    return e;\n  }\n  s.skipWs();\n  if (s.check(/[0-9]/)) return Number(s.expect(/[0-9]+/, 'um número'));\n  return nome();\n}\n\nfunction nome(): string {\n  s.skipWs();\n  return s.expect(/[A-Za-z][A-Za-z0-9]*/, 'um nome');\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2",
+     "out": [
+      "+",
+      1,
+      2
+     ]
+    },
+    {
+     "in": "a + b * 2",
+     "out": [
+      "+",
+      "a",
+      [
+       "*",
+       "b",
+       2
+      ]
+     ]
+    },
+    {
+     "in": "(a + b) * 2",
+     "out": [
+      "*",
+      [
+       "+",
+       "a",
+       "b"
+      ],
+      2
+     ]
+    },
+    {
+     "in": "a - b - c",
+     "out": [
+      "-",
+      [
+       "-",
+       "a",
+       "b"
+      ],
+      "c"
+     ]
+    },
+    {
+     "in": "x",
+     "out": "x"
+    },
+    {
+     "in": "(x)",
+     "out": "x"
+    },
+    {
+     "in": "((x))",
+     "out": "x"
+    },
+    {
+     "in": "(x) + 1",
+     "out": [
+      "+",
+      "x",
+      1
+     ]
+    },
+    {
+     "in": "x => x + 1",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "corpo": [
+       "+",
+       "x",
+       1
+      ]
+     }
+    },
+    {
+     "in": "(a, b) => a + b",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "corpo": [
+       "+",
+       "a",
+       "b"
+      ]
+     }
+    },
+    {
+     "in": "() => 42",
+     "out": {
+      "params": [],
+      "corpo": 42
+     }
+    },
+    {
+     "in": "(x) => x",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "corpo": "x"
+     }
+    },
+    {
+     "in": "(a) => (b)",
+     "out": {
+      "params": [
+       "a"
+      ],
+      "corpo": "b"
+     }
+    },
+    {
+     "in": "a => b => a + b",
+     "out": {
+      "params": [
+       "a"
+      ],
+      "corpo": {
+       "params": [
+        "b"
+       ],
+       "corpo": [
+        "+",
+        "a",
+        "b"
+       ]
+      }
+     }
+    },
+    {
+     "in": "(a, b) => (c) => a * (b + c)",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "corpo": {
+       "params": [
+        "c"
+       ],
+       "corpo": [
+        "*",
+        "a",
+        [
+         "+",
+         "b",
+         "c"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "in": "(f => f) + 1",
+     "out": [
+      "+",
+      {
+       "params": [
+        "f"
+       ],
+       "corpo": "f"
+      },
+      1
+     ]
+    },
+    {
+     "in": "(x=>x)",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "corpo": "x"
+     }
+    },
+    {
+     "in": "( a , b )=>a",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "corpo": "a"
+     }
+    },
+    {
+     "in": "2 * (x => x)",
+     "out": [
+      "*",
+      2,
+      {
+       "params": [
+        "x"
+       ],
+       "corpo": "x"
+      }
+     ]
+    },
+    {
+     "in": "((((a + 1))))",
+     "out": [
+      "+",
+      "a",
+      1
+     ]
+    },
+    {
+     "in": "(a, b) =>",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "x =>",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "(a, b) => a +",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "(x => ) + 1",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "x => y =>",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "() => (",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "(a, b)",
+     "reject": true
+    },
+    {
+     "in": "(a, 1) => a",
+     "reject": true
+    },
+    {
+     "in": "=> x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 => x",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(a b) => a",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x => => y",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 3,
+   "mundo": "O parser do TypeScript faz isto com arrow functions: olha à frente e, quando não dá para decidir, analisa como função dentro de um <code>tryParse</code>, voltando atrás se falhar. A especificação do ECMAScript resolve de outro jeito, com uma “gramática de cobertura” que aceita as duas formas e reinterpreta depois.",
+   "links": [
+    [
+     "PEP 617: novo parser PEG para o CPython",
+     "https://peps.python.org/pep-0617/",
+     "Por que o Python trocou LL(1) por PEG com memoização, e o que isso custou."
+    ]
+   ]
+  },
+  {
+   "id": "mini",
+   "mod": 4,
+   "title": "Mini-linguagem",
+   "concept": "AST e interpretador",
+   "tags": [
+    "AST",
+    "interpretador"
+   ],
+   "summary": "O chefão: uma linguagem pequena e completa, com variáveis de escopo de bloco, <code>if/else</code>, <code>while</code>, <code>print</code> e comentários. Desta vez o parser constrói uma árvore e um interpretador a executa.",
+   "grammar": "(* comentários começam com # e vão até o fim da linha;\n   ident e numero são como na calculadora, e palavras reservadas não são ident *)\nprograma  = { instrucao } ;\ninstrucao = \"let\" ident \"=\" expr \";\"\n          | ident \"=\" expr \";\"\n          | \"print\" expr { \",\" expr } \";\"\n          | se\n          | \"while\" \"(\" expr \")\" bloco\n          | bloco ;\nse        = \"if\" \"(\" expr \")\" bloco [ \"else\" ( se | bloco ) ] ;\nbloco     = \"{\" { instrucao } \"}\" ;\nexpr      = ou ;\nou        = e { \"||\" e } ;\ne         = igual { \"&&\" igual } ;\nigual     = rel { ( \"==\" | \"!=\" ) rel } ;\nrel       = soma [ ( \"<=\" | \">=\" | \"<\" | \">\" ) soma ] ;\nsoma      = mult { ( \"+\" | \"-\" ) mult } ;\nmult      = unario { ( \"*\" | \"/\" | \"%\" ) unario } ;\nunario    = ( \"-\" | \"!\" ) unario | primario ;\nprimario  = numero | texto | \"true\" | \"false\" | ident | \"(\" expr \")\" ;\ntexto     = '\"' { ? qualquer caractere exceto aspas ? } '\"' ;",
+   "returns": "Um array de strings com a saída do programa: cada <code>print</code> gera uma linha com os valores convertidos por <code>String()</code> e separados por espaço. <code>print 1, \"a\";</code> → <code>[\"1 a\"]</code>. Operadores seguem o JavaScript (<code>+</code> concatena texto, <code>==</code> é <code>===</code>). Ler ou atribuir uma variável não declarada lança <code>ParseError</code>, apontando o nome. Os testes conferem a <b>posição</b> de vários erros: o início do token que não se encaixa.",
+   "theory": "<p>Até agora cada função devolvia um valor durante o parse. Com <code>while</code> isso não funciona: o corpo do laço precisa rodar várias vezes, e o texto é lido uma vez só. A saída é separar duas fases: o parser constrói uma <b>árvore sintática</b> (AST) e um <b>interpretador</b> percorre a árvore quantas vezes for preciso.</p><p>O formato da AST é livre; só a saída é verificada. Uma sugestão: <code>{ k: 'let', nome, e }</code>, <code>{ k: 'while', cond, corpo }</code>, <code>{ k: 'bin', op, a, b }</code>.</p><p>Duas decisões da gramática merecem atenção. Blocos <code>{ }</code> são <b>obrigatórios</b> em <code>if</code> e <code>while</code>, o que elimina a ambiguidade do <i>dangling else</i>. E uma instrução que começa com um nome só pode ser atribuição; por isso <code>x + 1;</code> é erro de sintaxe.</p>",
+   "hints": [
+    "O lexer do código inicial já reconhece palavras reservadas, números, textos, nomes, operadores e comentários. Comece pelas instruções.",
+    "Escopo de bloco: o interpretador recebe um ambiente <code>{ vars: Map, pai }</code>. <code>let</code> define no ambiente atual; atribuição e leitura sobem pela cadeia de <code>pai</code> até achar o nome.",
+    "Para as expressões, reaproveite o Pratt do exercício de precedência, construindo nós da AST em vez de calcular valores. Não esqueça a regra não associativa de <code>rel</code>."
+   ],
+   "sample": "# soma dos pares de 1 a 10\nlet i = 1;\nlet soma = 0;\nwhile (i <= 10) {\n  if (i % 2 == 0) { soma = soma + i; }\n  i = i + 1;\n}\nprint \"soma:\", soma;",
+   "starter": "let ts: TokenStream;\n\n// a árvore (AST): o formato é livre, este é uma sugestão\ntype Expr =\n  | { k: 'lit'; v: number | string | boolean }\n  | { k: 'var'; nome: string; pos: number }\n  | { k: 'un'; op: string; a: Expr }\n  | { k: 'bin'; op: string; a: Expr; b: Expr };\ntype Bloco = { k: 'bloco'; corpo: Instr[] };\ntype Instr =\n  | { k: 'let'; nome: string; e: Expr }\n  | { k: 'set'; nome: string; e: Expr; pos: number }\n  | { k: 'print'; es: Expr[] }\n  | { k: 'if'; cond: Expr; entao: Bloco; senao: Bloco | Instr | null }\n  | { k: 'while'; cond: Expr; corpo: Bloco }\n  | Bloco;\ntype Ambiente = { vars: Map<string, any>; pai: Ambiente | null };\n\nconst RESERVADAS = new Set(['let', 'print', 'if', 'else', 'while', 'true', 'false']);\n\nfunction parse(src: string): string[] {\n  ts = new TokenStream(lex(src), src);\n  const prog: Instr[] = [];\n  while (!ts.eof()) prog.push(instrucao());\n  const saida: string[] = [];\n  executa(prog, { vars: new Map(), pai: null }, saida);\n  return saida;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.match('#')) { s.match(/[^\\n]*/); continue; }   // comentário\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) {\n      type = RESERVADAS.has(m) ? 'kw' : 'ident'; value = m;\n    } else if (s.match('\"')) {\n      value = s.match(/[^\"]*/);\n      s.expect('\"', 'o fim do texto (\")');\n      type = 'str';\n    } else if ((m = s.match(/==|!=|<=|>=|&&|\\|\\||[-+*\\/%<>=!(){};,]/))) {\n      type = 'op'; value = m;\n    } else s.error('caractere inesperado');\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction instrucao(): Instr {\n  if (ts.match('kw', 'let')) {\n    const nome = ts.expect('ident').value;\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'let', nome, e };\n  }\n  // TODO: atribuição, print, if, while, bloco\n  ts.error('esperava uma instrução');\n}\n\n// expressões: Pratt construindo nós { k: 'bin', op, a, b }\nconst BP = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,\n             '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };\n\nfunction expr(minBp: number): Expr {\n  let esq = primario();   // TODO: unários \"-\" e \"!\"\n  for (;;) {\n    const t = ts.peek();\n    if (t.type !== 'op' || !Object.hasOwn(BP, t.value) || BP[t.value] < minBp) break;\n    ts.next();\n    esq = { k: 'bin', op: t.value, a: esq, b: expr(BP[t.value] + 1) };\n  }\n  return esq;\n}\n\nfunction primario(): Expr {\n  const t = ts.next();\n  if (t.type === 'num' || t.type === 'str') return { k: 'lit', v: t.value };\n  // TODO: true, false, nome, \"(\" expr \")\"\n  ts.error('esperava uma expressão', t);\n}\n\n// ---------- interpretador ----------\nfunction executa(lista: Instr[], amb: Ambiente, saida: string[]): void {\n  for (const i of lista) {\n    switch (i.k) {\n      case 'let': amb.vars.set(i.nome, avalia(i.e, amb)); break;\n      // TODO: set, print, if, while, bloco\n    }\n  }\n}\n\nfunction avalia(n: Expr, amb: Ambiente): any {\n  switch (n.k) {\n    case 'lit': return n.v;\n    case 'bin': {\n      const a = avalia(n.a, amb), b = avalia(n.b, amb);\n      switch (n.op) {\n        case '+': return a + b;    case '-': return a - b;\n        case '*': return a * b;    case '/': return a / b;    case '%': return a % b;\n        case '<': return a < b;    case '>': return a > b;\n        case '<=': return a <= b;  case '>=': return a >= b;\n        case '==': return a === b; case '!=': return a !== b;\n        case '&&': return a && b;  case '||': return a || b;\n      }\n    }\n    // TODO: variáveis e unários\n  }\n}\n",
+   "solution": "let ts: TokenStream;\n\n// a árvore (AST): o formato é livre, este é uma sugestão\ntype Expr =\n  | { k: 'lit'; v: number | string | boolean }\n  | { k: 'var'; nome: string; pos: number }\n  | { k: 'un'; op: string; a: Expr }\n  | { k: 'bin'; op: string; a: Expr; b: Expr };\ntype Bloco = { k: 'bloco'; corpo: Instr[] };\ntype Instr =\n  | { k: 'let'; nome: string; e: Expr }\n  | { k: 'set'; nome: string; e: Expr; pos: number }\n  | { k: 'print'; es: Expr[] }\n  | { k: 'if'; cond: Expr; entao: Bloco; senao: Bloco | Instr | null }\n  | { k: 'while'; cond: Expr; corpo: Bloco }\n  | Bloco;\ntype Ambiente = { vars: Map<string, any>; pai: Ambiente | null };\n\nconst RESERVADAS = new Set(['let', 'print', 'if', 'else', 'while', 'true', 'false']);\n\nfunction parse(src: string): string[] {\n  ts = new TokenStream(lex(src), src);\n  const prog: Instr[] = [];\n  while (!ts.eof()) prog.push(instrucao());\n  const saida: string[] = [];\n  executa(prog, { vars: new Map(), pai: null }, saida);\n  return saida;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.match('#')) { s.match(/[^\\n]*/); continue; }\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) {\n      type = RESERVADAS.has(m) ? 'kw' : 'ident'; value = m;\n    } else if (s.match('\"')) {\n      value = s.match(/[^\"]*/);\n      s.expect('\"', 'o fim do texto (\")');\n      type = 'str';\n    } else if ((m = s.match(/==|!=|<=|>=|&&|\\|\\||[-+*\\/%<>=!(){};,]/))) {\n      type = 'op'; value = m;\n    } else s.error('caractere inesperado');\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction instrucao(): Instr {\n  const t = ts.peek();\n  if (ts.match('kw', 'let')) {\n    const nome = ts.expect('ident').value;\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'let', nome, e };\n  }\n  if (t.type === 'ident') {\n    ts.next();\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'set', nome: t.value, e, pos: t.start };\n  }\n  if (ts.match('kw', 'print')) {\n    const es = [expr(0)];\n    while (ts.match('op', ',')) es.push(expr(0));\n    ts.expect('op', ';');\n    return { k: 'print', es };\n  }\n  if (ts.check('kw', 'if')) return se();\n  if (ts.match('kw', 'while')) {\n    ts.expect('op', '(');\n    const cond = expr(0);\n    ts.expect('op', ')');\n    return { k: 'while', cond, corpo: bloco() };\n  }\n  if (ts.check('op', '{')) return bloco();\n  ts.error('esperava uma instrução');\n}\n\nfunction se(): Instr {\n  ts.expect('kw', 'if');\n  ts.expect('op', '(');\n  const cond = expr(0);\n  ts.expect('op', ')');\n  const entao = bloco();\n  let senao = null;\n  if (ts.match('kw', 'else')) senao = ts.check('kw', 'if') ? se() : bloco();\n  return { k: 'if', cond, entao, senao };\n}\n\nfunction bloco(): Bloco {\n  ts.expect('op', '{');\n  const corpo: Instr[] = [];\n  while (!ts.check('op', '}')) {\n    if (ts.eof()) ts.error('bloco não fechado: esperava \"}\"');\n    corpo.push(instrucao());\n  }\n  ts.expect('op', '}');\n  return { k: 'bloco', corpo };\n}\n\n// ---------- expressões (Pratt) ----------\nconst BP = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,\n             '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };\nconst REL = new Set(['<', '>', '<=', '>=']);\n\nfunction expr(minBp: number): Expr {\n  let esq = prefixo();\n  let rel = false;\n  for (;;) {\n    const t = ts.peek();\n    if (t.type !== 'op' || !Object.hasOwn(BP, t.value) || BP[t.value] < minBp) break;\n    ts.next();\n    if (REL.has(t.value) && rel) ts.error('comparações não são associativas', t);\n    rel = REL.has(t.value);\n    esq = { k: 'bin', op: t.value, a: esq, b: expr(BP[t.value] + 1) };\n  }\n  return esq;\n}\n\nfunction prefixo(): Expr {\n  const t = ts.peek();\n  if (ts.match('op', '-') || ts.match('op', '!')) return { k: 'un', op: t.value, a: expr(7) };\n  ts.next();\n  if (t.type === 'num' || t.type === 'str') return { k: 'lit', v: t.value };\n  if (t.type === 'kw' && (t.value === 'true' || t.value === 'false')) return { k: 'lit', v: t.value === 'true' };\n  if (t.type === 'ident') return { k: 'var', nome: t.value, pos: t.start };\n  if (t.type === 'op' && t.value === '(') {\n    const e = expr(0);\n    ts.expect('op', ')');\n    return e;\n  }\n  ts.error('esperava uma expressão', t);\n}\n\n// ---------- interpretador ----------\nfunction busca(amb: Ambiente, nome: string, pos: number): Ambiente {\n  for (let a = amb; a; a = a.pai) if (a.vars.has(nome)) return a;\n  throw new ParseError('variável não declarada: ' + nome, pos);\n}\n\nfunction executa(lista: Instr[], amb: Ambiente, saida: string[]): void {\n  for (const i of lista) {\n    switch (i.k) {\n      case 'let':   amb.vars.set(i.nome, avalia(i.e, amb)); break;\n      case 'set':   busca(amb, i.nome, i.pos).vars.set(i.nome, avalia(i.e, amb)); break;\n      case 'print': saida.push(i.es.map(e => String(avalia(e, amb))).join(' ')); break;\n      case 'if':\n        if (avalia(i.cond, amb)) executa([i.entao], amb, saida);\n        else if (i.senao) executa([i.senao], amb, saida);\n        break;\n      case 'while':\n        while (avalia(i.cond, amb)) executa([i.corpo], amb, saida);\n        break;\n      case 'bloco': executa(i.corpo, { vars: new Map(), pai: amb }, saida); break;\n    }\n  }\n}\n\nfunction avalia(n: Expr, amb: Ambiente): any {\n  switch (n.k) {\n    case 'lit': return n.v;\n    case 'var': return busca(amb, n.nome, n.pos).vars.get(n.nome);\n    case 'un':  return n.op === '-' ? -avalia(n.a, amb) : !avalia(n.a, amb);\n    case 'bin': {\n      if (n.op === '&&') return avalia(n.a, amb) && avalia(n.b, amb);\n      if (n.op === '||') return avalia(n.a, amb) || avalia(n.b, amb);\n      const a = avalia(n.a, amb), b = avalia(n.b, amb);\n      switch (n.op) {\n        case '+': return a + b;    case '-': return a - b;\n        case '*': return a * b;    case '/': return a / b;    case '%': return a % b;\n        case '<': return a < b;    case '>': return a > b;\n        case '<=': return a <= b;  case '>=': return a >= b;\n        case '==': return a === b; case '!=': return a !== b;\n      }\n    }\n  }\n}\n",
+   "tests": [
+    {
+     "in": "print 1 + 2;",
+     "out": [
+      "3"
+     ]
+    },
+    {
+     "in": "let x = 10; let y = x * 2; print x, y;",
+     "out": [
+      "10 20"
+     ]
+    },
+    {
+     "in": "let s = \"ola\"; print s + \", mundo\";",
+     "out": [
+      "ola, mundo"
+     ]
+    },
+    {
+     "in": "let i = 1; let soma = 0; while (i <= 10) { soma = soma + i; i = i + 1; } print soma;",
+     "out": [
+      "55"
+     ]
+    },
+    {
+     "in": "let i = 1;\nwhile (i <= 15) {\n  if (i % 15 == 0) { print \"FizzBuzz\"; }\n  else if (i % 3 == 0) { print \"Fizz\"; }\n  else if (i % 5 == 0) { print \"Buzz\"; }\n  else { print i; }\n  i = i + 1;\n}",
+     "out": [
+      "1",
+      "2",
+      "Fizz",
+      "4",
+      "Buzz",
+      "Fizz",
+      "7",
+      "8",
+      "Fizz",
+      "Buzz",
+      "11",
+      "Fizz",
+      "13",
+      "14",
+      "FizzBuzz"
+     ]
+    },
+    {
+     "in": "# os 10 primeiros números de Fibonacci\nlet a = 0; let b = 1; let n = 0;\nwhile (n < 10) {\n  print a;\n  let t = a + b;\n  a = b; b = t;\n  n = n + 1;\n}",
+     "out": [
+      "0",
+      "1",
+      "1",
+      "2",
+      "3",
+      "5",
+      "8",
+      "13",
+      "21",
+      "34"
+     ]
+    },
+    {
+     "in": "let x = 1; { let x = 2; print x; } print x;",
+     "out": [
+      "2",
+      "1"
+     ]
+    },
+    {
+     "in": "let x = 1; { x = 5; } print x;",
+     "out": [
+      "5"
+     ]
+    },
+    {
+     "in": "# comentário\nprint 1; # fim\n# outro",
+     "out": [
+      "1"
+     ]
+    },
+    {
+     "in": "",
+     "out": []
+    },
+    {
+     "in": "print 1 < 2 && !(3 == 4), 7 % 3, -2 * -3;",
+     "out": [
+      "true 1 6"
+     ]
+    },
+    {
+     "in": "print \"a\" + 1 + 2, 1 + 2 + \"a\";",
+     "out": [
+      "a12 3a"
+     ]
+    },
+    {
+     "in": "print 10 - 4 - 3, 2 * 3 % 4, 2 * (3 + 4);",
+     "out": [
+      "3 2 14"
+     ]
+    },
+    {
+     "in": "let n = 7; if (n > 5) { if (n > 10) { print \"grande\"; } else { print \"médio\"; } } else { print \"pequeno\"; }",
+     "out": [
+      "médio"
+     ]
+    },
+    {
+     "in": "print 1 + 2 * 3, 8 - 6 / 2;",
+     "out": [
+      "7 5"
+     ]
+    },
+    {
+     "in": "print -1 + 2, !false && false, !true == false;",
+     "out": [
+      "1 false true"
+     ]
+    },
+    {
+     "in": "print 1 == true, \"1\" == 1, 0 != false;",
+     "out": [
+      "false false true"
+     ]
+    },
+    {
+     "in": "let i = 0; while (i < 3) { let i2 = i * i; print i2; i = i + 1; }",
+     "out": [
+      "0",
+      "1",
+      "4"
+     ]
+    },
+    {
+     "in": "let a = 1; if (a == 1) { let a = 2; a = a + 1; print a; } print a;",
+     "out": [
+      "3",
+      "1"
+     ]
+    },
+    {
+     "in": "if (false) { print 1; } else if (false) { print 2; } print \"fim\";",
+     "out": [
+      "fim"
+     ]
+    },
+    {
+     "in": "print 1",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "let = 5;",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "if x { }",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "let x = true; if x { print 1; }",
+     "reject": true,
+     "pos": 17
+    },
+    {
+     "in": "while (true) print 1;",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "let x = 1; x + 1;",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "{ print 1;",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "print \"abc;",
+     "reject": true
+    },
+    {
+     "in": "let if = 3;",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "print (1 + 2;",
+     "reject": true,
+     "pos": 12
+    },
+    {
+     "in": "else { }",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print 1 < 2 < 3;",
+     "reject": true
+    },
+    {
+     "in": "x = 1;",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print y;",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "let x = 1 let y = 2;",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "1 + 2;",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print ;",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "let x = 1; { let y = 2; } print y;",
+     "reject": true,
+     "pos": 32
+    },
+    {
+     "in": "if (true) { print 1; } else print 2;",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "print 1 @ 2;",
+     "reject": true,
+     "pos": 8
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Parser, árvore e interpretador que caminha pela árvore: é o desenho do <code>jlox</code>, do livro Crafting Interpreters, e das primeiras versões do Ruby. O passo seguinte, em linguagens que precisam de velocidade, é compilar a árvore para bytecode.",
+   "links": [
+    [
+     "Crafting Interpreters: Statements and State",
+     "https://craftinginterpreters.com/statements-and-state.html",
+     "Instruções, variáveis e escopo de bloco num interpretador de árvore."
+    ]
+   ]
+  },
+  {
+   "id": "panico",
+   "mod": 4,
+   "title": "Recuperação de erros",
+   "concept": "modo pânico e sincronização",
+   "tags": [
+    "modo pânico",
+    "vários erros"
+   ],
+   "summary": "Até aqui o parser desistia no primeiro erro. Um compilador de verdade continua e mostra <b>todos</b> de uma vez, e um editor precisa entender o resto do arquivo enquanto você ainda está digitando. Faça o parser anotar o erro, se realinhar e seguir em frente.",
+   "grammar": "(* espaços podem aparecer entre os tokens; o lexer já vem pronto *)\nprograma  = { instrucao } ;\ninstrucao = \"let\" nome \"=\" expr \";\"\n          | \"print\" expr \";\" ;\nexpr      = termo { ( \"+\" | \"-\" ) termo } ;\ntermo     = numero | nome | \"(\" expr \")\" ;",
+   "returns": "Sempre um objeto, <b>sem lançar</b> <code>ParseError</code>:<pre class=\"src\">{ ok: 2, erros: [8, 21] }</pre><code>ok</code> é quantas instruções foram reconhecidas sem erro. <code>erros</code> traz a posição em que cada instrução inválida tropeçou, <b>uma por instrução</b>, na ordem em que aparecem. Na aba Experimentar, essas posições ficam marcadas na entrada.<br><br>A regra de sincronização: depois de um erro, descarte tokens até <b>passar por um</b> <code>;</code> ou até o próximo token ser <code>let</code> ou <code>print</code> (sem consumi-lo), o que vier primeiro.",
+   "theory": "<p>A técnica mais antiga e mais usada se chama <b>modo pânico</b>. Ao encontrar um erro, o parser não tenta adivinhar o que você quis dizer: ele joga tokens fora até achar um ponto onde sabe se situar de novo, um <b>token de sincronização</b>, e recomeça dali.</p><p>Com exceções, isso cabe em poucas linhas. A <b>instrução</b> é a unidade de recuperação: o <code>try/catch</code> fica no laço que lê instruções, e o <code>ParseError</code> lançado lá no fundo de uma expressão sobe direto até ele, desfazendo a pilha de chamadas no caminho. O <code>catch</code> anota a posição, chama <code>sincroniza()</code> e o laço continua.</p><p>Escolher os tokens de sincronização é a parte delicada. Os candidatos naturais são os que <b>terminam</b> uma instrução (<code>;</code>) e os que <b>começam</b> a próxima (<code>let</code>, <code>print</code>). Só o primeiro não basta: em <code>let a = 1 let b = 2;</code> falta um <code>;</code>, e pular até o próximo <code>;</code> engoliria a segunda instrução inteira, que está correta.</p><p>Dois cuidados. Um erro por instrução: sem sincronizar, o mesmo problema gera uma <b>cascata</b> de erros falsos, um para cada token que sobrou. E <b>garanta progresso</b>: cada volta do laço precisa consumir pelo menos um token, senão o parser fica parado no mesmo erro para sempre. Aqui isso vem de graça: ou <code>instrucao()</code> consumiu o <code>let</code> ou o <code>print</code> antes de falhar, ou o token nem era o começo de uma instrução, e nesse caso é <code>sincroniza()</code> que o descarta.</p>",
+   "hints": [
+    "No laço de <code>parse</code>: <code>try { instrucao(); r.ok++; } catch (e) { ... }</code>. No <code>catch</code>, relance se não for <code>ParseError</code>; senão, <code>r.erros.push(e.pos)</code> e <code>sincroniza()</code>.",
+    "<code>sincroniza()</code> é um laço <code>while (!ts.eof())</code> com três casos, nesta ordem: <code>ts.match('op', ';')</code> consome e retorna; <code>ts.check('kw', 'let')</code> ou <code>ts.check('kw', 'print')</code> retorna sem consumir; senão, <code>ts.next()</code>.",
+    "Se <code>let a = 1 let b = 2;</code> conta só um <code>ok</code>, sua sincronização está pulando o segundo <code>let</code>. Se aparecem erros repetidos na mesma posição, ela não está consumindo nada."
+   ],
+   "sample": "let a = 1;\nlet b = ;\nprint a + b\nprint (a;\nlet c = a + 2;",
+   "starter": "let ts: TokenStream;\n\ntype Resultado = { ok: number; erros: number[] };\n\nconst RESERVADAS = new Set(['let', 'print']);\n\nfunction parse(src: string): Resultado {\n  ts = new TokenStream(lex(src), src);\n  const r: Resultado = { ok: 0, erros: [] };\n  while (!ts.eof()) {\n    // TODO: se instrucao() lançar ParseError, anote e.pos em r.erros,\n    // chame sincroniza() e deixe o laço continuar.\n    instrucao();\n    r.ok++;\n  }\n  return r;\n}\n\n// Descarta tokens até um ponto seguro para recomeçar.\nfunction sincroniza(): void {\n  // TODO: pare depois de consumir um \";\" ou antes de um \"let\" ou \"print\"\n}\n\n// ---------- lexer (pronto) ----------\n// Nunca lança: um caractere desconhecido vira um token 'op' qualquer,\n// e quem reclama dele é o parser.\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) { type = RESERVADAS.has(m) ? 'kw' : 'ident'; value = m; }\n    else { type = 'op'; value = s.next(); }\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser (pronto): lança ParseError no primeiro problema ----------\nfunction instrucao(): void {\n  if (ts.match('kw', 'let')) {\n    ts.expect('ident');\n    ts.expect('op', '=');\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  if (ts.match('kw', 'print')) {\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  ts.error('esperava let ou print');\n}\n\nfunction expr(): void {\n  termo();\n  while (ts.match('op', '+') || ts.match('op', '-')) termo();\n}\n\nfunction termo(): void {\n  if (ts.match('num') || ts.match('ident')) return;\n  if (ts.match('op', '(')) {\n    expr();\n    ts.expect('op', ')');\n    return;\n  }\n  ts.error('esperava um número, um nome ou \"(\"');\n}\n",
+   "solution": "let ts: TokenStream;\n\ntype Resultado = { ok: number; erros: number[] };\n\nconst RESERVADAS = new Set(['let', 'print']);\n\nfunction parse(src: string): Resultado {\n  ts = new TokenStream(lex(src), src);\n  const r: Resultado = { ok: 0, erros: [] };\n  while (!ts.eof()) {\n    try {\n      instrucao();\n      r.ok++;\n    } catch (e) {\n      if (!(e instanceof ParseError)) throw e;   // bug de verdade: deixa passar\n      r.erros.push(e.pos);\n      sincroniza();\n    }\n  }\n  return r;\n}\n\n// Descarta tokens até um ponto seguro para recomeçar.\nfunction sincroniza(): void {\n  while (!ts.eof()) {\n    if (ts.match('op', ';')) return;                                  // passou do fim da instrução\n    if (ts.check('kw', 'let') || ts.check('kw', 'print')) return;     // a próxima já começou\n    ts.next();\n  }\n}\n\n// ---------- lexer (pronto) ----------\n// Nunca lança: um caractere desconhecido vira um token 'op' qualquer,\n// e quem reclama dele é o parser.\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) { type = RESERVADAS.has(m) ? 'kw' : 'ident'; value = m; }\n    else { type = 'op'; value = s.next(); }\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser (pronto): lança ParseError no primeiro problema ----------\nfunction instrucao(): void {\n  if (ts.match('kw', 'let')) {\n    ts.expect('ident');\n    ts.expect('op', '=');\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  if (ts.match('kw', 'print')) {\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  ts.error('esperava let ou print');\n}\n\nfunction expr(): void {\n  termo();\n  while (ts.match('op', '+') || ts.match('op', '-')) termo();\n}\n\nfunction termo(): void {\n  if (ts.match('num') || ts.match('ident')) return;\n  if (ts.match('op', '(')) {\n    expr();\n    ts.expect('op', ')');\n    return;\n  }\n  ts.error('esperava um número, um nome ou \"(\"');\n}\n",
+   "tests": [
+    {
+     "in": "",
+     "out": {
+      "ok": 0,
+      "erros": []
+     }
+    },
+    {
+     "in": "let a = 1; print a + 2;",
+     "out": {
+      "ok": 2,
+      "erros": []
+     }
+    },
+    {
+     "in": "print (1 + 2) - x;",
+     "out": {
+      "ok": 1,
+      "erros": []
+     }
+    },
+    {
+     "in": "let x = ; print 1;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       8
+      ]
+     }
+    },
+    {
+     "in": "let x = 1 let y = 2; print y;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       10
+      ]
+     }
+    },
+    {
+     "in": "print 1; print 2 print 3;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       17
+      ]
+     }
+    },
+    {
+     "in": "let = 1; let = 2; print 3;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       4,
+       13
+      ]
+     }
+    },
+    {
+     "in": ") ) ; print 1;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       0
+      ]
+     }
+    },
+    {
+     "in": "let a = 1; @@@",
+     "out": {
+      "ok": 1,
+      "erros": [
+       11
+      ]
+     }
+    },
+    {
+     "in": "let x = 1 @ 2; print x;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       10
+      ]
+     }
+    },
+    {
+     "in": "print (1 + 2; print 3;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       12
+      ]
+     }
+    },
+    {
+     "in": "print 1",
+     "out": {
+      "ok": 0,
+      "erros": [
+       7
+      ]
+     }
+    },
+    {
+     "in": "let let x = 1;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       4
+      ]
+     }
+    },
+    {
+     "in": "print (1 + let x = 2;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       11
+      ]
+     }
+    },
+    {
+     "in": ";",
+     "out": {
+      "ok": 0,
+      "erros": [
+       0
+      ]
+     }
+    },
+    {
+     "in": "print 1 2 3; print 4;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       8
+      ]
+     }
+    },
+    {
+     "in": "let x 5; let y = 6;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       6
+      ]
+     }
+    },
+    {
+     "in": "x = 1; print x;",
+     "out": {
+      "ok": 1,
+      "erros": [
+       0
+      ]
+     }
+    },
+    {
+     "in": "print (; print (2); print );",
+     "out": {
+      "ok": 1,
+      "erros": [
+       7,
+       26
+      ]
+     }
+    },
+    {
+     "in": "let a = 1;\nlet b = ;\nprint a + ;\nprint b;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       19,
+       31
+      ]
+     }
+    },
+    {
+     "in": "let a = 1;\nlet b = ;\nprint a + b\nprint (a;\nlet c = a + 2;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       19,
+       33,
+       41
+      ]
+     }
+    },
+    {
+     "in": "let a = (1 + 2",
+     "out": {
+      "ok": 0,
+      "erros": [
+       14
+      ]
+     }
+    },
+    {
+     "in": "print 1 +; let print 2; print 3;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       9,
+       15
+      ]
+     }
+    },
+    {
+     "in": "let a = 1; let b = 2; let c = ;",
+     "out": {
+      "ok": 2,
+      "erros": [
+       30
+      ]
+     }
+    }
+   ],
+   "nivel": 2,
+   "mundo": "É o que mantém o editor útil enquanto você digita. O serviço de linguagem do TypeScript, que roda dentro do editor deste playground, analisa código incompleto o tempo todo e precisa continuar depois de cada erro.",
+   "links": [
+    [
+     "Resilient LL Parsing Tutorial",
+     "https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html",
+     "Alex Kladov: como ir além do modo pânico e produzir uma árvore mesmo com erros."
+    ],
+    [
+     "Crafting Interpreters: Parsing Expressions",
+     "https://craftinginterpreters.com/parsing-expressions.html",
+     "A seção “Syntax Errors” apresenta o modo pânico e a sincronização."
+    ]
+   ],
+   "marksField": "erros"
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+// Extrai do artefato "Playground de descida recursiva" os exercícios e o runtime JS
+// que o app roda no JavaScriptCore.
+//   node tools/extract-playground.mjs
+// Lê tools/sources/playground-descida-recursiva.html e grava em Resources/.
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const html = readFileSync(join(root, 'tools/sources/playground-descida-recursiva.html'), 'utf8');
+
+function script(id) {
+  const re = new RegExp(`<script[^>]*id="${id}"[^>]*>([\\s\\S]*?)</script>`);
+  const m = re.exec(html);
+  if (!m) throw new Error(`script #${id} não encontrado`);
+  return m[1];
+}
+
+const out = join(root, 'Resources');
+mkdirSync(join(out, 'js'), { recursive: true });
+
+for (const [id, file] of [
+  ['src-runtime', 'runtime.js'],
+  ['src-scanner', 'scanner.js'],
+  ['src-harness', 'harness.js'],
+  ['src-shared', 'shared.js'],
+  ['src-scanner-ts', 'scanner.ts'],
+  ['src-dts', 'scanner.d.ts'],
+]) {
+  writeFileSync(join(out, 'js', file), script(id).replace(/^\n/, ''));
+}
+copyFileSync(join(root, 'tools/sources/sucrase.js'), join(out, 'js/sucrase.js'));
+
+const ctx = { module: { exports: {} } };
+vm.createContext(ctx);
+vm.runInContext(script('src-exercises'), ctx);
+const { EXERCISES, MODULES, REF } = ctx.module.exports;
+
+// `marks` é uma função no artefato. Todas as que existem só leem um campo de números
+// do resultado; guardamos o nome do campo.
+const exercises = EXERCISES.map((ex) => {
+  const copy = { ...ex };
+  if (typeof ex.marks === 'function') {
+    const field = /v\.(\w+)/.exec(ex.marks.toString());
+    if (!field) throw new Error(`marks de ${ex.id} não segue o formato v.campo`);
+    copy.marksField = field[1];
+    delete copy.marks;
+  }
+  for (const [k, v] of Object.entries(copy)) {
+    if (typeof v === 'function') throw new Error(`${ex.id}.${k} é função e não vira JSON`);
+  }
+  return copy;
+});
+
+const json = JSON.stringify({ modules: MODULES, reference: REF, exercises }, null, 1);
+// Confere que nada se perdeu na ida e volta (NaN, Infinity e undefined somem no JSON).
+const back = JSON.parse(json);
+for (const [i, ex] of exercises.entries()) {
+  if (JSON.stringify(ex.tests) !== JSON.stringify(back.exercises[i].tests)) {
+    throw new Error(`testes de ${ex.id} mudam no JSON`);
+  }
+}
+writeFileSync(join(out, 'exercises.json'), json);
+
+const tests = exercises.reduce((n, ex) => n + ex.tests.length, 0);
+console.log(`${exercises.length} exercícios, ${tests} testes, ${MODULES.length} módulos`);

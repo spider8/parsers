@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratt Parser a Fundo</title>
+<meta name="claude:search" content="Guia aprofundado em português sobre Pratt parsing (top-down operator precedence). Explica binding power, nud e led, traz um playground que executa o parser passo a passo com pilha de chamadas e árvore, uma implementação completa em TypeScript, armadilhas, exercícios e uma comparação com gramática estratificada, precedence climbing, shunting-yard, Floyd e yacc. Página de estudo em paleta Tokyo Night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Plano: coluna única de leitura (46rem), Tokyo Night nos dois temas; laranja = números de binding power, magenta = operadores, azul = controles e links. */
+:root{--bg:#e1e2e7;--surface:#eff0f4;--surface-2:#d3d5df;--ink:#343b58;--muted:#5f6480;--line:#bfc3d6;--blue:#2e5fb4;--magenta:#7847bd;--green:#3f6b2a;--orange:#9a4d14;--red:#a8324a;--cyan:#0f5f7e;
+--display:"Fraunces",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1a1b26;--surface:#1f2335;--surface-2:#292e42;--ink:#c0caf5;--muted:#9099c0;--line:#3b4261;--blue:#7aa2f7;--magenta:#bb9af7;--green:#9ece6a;--orange:#ff9e64;--red:#f7768e;--cyan:#7dcfff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1a1b26;--surface:#1f2335;--surface-2:#292e42;--ink:#c0caf5;--muted:#9099c0;--line:#3b4261;--blue:#7aa2f7;--magenta:#bb9af7;--green:#9ece6a;--orange:#ff9e64;--red:#f7768e;--cyan:#7dcfff}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.65 var(--body)}
+main{max-width:46rem;margin:0 auto;padding:2rem 1.1rem 5rem}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+a{color:var(--blue);text-underline-offset:3px}
+code,pre,kbd{font-family:var(--mono);font-size:.82em}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{padding:1rem 0 1.5rem;border-bottom:1px solid var(--line)}
+.kicker{font:600 .78rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--magenta);margin:0 0 .9rem}
+h1{font-size:clamp(2.2rem,8vw,3.3rem);font-weight:650;letter-spacing:-.01em}
+.lede{font-size:1.1rem;color:var(--ink);margin:1rem 0 0;max-width:38rem}
+nav ol{margin:1.4rem 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.15rem 1.2rem;counter-reset:s}
+nav li{counter-increment:s}
+nav a{display:flex;gap:.6rem;padding:.3rem 0;text-decoration:none;color:var(--ink)}
+nav a::before{content:counter(s,decimal-leading-zero);font:400 .8rem/2 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+nav a:hover{color:var(--blue)}
+section{padding-top:3.2rem}
+h2{font-size:1.75rem;font-weight:650;margin-bottom:.9rem}
+h2 small{display:block;font:600 .75rem/1 var(--mono);letter-spacing:.08em;color:var(--muted);margin-bottom:.55rem}
+h3{font-size:1.2rem;font-weight:500;margin:2rem 0 .5rem}
+p{margin:.8rem 0}
+ul,ol{padding-left:1.3rem}
+li{margin:.35rem 0}
+:not(pre)>code{background:var(--surface-2);padding:.08em .35em;border-radius:4px;white-space:nowrap}
+.code{margin:1.1rem 0;border:1px solid var(--line);border-radius:8px;background:var(--surface);position:relative}
+.code pre{margin:0;padding:.9rem 1rem;overflow-x:auto;line-height:1.55;font-size:.8rem;tab-size:2}
+.code pre code{font-size:inherit}
+.code figcaption{font:600 .72rem/1 var(--mono);color:var(--muted);padding:.6rem 1rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.copy{font:600 .72rem/1 var(--mono);color:var(--blue);background:none;border:1px solid var(--line);border-radius:5px;padding:.35rem .55rem;cursor:pointer}
+.copy:hover{border-color:var(--blue)}
+.c-com{color:var(--muted);font-style:italic}.c-str{color:var(--green)}.c-num{color:var(--orange)}.c-kw{color:var(--magenta)}.c-ty{color:var(--cyan)}.c-re{color:var(--red)}
+.note{border-left:3px solid var(--orange);background:var(--surface);padding:.7rem 1rem;margin:1.2rem 0;border-radius:0 6px 6px 0}
+.note strong{color:var(--orange)}
+.scroll{overflow-x:auto;margin:1.1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .72rem/1.3 var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+</style>
+
+<header>
+  <p class="kicker">Parsing de expressões</p>
+  <h1>Pratt Parser a fundo</h1>
+  <p class="lede">Um laço, uma recursão e uma tabela de números resolvem precedência, associatividade, prefixos, pós-fixos, ternário, chamadas e índices. Este guia monta o algoritmo do zero, deixa você executá-lo passo a passo e compara com as outras técnicas que resolvem o mesmo problema.</p>
+  <nav aria-label="Seções">
+    <ol>
+      <li><a href="#problema">O problema</a></li>
+      <li><a href="#ideia">Força de ligação</a></li>
+      <li><a href="#posicoes">nud e led</a></li>
+      <li><a href="#nucleo">O núcleo</a></li>
+      <li><a href="#playground">Playground passo a passo</a></li>
+      <li><a href="#receitas">Receitas de sintaxe</a></li>
+      <li><a href="#codigo">Implementação completa</a></li>
+      <li><a href="#erros">Erros e recuperação</a></li>
+      <li><a href="#armadilhas">Armadilhas</a></li>
+      <li><a href="#comparacao">Comparação com outras técnicas</a></li>
+      <li><a href="#exercicios">Exercícios</a></li>
+      <li><a href="#leituras">Leituras</a></li>
+    </ol>
+  </nav>
+</header>
+
+<!-- ============================== 1 ============================== -->
+<section id="problema">
+<h2><small>01</small>O problema que ele resolve</h2>
+<p>Você já escreve recursive descent, então conhece a saída clássica para <code>1 + 2 * 3</code>: uma regra de gramática por nível de precedência, e uma função por regra.</p>
+<figure class="code"><pre><code class="plain">expr   → term   (("+" | "-") term)*
+term   → factor (("*" | "/") factor)*
+factor → NUMBER | "(" expr ")"</code></pre></figure>
+<p>Com dois níveis fica elegante. Com uma linguagem de verdade, três custos aparecem:</p>
+<ul>
+  <li><strong>Uma função por nível.</strong> A gramática de expressões do JavaScript tem quase vinte níveis de precedência. São funções quase idênticas, que só mudam os operadores aceitos e quem chamam.</li>
+  <li><strong>Todo átomo atravessa a cascata.</strong> Para ler um <code>42</code> solto, o parser desce por todos os níveis e volta, um por um, sem encontrar operador nenhum.</li>
+  <li><strong>Precedência vira estrutura.</strong> Inserir um operador no meio da hierarquia significa criar uma regra, religar duas vizinhas e torcer para não inverter nada. Associatividade à direita, prefixos e pós-fixos pedem formatos de regra diferentes.</li>
+</ul>
+<p>Vaughan Pratt publicou a alternativa em 1973, no artigo <em>Top Down Operator Precedence</em>. A ideia é tirar a precedência da forma da gramática e colocá-la em dados: cada operador ganha um número, e uma única função decide tudo comparando números. O recursive descent continua cuidando de statements, declarações e blocos, e chama essa função sempre que precisa de uma expressão.</p>
+</section>
+
+<!-- ============================== 2 ============================== -->
+<section id="ideia">
+<style>
+.duel{display:flex;align-items:center;justify-content:center;gap:.45rem;font-family:var(--mono);padding:1.1rem .5rem .4rem;flex-wrap:nowrap;overflow-x:auto}
+.duel .t{font-size:1.25rem;padding:.3rem .65rem;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.duel .t.hot{border:2px dashed var(--blue)}
+.duel .o{display:flex;align-items:baseline;gap:.35rem;font-size:1.25rem;color:var(--magenta);font-weight:600}
+.duel .o i{font:400 .8rem/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.duel .o i.w{color:var(--bg);background:var(--orange);padding:.2rem .35rem;border-radius:4px;font-weight:600}
+.duel .o i.l{color:var(--orange);border:1px solid var(--orange);padding:.15rem .3rem;border-radius:4px}
+.cap{font-size:.9rem;color:var(--muted);text-align:center;margin:.2rem auto 1.4rem;max-width:32rem}
+</style>
+<h2><small>02</small>A ideia: força de ligação</h2>
+<p>Olhe para um operando entre dois operadores. Cada operador puxa esse operando para si. Quem puxa mais forte fica com ele. Essa força é o <em>binding power</em>, e todo operador infixo tem dois valores: um para o lado esquerdo (<code>lbp</code>) e um para o lado direito (<code>rbp</code>).</p>
+
+<div class="duel" role="img" aria-label="1 + 2 * 3 com binding powers: + tem 13 e 14, * tem 15 e 16">
+  <span class="t">1</span><span class="o"><i>13</i>+<i class="l">14</i></span><span class="t hot">2</span><span class="o"><i class="w">15</i>*<i>16</i></span><span class="t">3</span>
+</div>
+<p class="cap">O 2 é puxado com 14 pela esquerda e com 15 pela direita. O <code>*</code> vence, e a árvore é <code>1 + (2 * 3)</code>.</p>
+
+<p>Precedência é isso: operadores mais fortes têm números maiores. O detalhe que torna a técnica completa é que os dois lados de um mesmo operador têm números <em>diferentes</em>. Essa assimetria decide a associatividade.</p>
+
+<div class="duel" role="img" aria-label="a - b - c: os dois operadores têm 13 e 14">
+  <span class="t">a</span><span class="o"><i>13</i>-<i class="w">14</i></span><span class="t hot">b</span><span class="o"><i class="l">13</i>-<i>14</i></span><span class="t">c</span>
+</div>
+<p class="cap">Esquerda: <code>rbp</code> maior que <code>lbp</code>. O primeiro <code>-</code> segura o b com 14 contra 13, e sai <code>(a - b) - c</code>.</p>
+
+<div class="duel" role="img" aria-label="2 ^ 3 ^ 2: os dois operadores têm 20 e 19">
+  <span class="t">2</span><span class="o"><i>20</i>^<i class="l">19</i></span><span class="t hot">3</span><span class="o"><i class="w">20</i>^<i>19</i></span><span class="t">2</span>
+</div>
+<p class="cap">Direita: <code>lbp</code> maior que <code>rbp</code>. O segundo <code>^</code> leva o 3 com 20 contra 19, e sai <code>2 ^ (3 ^ 2)</code>.</p>
+
+<p>Uma tabela com um par de números por operador descreve a hierarquia inteira. Os valores absolutos não importam, só a ordem entre eles.</p>
+<div class="note"><strong>Regra única.</strong> Diante de um operando disputado, compare o <code>rbp</code> do operador à esquerda com o <code>lbp</code> do operador à direita. O maior fica com o operando.</div>
+</section>
+
+<!-- ============================== 3 ============================== -->
+<section id="posicoes">
+<h2><small>03</small>Duas posições para cada token: nud e led</h2>
+<p>O segundo ingrediente é perceber que um token significa coisas diferentes conforme o lugar em que aparece. Em <code>a - -b</code>, o primeiro <code>-</code> tem uma expressão à esquerda e é subtração. O segundo não tem nada à esquerda e é negação. Pratt deu nome às duas situações:</p>
+<ul>
+  <li><strong>nud</strong> (<em>null denotation</em>): o token <em>abre</em> uma expressão, sem nada à esquerda. Literais, nomes, prefixos como <code>-x</code> e <code>!x</code>, e o <code>(</code> de agrupamento.</li>
+  <li><strong>led</strong> (<em>left denotation</em>): o token <em>continua</em> uma expressão que já existe à esquerda. Binários, pós-fixos como <code>x!</code>, o <code>(</code> de chamada, o <code>[</code> de índice, o <code>?</code> do ternário.</li>
+</ul>
+<p>O parser nunca precisa adivinhar em qual posição está. No começo de uma expressão, ele chama o nud do token. Depois de ter um <code>left</code> em mãos, qualquer token seguinte só pode ser led. O mesmo símbolo pode ter os dois handlers sem conflito.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Pratt (1973)</th><th>Crockford</th><th>Nystrom</th><th>matklad</th></tr></thead>
+  <tbody>
+    <tr><td><code>nud</code></td><td><code>nud</code></td><td>prefix parselet</td><td>ramo inicial do <code>match</code></td></tr>
+    <tr><td><code>led</code></td><td><code>led</code></td><td>infix parselet</td><td>corpo do laço</td></tr>
+    <tr><td><code>lbp</code></td><td><code>lbp</code></td><td>precedence</td><td><code>l_bp</code></td></tr>
+    <tr><td><code>rbp</code></td><td>argumento de <code>expression()</code></td><td>precedence (−1 se direita)</td><td><code>r_bp</code></td></tr>
+  </tbody>
+</table></div>
+<p>Os artigos usam vocabulários diferentes para as mesmas quatro peças. Este guia usa nud, led e o par <code>(lbp, rbp)</code>.</p>
+</section>
+
+<!-- ============================== 4 ============================== -->
+<section id="nucleo">
+<h2><small>04</small>O núcleo em doze linhas</h2>
+<figure class="code"><pre><code class="ts">function parseExpr(minBp: number): Node {
+  let left = nud(next());            // 1. algo que abre uma expressão
+
+  for (;;) {
+    const op = peek();
+    const lbp = leftBp(op);          // undefined: op não continua expressão
+    if (lbp === undefined || lbp &lt; minBp) break;   // 2. fraco demais
+    next();
+    left = led(op, left);            // 3. op venceu: vira pai de left
+  }
+  return left;
+}
+
+// led de um binário comum:
+function ledBinary(op: Token, left: Node): Node {
+  const right = parseExpr(rightBp(op));   // desce com o rbp do operador
+  return { type: "binary", op: op.text, left, right };
+}</code></pre></figure>
+
+<p>O parâmetro <code>minBp</code> é o <code>rbp</code> do operador que ficou esperando à esquerda de quem chamou. Então o teste <code>lbp &lt; minBp</code> é exatamente o duelo da seção 2: o operador da esquerda (representado por <code>minBp</code>) contra o operador que está no <code>peek()</code>.</p>
+
+<h3>O contrato de parseExpr</h3>
+<p><code>parseExpr(minBp)</code> consome o maior trecho em que todo operador de topo puxa para a esquerda com pelo menos <code>minBp</code>. Ao encontrar um operador mais fraco, para <em>sem consumi-lo</em> e devolve o que montou. Quem chamou decide o que fazer com esse operador.</p>
+
+<h3>Dois movimentos</h3>
+<ul>
+  <li><strong>A recursão desce.</strong> Cada <code>parseExpr(rbp)</code> dentro de um led constrói o lado direito de um operador. É assim que <code>2 * 3</code> vira filho de <code>+</code>.</li>
+  <li><strong>O laço sobe.</strong> Cada volta pega o <code>left</code> atual e o coloca como filho esquerdo de um nó novo. É assim que <code>1 + 2 * 3</code> inteiro vira filho de <code>- 4</code>.</li>
+</ul>
+<p>Cadeias associativas à esquerda (<code>a + b + c + d</code>) são resolvidas pelo laço, sem crescer a pilha. Cadeias à direita (<code>a = b = c</code>) e prefixos empilhados (<code>- - - x</code>) são resolvidos pela recursão.</p>
+
+<h3>A convenção de um número só</h3>
+<p>Pratt e Crockford usam um único número por operador. O laço vira <code>while (rbp &lt; lbp(peek()))</code>, e a associatividade à direita é obtida chamando <code>expression(bp - 1)</code> no led. É a mesma coisa escrita de outro jeito: um operador de nível <code>n</code> equivale ao par <code>(2n − 1, 2n)</code> se associa à esquerda e <code>(2n, 2n − 1)</code> se associa à direita. O par explícito, popularizado pelo matklad, deixa a associatividade visível na tabela e tira o <code>- 1</code> do código.</p>
+</section>
+
+<!-- ============================== 5 ============================== -->
+<section id="playground">
+<style>
+.pg{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:1rem;display:grid;gap:1rem;margin-top:1.2rem}
+.pg label{font:600 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:.4rem}
+#pg-input{width:100%;font:400 1.05rem/1.2 var(--mono);padding:.7rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.chips button{font:400 .78rem/1 var(--mono);padding:.45rem .6rem;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button:hover{border-color:var(--blue);color:var(--blue)}
+.toks{display:flex;gap:.3rem;overflow-x:auto;padding:.2rem 0 1.3rem;min-height:3.6rem}
+.tok{font:600 .95rem/1 var(--mono);padding:.5rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);white-space:nowrap;position:relative}
+.tok.done{opacity:.4}
+.tok.peek{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.tok.peek::after{content:"peek";position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:600 .6rem/1 var(--mono);color:var(--blue);letter-spacing:.05em}
+.tok.bad{border-color:var(--red);color:var(--red)}
+.ctrl{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.ctrl button{font:600 .85rem/1 var(--mono);min-width:2.7rem;padding:.6rem .7rem;border:1px solid var(--blue);border-radius:6px;background:var(--bg);color:var(--blue);cursor:pointer}
+.ctrl button.main{background:var(--blue);color:var(--bg)}
+.ctrl button:disabled{opacity:.35;cursor:default}
+.ctrl input[type=range]{flex:1 1 8rem;accent-color:var(--blue);min-width:6rem}
+.ctrl output{font:400 .8rem/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.msg{margin:0;padding:.7rem .9rem;border-left:4px solid var(--muted);background:var(--bg);border-radius:0 6px 6px 0;font-size:.95rem;min-height:4.2rem}
+.msg.k-take,.msg.k-built{border-color:var(--green)}.msg.k-stop{border-color:var(--orange)}.msg.k-error{border-color:var(--red)}.msg.k-call,.msg.k-nud{border-color:var(--blue)}.msg.k-done{border-color:var(--magenta)}
+.msg b{font:600 .68rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:.35rem;color:var(--muted)}
+.stack{display:grid;gap:.3rem;min-height:2.4rem}
+.frame{font:400 .8rem/1.4 var(--mono);padding:.45rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);display:flex;flex-wrap:wrap;gap:.2rem .8rem;overflow-wrap:anywhere}
+.frame:last-child{border-color:var(--blue)}
+.frame .fn{color:var(--magenta);font-weight:600}.frame .fn i{color:var(--orange);font-style:normal}
+.frame .why{color:var(--muted)}
+.empty{font:400 .8rem/1 var(--mono);color:var(--muted);padding:.5rem 0}
+.log{max-height:15rem;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:.3rem 0;margin:0;list-style:none}
+.log li{margin:0;font:400 .74rem/1.45 var(--mono);padding:.2rem .6rem;cursor:pointer;border-left:3px solid transparent;color:var(--muted)}
+.log li.on{border-left-color:var(--blue);color:var(--ink);background:var(--surface)}
+.res{display:grid;gap:.6rem}
+.sx{font:600 .95rem/1.4 var(--mono);overflow-wrap:anywhere;margin:0}
+.val{font:400 .85rem/1.3 var(--mono);color:var(--muted);margin:0}
+.err{font:400 .85rem/1.5 var(--mono);color:var(--red);margin:0;white-space:pre;overflow-x:auto}
+.tree{overflow-x:auto;text-align:center}
+.tree svg{display:inline-block}
+.tree .e{stroke:var(--line);stroke-width:1.5}
+.tree rect{fill:var(--bg);stroke-width:1.5}
+.tree .op rect{stroke:var(--magenta)}.tree .leaf rect{stroke:var(--blue)}
+.tree text{font:600 13px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.bp td,.bp th{padding:.35rem .5rem}
+.bp td:first-child{font:600 .82rem/1.3 var(--mono);color:var(--magenta)}
+.bp input{width:3.6rem;font:400 .9rem/1 var(--mono);padding:.4rem;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--orange);font-variant-numeric:tabular-nums}
+.bp .dash{color:var(--muted);padding-left:1.2rem}
+.bp .assoc{font:400 .78rem/1.3 var(--mono);color:var(--muted)}
+.reset{font:600 .75rem/1 var(--mono);padding:.5rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--blue);cursor:pointer}
+</style>
+<h2><small>05</small>Playground: execute passo a passo</h2>
+<p>O parser abaixo é o deste guia, instrumentado. Digite uma expressão e avance: a faixa de tokens mostra o que já foi consumido e o que está no <code>peek()</code>, a pilha mostra cada chamada de <code>parseExpr</code> viva com seu <code>minBp</code> e o <code>left</code> que ela já montou.</p>
+
+<div class="pg">
+  <div>
+    <label for="pg-input">Expressão</label>
+    <input id="pg-input" type="text" value="1 + 2 * 3 - 4" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="chips" id="pg-chips" aria-label="Exemplos"></div>
+  </div>
+  <div>
+    <label>Tokens</label>
+    <div class="toks" id="pg-toks"></div>
+    <div class="ctrl">
+      <button id="pg-first" type="button" aria-label="Primeiro passo">⏮</button>
+      <button id="pg-prev" type="button" aria-label="Passo anterior">◀</button>
+      <button id="pg-next" type="button" class="main" aria-label="Próximo passo">Avançar ▶</button>
+      <button id="pg-last" type="button" aria-label="Último passo">⏭</button>
+      <input id="pg-range" type="range" min="0" max="0" value="0" aria-label="Passo">
+      <output id="pg-count" for="pg-range"></output>
+    </div>
+  </div>
+  <p class="msg" id="pg-msg" aria-live="polite"></p>
+  <div>
+    <label>Pilha de chamadas (a de baixo é a ativa)</label>
+    <div class="stack" id="pg-stack"></div>
+  </div>
+  <div>
+    <label>Trace completo (toque numa linha para ir até ela)</label>
+    <ol class="log" id="pg-log"></ol>
+  </div>
+  <div class="res">
+    <label>Resultado</label>
+    <div id="pg-res"></div>
+    <div class="tree" id="pg-tree"></div>
+  </div>
+  <div>
+    <label>Tabela de binding powers (edite e veja a árvore mudar)</label>
+    <div class="scroll" style="margin:0"><table class="bp">
+      <thead><tr><th>Operador</th><th>lbp</th><th>rbp</th><th>Associa à</th></tr></thead>
+      <tbody id="pg-bp"></tbody>
+    </table></div>
+    <p style="margin:.7rem 0 0"><button class="reset" id="pg-reset" type="button">Restaurar tabela padrão</button></p>
+  </div>
+</div>
+
+<h3>Experimentos que valem a pena</h3>
+<ul>
+  <li>Em <code>1 + 2 * 3 - 4</code>, repare que o <code>-</code> é recusado duas vezes (pelas chamadas com mínimo 16 e 14) antes de ser aceito pela chamada externa. Isso é o contrato da seção 4 em ação.</li>
+  <li>Troque o par do <code>+ -</code> para <code>14</code> e <code>13</code> e rode <code>a - b - c</code>. A subtração passa a associar à direita.</li>
+  <li>Suba o <code>rbp</code> do prefixo para <code>21</code> e rode <code>-2 ^ 2</code>. O resultado muda de −4 para 4.</li>
+  <li>Baixe o <code>lbp</code> de chamada para <code>10</code> e rode <code>-f(x)</code>. O menos passa a capturar o <code>f</code> antes da chamada.</li>
+</ul>
+</section>
+
+<!-- ============================== 6 ============================== -->
+<section id="receitas">
+<h2><small>06</small>Receitas de sintaxe</h2>
+<p>Toda construção de expressão cabe em uma de duas perguntas: o token abre (nud) ou continua (led)? E com que força ele puxa cada lado?</p>
+
+<h3>Prefixo</h3>
+<p>Um nud que desce com seu próprio <code>rbp</code>. Esse número define o que o prefixo engole: com 17, <code>-a * b</code> é <code>(-a) * b</code>, porque <code>*</code> (15) perde para 17.</p>
+<figure class="code"><pre><code class="ts">if (t.text in PREFIX)
+  return { type: "unary", op: t.text, arg: parseExpr(PREFIX[t.text]) };</code></pre></figure>
+
+<h3>Pós-fixo</h3>
+<p>Um led que não desce. Só tem <code>lbp</code>: pega o <code>left</code>, devolve um nó, e o laço continua.</p>
+<figure class="code"><pre><code class="ts">case "!":
+  return { type: "postfix", op: "!", arg: left };</code></pre></figure>
+
+<h3>Parênteses de agrupamento</h3>
+<p>Um nud que recomeça do zero. O <code>parseExpr(0)</code> aceita qualquer operador e para sozinho no <code>)</code>, porque <code>)</code> não tem led. Nenhum nó é criado: a árvore já carrega o agrupamento.</p>
+<figure class="code"><pre><code class="ts">if (t.text === "(") {
+  const inner = parseExpr(0);
+  expect(")");
+  return inner;
+}</code></pre></figure>
+
+<h3>Chamada, índice e acesso a membro</h3>
+<p>São pós-fixos com conteúdo. O <code>(</code> aparece de novo, agora como led, e por isso não se confunde com o de agrupamento. Eles recebem o maior <code>lbp</code> da tabela para que <code>-f(x)</code> negue o resultado da chamada.</p>
+<figure class="code"><pre><code class="ts">case "(": {
+  const args: Node[] = [];
+  if (!at(")")) {
+    do args.push(parseExpr(0));
+    while (at(",") &amp;&amp; next());
+  }
+  expect(")");
+  return { type: "call", callee: left, args };
+}</code></pre></figure>
+
+<h3>Ternário</h3>
+<p>Um led com três partes. O ramo do meio está cercado por <code>?</code> e <code>:</code>, então usa <code>parseExpr(0)</code>, como um parêntese. O ramo final usa o <code>rbp</code> do <code>?</code>, menor que o <code>lbp</code>, para que <code>a ? b : c ? d : e</code> aninhe à direita.</p>
+<figure class="code"><pre><code class="ts">case "?": {
+  const then = parseExpr(0);
+  expect(":");
+  return { type: "cond", test: left, then, else: parseExpr(INFIX["?"][1]) };
+}</code></pre></figure>
+
+<h3>Atribuição</h3>
+<p>Um binário associativo à direita com o menor <code>lbp</code>. A gramática aceita qualquer coisa à esquerda, então o led valida o alvo depois de pronto.</p>
+<figure class="code"><pre><code class="ts">case "=": {
+  if (!["id", "member", "index"].includes(left.type))
+    fail(`Lado esquerdo de "=" inválido`, op);
+  return { type: "assign", target: left, value: parseExpr(INFIX["="][1]) };
+}</code></pre></figure>
+
+<h3>Operador não associativo</h3>
+<p>Para proibir <code>a &lt; b &lt; c</code>, o led confere quem vem depois do lado direito.</p>
+<figure class="code"><pre><code class="ts">const right = parseExpr(rbp);
+const depois = peek();
+if (depois.type === "op" &amp;&amp; COMPARACOES.has(depois.text))
+  fail(`"${op.text}" e "${depois.text}" não encadeiam; use parênteses`, depois);</code></pre></figure>
+</section>
+
+<!-- ============================== 7 ============================== -->
+<section id="codigo">
+<h2><small>07</small>Implementação completa em TypeScript</h2>
+<p>Lexer, tabelas e parser em um arquivo, sem dependências. É o mesmo parser do playground, sem a instrumentação. Testei contra as expressões deste guia antes de publicar.</p>
+<figure class="code"><figcaption><span>pratt.ts</span></figcaption><pre><code class="ts">// ---------- AST ----------
+type Node =
+  | { type: "num"; value: number }
+  | { type: "id"; name: string }
+  | { type: "unary"; op: string; arg: Node }
+  | { type: "postfix"; op: string; arg: Node }
+  | { type: "binary"; op: string; left: Node; right: Node }
+  | { type: "assign"; target: Node; value: Node }
+  | { type: "cond"; test: Node; then: Node; else: Node }
+  | { type: "call"; callee: Node; args: Node[] }
+  | { type: "index"; obj: Node; index: Node }
+  | { type: "member"; obj: Node; prop: string };
+
+// ---------- Lexer ----------
+type Token = { type: "num" | "id" | "op" | "eof"; text: string; pos: number };
+
+const OPS = ["&lt;=", "&gt;=", "==", "!=", "&amp;&amp;", "||", "+", "-", "*", "/", "%", "^",
+             "!", "&lt;", "&gt;", "=", "?", ":", "(", ")", "[", "]", ",", "."];
+
+function lex(src: string): Token[] {
+  const toks: Token[] = [];
+  let i = 0;
+  while (i &lt; src.length) {
+    if (/\s/.test(src[i])) { i++; continue; }
+    const rest = src.slice(i);
+    const num = /^\d+(\.\d+)?/.exec(rest);
+    const id = /^[A-Za-z_]\w*/.exec(rest);
+    const op = OPS.find((o) =&gt; rest.startsWith(o)); // maiores primeiro
+    const text = num?.[0] ?? id?.[0] ?? op;
+    if (!text) throw new SyntaxError(`Caractere inesperado "${src[i]}" na posição ${i}`);
+    toks.push({ type: num ? "num" : id ? "id" : "op", text, pos: i });
+    i += text.length;
+  }
+  toks.push({ type: "eof", text: "", pos: src.length });
+  return toks;
+}
+
+// ---------- Tabelas: a gramática de expressões inteira mora aqui ----------
+const PREFIX: Record&lt;string, number&gt; = { "-": 17, "+": 17, "!": 17 };
+
+const INFIX: Record&lt;string, [lbp: number, rbp: number]&gt; = {
+  "=": [2, 1],                                   // direita
+  "?": [4, 3],                                   // direita
+  "||": [5, 6],
+  "&amp;&amp;": [7, 8],
+  "==": [9, 10], "!=": [9, 10],
+  "&lt;": [11, 12], "&lt;=": [11, 12], "&gt;": [11, 12], "&gt;=": [11, 12],
+  "+": [13, 14], "-": [13, 14],
+  "*": [15, 16], "/": [15, 16], "%": [15, 16],
+  "^": [20, 19],                                 // direita, acima do prefixo
+};
+
+const POSTFIX: Record&lt;string, number&gt; = { "!": 21, "(": 23, "[": 23, ".": 23 };
+
+// ---------- Parser ----------
+function parse(src: string): Node {
+  const toks = lex(src);
+  let pos = 0;
+  const peek = () =&gt; toks[pos];
+  const next = () =&gt; toks[pos++];
+  const at = (text: string) =&gt; peek().type === "op" &amp;&amp; peek().text === text;
+  const fail = (msg: string, t = peek()): never =&gt; {
+    throw new SyntaxError(`${msg} (posição ${t.pos})`);
+  };
+  const expect = (text: string) =&gt;
+    at(text) ? next() : fail(`Esperava "${text}", encontrei "${peek().text || "fim"}"`);
+
+  // Posição prefixa: o token abre uma expressão
+  function nud(t: Token): Node {
+    if (t.type === "num") return { type: "num", value: Number(t.text) };
+    if (t.type === "id") return { type: "id", name: t.text };
+    if (t.type === "op" &amp;&amp; t.text === "(") {
+      const inner = parseExpr(0);
+      expect(")");
+      return inner;
+    }
+    if (t.type === "op" &amp;&amp; t.text in PREFIX) {
+      return { type: "unary", op: t.text, arg: parseExpr(PREFIX[t.text]) };
+    }
+    return fail(`Esperava um operando, encontrei "${t.text || "fim"}"`, t);
+  }
+
+  // Posição infixa/pós-fixa: o token continua uma expressão que já existe
+  function led(op: Token, left: Node): Node {
+    switch (op.text) {
+      case "!":
+        return { type: "postfix", op: "!", arg: left };
+      case "(": {
+        const args: Node[] = [];
+        if (!at(")")) {
+          do args.push(parseExpr(0));
+          while (at(",") &amp;&amp; next());
+        }
+        expect(")");
+        return { type: "call", callee: left, args };
+      }
+      case "[": {
+        const index = parseExpr(0);
+        expect("]");
+        return { type: "index", obj: left, index };
+      }
+      case ".": {
+        const name = next();
+        if (name.type !== "id") fail(`Depois de "." esperava um nome`, name);
+        return { type: "member", obj: left, prop: name.text };
+      }
+      case "?": {
+        const then = parseExpr(0);
+        expect(":");
+        return { type: "cond", test: left, then, else: parseExpr(INFIX["?"][1]) };
+      }
+      case "=": {
+        if (!["id", "member", "index"].includes(left.type))
+          fail(`Lado esquerdo de "=" inválido`, op);
+        return { type: "assign", target: left, value: parseExpr(INFIX["="][1]) };
+      }
+      default:
+        return { type: "binary", op: op.text, left, right: parseExpr(INFIX[op.text][1]) };
+    }
+  }
+
+  // O núcleo de Pratt
+  function parseExpr(minBp: number): Node {
+    let left = nud(next());
+    for (;;) {
+      const op = peek();
+      if (op.type !== "op") break;
+      const lbp = POSTFIX[op.text] ?? INFIX[op.text]?.[0];
+      if (lbp === undefined || lbp &lt; minBp) break;
+      next();
+      left = led(op, left);
+    }
+    return left;
+  }
+
+  const ast = parseExpr(0);
+  if (peek().type !== "eof") fail(`Sobrou "${peek().text}" depois da expressão`);
+  return ast;
+}</code></pre></figure>
+<p>O que observar: a gramática de expressões inteira está nas três tabelas. <code>nud</code> e <code>led</code> só dão forma aos nós, e <code>parseExpr</code> tem doze linhas que não mudam quando a linguagem cresce.</p>
+</section>
+
+<!-- ============================== 8 ============================== -->
+<section id="erros">
+<h2><small>08</small>Erros e recuperação</h2>
+<p>Num parser Pratt, erro de sintaxe nasce em três lugares, e cada um tem uma mensagem natural:</p>
+<ul>
+  <li><strong>nud sem handler.</strong> O token não abre expressão: <code>1 + * 2</code>. Mensagem: esperava um operando.</li>
+  <li><strong><code>expect</code> falhou.</strong> Faltou um fechamento: <code>(1 + 2</code>, <code>a ? b</code>. Mensagem: esperava <code>)</code>.</li>
+  <li><strong>Sobrou token no fim.</strong> A expressão terminou e a entrada não: <code>1 2</code>. Mensagem: token inesperado.</li>
+</ul>
+<h3>Posições</h3>
+<p>Guarde <code>pos</code> em cada token desde o lexer e um intervalo <code>{ start, end }</code> em cada nó. No led de um binário, o intervalo é <code>left.start</code> até <code>right.end</code>. Com isso a mensagem aponta a coluna exata e ferramentas posteriores (linter, formatter) conseguem mapear nó para texto.</p>
+<h3>Continuar depois do erro</h3>
+<ul>
+  <li><strong>Modo pânico.</strong> Ao falhar, descarte tokens até um ponto de sincronia (<code>;</code>, <code>)</code>, <code>}</code>) e retome dali. Simples, e reporta vários erros por execução.</li>
+  <li><strong>Nó de erro.</strong> O nud devolve <code>{ type: "error" }</code> no lugar de lançar exceção, e o parser segue montando a árvore em volta. É o que IDEs fazem, porque o código está quebrado na maior parte do tempo em que alguém digita. Garanta que cada volta do laço consome ao menos um token, ou um erro vira laço infinito.</li>
+</ul>
+<h3>Profundidade</h3>
+<p>Entradas como <code>((((((…</code> ou <code>- - - - …</code> crescem a pilha de chamadas uma chamada por token. Um contador de profundidade com limite (o playground usa 64) troca um stack overflow por um erro legível.</p>
+</section>
+
+<!-- ============================== 9 ============================== -->
+<section id="armadilhas">
+<style>
+.traps{list-style:none;padding:0;display:grid;gap:1.1rem;counter-reset:t}
+.traps li{margin:0;padding-left:1rem;border-left:3px solid var(--red)}
+.traps h3{margin:0 0 .3rem;font-size:1.05rem}
+.traps p{margin:.3rem 0}
+</style>
+<h2><small>09</small>Armadilhas</h2>
+<ul class="traps">
+  <li><h3>Menos unário contra potência</h3><p>Se o <code>rbp</code> do prefixo for maior que o <code>lbp</code> de <code>^</code>, então <code>-2 ^ 2</code> vira <code>(-2) ^ 2 = 4</code>. A convenção matemática é −4, e para isso o prefixo precisa ficar <em>abaixo</em> da potência e acima da multiplicação. O JavaScript resolveu de outro jeito: <code>-2 ** 2</code> é erro de sintaxe.</p></li>
+  <li><h3>Empate entre rbp e lbp</h3><p>Se os dois lados de um operador tiverem o mesmo número, a associatividade passa a depender de o teste ser <code>&lt;</code> ou <code>&lt;=</code>. Um erro de um caractere inverte todas as subtrações. Com números distintos nos dois lados, o empate nunca acontece.</p></li>
+  <li><h3>Tokens de fechamento com binding power</h3><p><code>)</code>, <code>]</code>, <code>,</code>, <code>:</code> e o fim da entrada param o laço justamente por não terem led. Se a vírgula virar operador (como em C), os argumentos de chamada precisam de <code>parseExpr</code> com um mínimo acima dela.</p></li>
+  <li><h3>Ramo do meio do ternário com rbp</h3><p>Usar o <code>rbp</code> do <code>?</code> no ramo do meio rejeita <code>a ? b = 1 : c</code> sem motivo. O meio é delimitado, então começa de 0.</p></li>
+  <li><h3>Pós-fixos fracos demais</h3><p>Chamada, índice e membro abaixo dos prefixos fazem <code>-f(x)</code> virar <code>(-f)(x)</code> e <code>!a.b</code> virar <code>(!a).b</code>. Eles ficam no topo da tabela.</p></li>
+  <li><h3>O lexer decide antes do parser</h3><p>Com maior casamento, <code>3!==6</code> vira <code>3</code>, <code>!=</code>, <code>=</code>, <code>6</code>, e não fatorial seguido de igualdade. O mesmo problema aparece com <code>a--b</code> e com <code>&gt;&gt;</code> fechando dois genéricos. Nenhuma tabela de binding power conserta um token cortado errado.</p></li>
+  <li><h3>Quebra de linha antes de um led</h3><p>Em linguagens sem ponto e vírgula obrigatório, <code>a</code> seguido de <code>(b)</code> na linha de baixo é chamada ou são dois statements? O laço não sabe. A saída comum é o lexer marcar cada token com <code>newlineBefore</code> e os leds de <code>(</code> e <code>[</code> recusarem quando a marca existe, ou o lexer inserir os terminadores (como em Go).</li>
+  <li><h3>Mesma abertura, duas leituras</h3><p><code>(a, b)</code> e <code>(a, b) =&gt; a + b</code> começam iguais, e <code>f&lt;T&gt;(x)</code> começa igual a uma comparação. Pratt decide olhando um token, e aqui um token não basta. As saídas conhecidas: salvar a posição e tentar as duas leituras, ou parsear como expressão e reinterpretar o nó quando o <code>=&gt;</code> aparecer.</p></li>
+  <li><h3>Tentar parsear statements com a tabela</h3><p>Dá para tratar <code>if</code> e <code>while</code> como nuds, e o Crockford faz isso. Na prática fica mais claro deixar statements no recursive descent comum e chamar <code>parseExpr(0)</code> onde a gramática pede uma expressão.</p></li>
+</ul>
+</section>
+
+<!-- ============================== 10 ============================== -->
+<section id="comparacao">
+<style>
+.tech{display:grid;gap:1.6rem;margin-top:1.4rem}
+.tech article{border-top:2px solid var(--line);padding-top:1rem}
+.tech article.self{border-top-color:var(--magenta)}
+.tech h3{margin:0 0 .2rem}
+.tech .who{font:400 .78rem/1.3 var(--mono);color:var(--muted);margin:0 0 .6rem}
+.tech dl{margin:0;display:grid;grid-template-columns:minmax(6.5rem,auto) 1fr;gap:.45rem .9rem;font-size:.95rem}
+.tech dt{font:600 .72rem/1.5 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-top:.15rem}
+.tech dd{margin:0}
+@media (max-width:420px){.tech dl{grid-template-columns:1fr;gap:.1rem}.tech dd{margin-bottom:.5rem}}
+.same{font:600 .82rem/1.5 var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.7rem .9rem;overflow-x:auto;white-space:pre;margin:1rem 0}
+.pick{list-style:none;padding:0;display:grid;gap:.6rem}
+.pick li{margin:0;display:grid;grid-template-columns:1fr;gap:.1rem;padding:.6rem .9rem;background:var(--surface);border-radius:6px;border-left:3px solid var(--blue)}
+.pick b{font-weight:600}
+.pick span{color:var(--muted);font-size:.93rem}
+</style>
+<h2><small>10</small>Comparação com outras técnicas de precedência</h2>
+<p>Pratt é uma de várias respostas para a mesma pergunta: dado <code>a op b op c</code>, quem fica com o <code>b</code>? As técnicas diferem em três eixos: onde a precedência está guardada, quem mantém a pilha e em que ordem a árvore é construída.</p>
+
+<div class="scroll"><table>
+  <thead><tr><th>Técnica</th><th>Precedência mora em</th><th>Pilha</th><th>Constrói</th></tr></thead>
+  <tbody>
+    <tr><td>Gramática estratificada</td><td>forma da gramática</td><td>chamadas</td><td>top-down</td></tr>
+    <tr><td>Precedence climbing</td><td>tabela, 1 número</td><td>chamadas</td><td>top-down</td></tr>
+    <tr><td><strong>Pratt</strong></td><td>tabela por token e posição, 2 números</td><td>chamadas</td><td>top-down</td></tr>
+    <tr><td>Shunting-yard</td><td>tabela, 1 número</td><td>explícita (duas)</td><td>bottom-up</td></tr>
+    <tr><td>Operator-precedence (Floyd)</td><td>matriz de relações entre tokens</td><td>explícita</td><td>bottom-up</td></tr>
+    <tr><td>LR com <code>%left</code>/<code>%right</code></td><td>declarações que resolvem conflitos</td><td>do autômato</td><td>bottom-up</td></tr>
+    <tr><td>Parse plano + reassociação</td><td>declarações do próprio programa</td><td>depende do 2º passo</td><td>em dois passos</td></tr>
+  </tbody>
+</table></div>
+
+<h3>A mesma linguagem em quatro técnicas</h3>
+<p>Para comparar de verdade, escrevi o mesmo parser quatro vezes: <code>+ - * /</code> à esquerda, <code>^</code> à direita, menos unário entre <code>*</code> e <code>^</code>, e parênteses. Os quatro passam pelos mesmos testes e devolvem árvores idênticas:</p>
+<div class="same">-2 ^ 2        → (- (^ 2 2))
+2 ^ 3 ^ 2     → (^ 2 (^ 3 2))
+8 - 3 - 2     → (- (- 8 3) 2)
+2 * -3 ^ 2    → (* 2 (- (^ 3 2)))</div>
+<p>O helper <code>atom(sub)</code> lê um número ou um <code>( … )</code> cujo interior é parseado por <code>sub</code>. <code>bin</code> e <code>un</code> criam nós.</p>
+
+<figure class="code"><figcaption><span>A. Gramática estratificada</span></figcaption><pre><code class="ts">// expr  → term  (("+" | "-") term)*
+// term  → unary (("*" | "/") unary)*
+// unary → "-" unary | power
+// power → atom ("^" unary)?
+function expr(): Node {
+  let left = term();
+  while (at("+") || at("-")) left = bin(next(), left, term());
+  return left;
+}
+function term(): Node {
+  let left = unary();
+  while (at("*") || at("/")) left = bin(next(), left, unary());
+  return left;
+}
+function unary(): Node {
+  if (at("-")) { next(); return un("-", unary()); }
+  return power();
+}
+function power(): Node {
+  const base = atom(expr);
+  if (at("^")) { next(); return bin("^", base, unary()); }
+  return base;
+}</code></pre></figure>
+<p>Quatro funções para quatro níveis. A precedência está na ordem das chamadas (<code>expr</code> chama <code>term</code>, que chama <code>unary</code>…), e cada formato de regra codifica uma associatividade: <code>while</code> para esquerda, recursão para direita. Para colocar o menos unário abaixo da potência foi preciso desenhar <code>unary</code> e <code>power</code> se chamando mutuamente.</p>
+
+<figure class="code"><figcaption><span>B. Precedence climbing</span></figcaption><pre><code class="ts">const PREC: Record&lt;string, number&gt; = { "+": 1, "-": 1, "*": 2, "/": 2, "^": 4 };
+const RIGHT = new Set(["^"]);
+const UNARY = 3; // entre * e ^
+
+function climb(minPrec = 1): Node {
+  let left = primary();
+  while (peek() in PREC &amp;&amp; PREC[peek()] &gt;= minPrec) {
+    const op = next();
+    const nextMin = RIGHT.has(op) ? PREC[op] : PREC[op] + 1;
+    left = bin(op, left, climb(nextMin));
+  }
+  return left;
+}
+function primary(): Node {
+  if (at("-")) { next(); return un("-", climb(UNARY)); }
+  return atom(() =&gt; climb());
+}</code></pre></figure>
+<p>A cascata de funções colapsa em uma, parametrizada por <code>minPrec</code>. A associatividade é um conjunto à parte, aplicada com <code>+ 1</code>. Os binários estão na tabela. O unário fica de fora, como caso especial em <code>primary</code>, com sua constante própria.</p>
+
+<figure class="code"><figcaption><span>C. Shunting-yard</span></figcaption><pre><code class="ts">function shuntingYard(): Node {
+  const out: Node[] = [];   // operandos prontos
+  const ops: string[] = []; // operadores esperando o lado direito
+  const P: Record&lt;string, number&gt; = { "+": 1, "-": 1, "*": 2, "/": 2, "neg": 3, "^": 4 };
+  const reduce = () =&gt; {
+    const op = ops.pop()!;
+    if (op === "neg") out.push(un("-", out.pop()!));
+    else { const r = out.pop()!, l = out.pop()!; out.push(bin(op, l, r)); }
+  };
+  let querOperando = true; // estado: distingue "-" unário de binário
+  for (;;) {
+    if (querOperando) {
+      if (at("-")) { next(); ops.push("neg"); continue; }
+      if (at("(")) { next(); ops.push("("); continue; }
+      out.push(Number(next()));
+      querOperando = false;
+    } else if (at(")")) {
+      next();
+      while (ops[ops.length - 1] !== "(") reduce();
+      ops.pop();
+    } else if (peek() in P) {
+      const op = next();
+      for (;;) {
+        const top = ops[ops.length - 1];
+        if (top === undefined || top === "(") break;
+        if (P[top] &gt; P[op] || (P[top] === P[op] &amp;&amp; op !== "^")) reduce();
+        else break;
+      }
+      ops.push(op);
+      querOperando = true;
+    } else break;
+  }
+  while (ops.length) reduce();
+  return out[0];
+}</code></pre></figure>
+<p>Sem recursão: um laço e duas pilhas. A decisão é a mesma comparação de sempre, feita entre o operador novo e o topo da pilha de operadores. O preço aparece nos detalhes: uma flag de estado para distinguir menos unário de binário, e um marcador <code>(</code> na pilha para os parênteses. Entrada malformada (<code>1 2 +</code>) passa por esta versão sem reclamação, e validar exige mais estado.</p>
+
+<figure class="code"><figcaption><span>D. Pratt</span></figcaption><pre><code class="ts">const BP: Record&lt;string, [number, number]&gt; = {
+  "+": [1, 2], "-": [1, 2], "*": [3, 4], "/": [3, 4], "^": [8, 7],
+};
+const PREFIX_BP = 5; // entre * e ^
+
+function pratt(minBp = 0): Node {
+  let left: Node;
+  if (at("-")) { next(); left = un("-", pratt(PREFIX_BP)); }
+  else if (at("(")) { next(); left = pratt(0); next(); }
+  else left = Number(next());
+
+  while (peek() in BP &amp;&amp; BP[peek()][0] &gt;= minBp) {
+    const op = next();
+    left = bin(op, left, pratt(BP[op][1]));
+  }
+  return left;
+}</code></pre></figure>
+<p>Mesma forma do precedence climbing, com duas diferenças: o par <code>(lbp, rbp)</code> absorve a associatividade, e o que abre a expressão é despachado pelo token. Nesta versão mínima o despacho é um <code>if</code>. Na versão da seção 7 ele vira as tabelas de nud e led, e é aí que prefixo, pós-fixo, ternário e chamada entram sem mexer no laço.</p>
+
+<h3>Técnica por técnica</h3>
+<div class="tech">
+  <article>
+    <h3>Gramática estratificada</h3>
+    <p class="who">recursive descent clássico, um não-terminal por nível</p>
+    <dl>
+      <dt>Ponto forte</dt><dd>Lê-se linha a linha ao lado da BNF. Especificações de linguagem costumam definir precedência assim (<code>AdditiveExpression</code>, <code>MultiplicativeExpression</code>…), então a tradução é direta.</dd>
+      <dt>Ponto fraco</dt><dd>N níveis são N funções e N chamadas por átomo. Mudar a precedência de um operador é mudar a estrutura do código.</dd>
+      <dt>Onde aparece</dt><dd>Na gramática PEG do CPython, no interpretador jlox do <em>Crafting Interpreters</em> e na maioria dos tutoriais.</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Precedence climbing</h3>
+    <p class="who">o caso particular de Pratt para binários infixos</p>
+    <dl>
+      <dt>Ponto forte</dt><dd>Poucas linhas, que se encaixam em qualquer recursive descent existente. Operador binário novo é uma linha na tabela.</dd>
+      <dt>Ponto fraco</dt><dd>A tabela só conhece binários. Prefixo, pós-fixo, ternário e chamada são tratados à mão, em volta do laço.</dd>
+      <dt>Onde aparece</dt><dd>Em muitos compiladores de produção escritos à mão: Clang (<code>ParseRHSOfBinaryExpression</code>), <code>go/parser</code> (<code>parseBinaryExpr</code>), TypeScript (<code>parseBinaryExpressionRest</code>), V8.</dd>
+      <dt>Relação</dt><dd>Norvell, que popularizou o nome, descreve Pratt como uma generalização dela. Se você tira de um parser Pratt tudo que não é binário infixo, sobra precedence climbing.</dd>
+    </dl>
+  </article>
+  <article class="self">
+    <h3>Pratt</h3>
+    <p class="who">top-down operator precedence, 1973</p>
+    <dl>
+      <dt>Ponto forte</dt><dd>Um mecanismo só para infixo, prefixo, pós-fixo e construções mistas. A tabela pode ser alterada em tempo de execução, o que permite operadores definidos pelo usuário.</dd>
+      <dt>Ponto fraco</dt><dd>A gramática fica implícita em tabelas e handlers, sem uma BNF para ler ou para uma ferramenta verificar. Os números são mágicos até alguém documentá-los.</dd>
+      <dt>Onde aparece</dt><dd>rust-analyzer (<code>expr_bp</code>), JSLint, o compilador clox do <em>Crafting Interpreters</em>, a calculadora Desmos, Prism (o parser novo do Ruby).</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Shunting-yard</h3>
+    <p class="who">Dijkstra, 1961</p>
+    <dl>
+      <dt>Ponto forte</dt><dd>Iterativo: a profundidade da entrada consome heap, não pilha de chamadas. Emite notação pós-fixa diretamente, o que serve bem a calculadoras e máquinas de pilha.</dd>
+      <dt>Ponto fraco</dt><dd>Unário, chamada e ternário pedem marcadores e estados extras. Erros de sintaxe são detectados tarde e as mensagens saem piores, porque o algoritmo não sabe o que esperava.</dd>
+      <dt>Onde aparece</dt><dd>Avaliadores de fórmulas, calculadoras, e variantes com pilha explícita em compiladores C antigos e no parser de expressões binárias do GCC.</dd>
+      <dt>Relação</dt><dd>É Pratt com a pilha à mostra. Cada frame de <code>parseExpr</code> guarda um operando pronto (<code>left</code>) e um operador esperando (<code>minBp</code>): os mesmos dois itens das pilhas <code>out</code> e <code>ops</code>.</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Operator-precedence parsing</h3>
+    <p class="who">Floyd, 1963</p>
+    <dl>
+      <dt>Como decide</dt><dd>Uma matriz diz, para cada par de terminais, se o primeiro cede, empata ou vence (⋖ ≐ ⋗). Um shift-reduce consulta a matriz a cada token.</dd>
+      <dt>Ponto fraco</dt><dd>Restringe a gramática (nada de dois não-terminais vizinhos nem produções vazias) e sofre com tokens de dois papéis, como o menos. Hoje tem valor mais teórico e histórico.</dd>
+      <dt>Relação</dt><dd>É o avô da família. Crockford resume Pratt como a combinação de recursive descent com a precedência de operadores de Floyd. Os binding powers são a matriz comprimida em dois números por token.</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Gerador LR com declarações de precedência</h3>
+    <p class="who">yacc, bison, Lemon</p>
+    <figure class="code"><pre><code class="plain">%left  '+' '-'
+%left  '*' '/'
+%right UMINUS
+%right '^'
+%%
+expr : expr '+' expr | expr '-' expr
+     | expr '*' expr | expr '/' expr
+     | '-' expr %prec UMINUS
+     | expr '^' expr
+     | '(' expr ')' | NUMBER ;</code></pre></figure>
+    <dl>
+      <dt>Como decide</dt><dd>A gramática é escrita ambígua de propósito. Cada conflito shift/reduce é resolvido comparando a precedência da regra com a do token seguinte, a mesma comparação que Pratt faz em tempo de execução.</dd>
+      <dt>Ponto forte</dt><dd>Declarativo e curto. <code>%nonassoc</code> vem de graça, e o gerador avisa sobre conflitos no resto da gramática.</dd>
+      <dt>Ponto fraco</dt><dd>Uma declaração de precedência pode silenciar um conflito que era ambiguidade real. Unários precisam de <code>%prec</code>. Recuperação e mensagens de erro são mais difíceis que num parser escrito à mão.</dd>
+      <dt>Onde aparece</dt><dd>PostgreSQL (<code>gram.y</code>), SQLite (Lemon), Bash, e por muito tempo o Ruby.</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Parse plano e reassociação posterior</h3>
+    <p class="who">quando a tabela só existe depois do parsing</p>
+    <dl>
+      <dt>Como decide</dt><dd>O parser devolve <code>a op b op c</code> como lista plana. Um segundo passo, com a tabela de fixidade já conhecida, monta a árvore usando qualquer algoritmo desta página.</dd>
+      <dt>Quando é necessário</dt><dd>Linguagens em que o programa declara operadores com precedência própria, possivelmente depois do uso ou em outro módulo. Haskell (<code>infixl 6 &lt;+&gt;</code>) e Swift funcionam assim.</dd>
+    </dl>
+  </article>
+  <article>
+    <h3>Parser combinators e PEG</h3>
+    <p class="who">chainl1, tabelas de operadores, helpers de Pratt</p>
+    <dl>
+      <dt>Como decide</dt><dd>Combinators clássicos geram a gramática estratificada a partir de uma tabela (<code>chainl1</code>/<code>chainr1</code>, <code>buildExpressionParser</code>). PEGs puros não aceitam recursão à esquerda e escrevem os níveis com repetição.</dd>
+      <dt>Tendência</dt><dd>Bibliotecas recentes embutem Pratt como combinator pronto, por exemplo <code>pratt</code> no chumsky e <code>PrattParser</code> no pest, ambos em Rust.</dd>
+    </dl>
+  </article>
+</div>
+
+<h3>Como escolher</h3>
+<ul class="pick">
+  <li><b>Até uns quatro níveis e uma BNF para seguir</b><span>Gramática estratificada. A clareza compensa a repetição.</span></li>
+  <li><b>Já existe um recursive descent e só faltam binários</b><span>Precedence climbing. É a menor mudança possível.</span></li>
+  <li><b>Prefixos, pós-fixos, ternário, chamadas, muitos níveis, ou a linguagem ainda vai crescer</b><span>Pratt. Cada construção nova é uma linha de tabela e um handler.</span></li>
+  <li><b>Sem recursão, entrada muito profunda, ou saída em notação pós-fixa</b><span>Shunting-yard.</span></li>
+  <li><b>O projeto já usa yacc, bison ou Lemon</b><span>Declarações <code>%left</code> e <code>%right</code>. Não vale escrever um parser de expressões à parte.</span></li>
+  <li><b>Operadores definidos pelo usuário</b><span>Parse plano e reassociação, com Pratt no segundo passo.</span></li>
+</ul>
+</section>
+
+<!-- ============================== 11 ============================== -->
+<section id="exercicios">
+<style>
+.ex{padding-left:1.4rem}
+.ex li{margin:1rem 0}
+.ex b{font-weight:600}
+details{margin-top:.4rem}
+summary{cursor:pointer;color:var(--blue);font:600 .8rem/1.4 var(--mono)}
+details p{margin:.4rem 0 0;color:var(--muted);font-size:.95rem}
+</style>
+<h2><small>11</small>Exercícios</h2>
+<p>Em ordem de dificuldade, todos sobre o <code>pratt.ts</code> da seção 7.</p>
+<ol class="ex">
+  <li><b>Encaixe um nível no meio.</b> Adicione <code>??</code> entre <code>||</code> e <code>? :</code>.
+    <details><summary>Dica</summary><p>Não existe par livre entre 4 e 5. A lição é deixar folga: numere de 10 em 10 desde o início.</p></details></li>
+  <li><b>Incremento nos dois lados.</b> Adicione <code>++</code> e <code>--</code> como prefixo e como pós-fixo. Decida o que <code>-x++</code> significa e confira no trace.
+    <details><summary>Dica</summary><p>O lexer precisa de <code>++</code> antes de <code>+</code> na lista. São dois handlers para o mesmo token: um nud e um led.</p></details></li>
+  <li><b>Comparações encadeadas.</b> Primeiro proíba <code>a &lt; b &lt; c</code>. Depois faça como Python: um nó <code>compare</code> com lista de operandos e operadores.
+    <details><summary>Dica</summary><p>No led de comparação, um <code>while</code> interno consome os próximos operadores de comparação chamando <code>parseExpr(rbp)</code> para cada operando.</p></details></li>
+  <li><b>Calculadora sem AST.</b> Faça nud e led devolverem <code>number</code> e avalie durante o parsing.
+    <details><summary>Dica</summary><p>Só o tipo de retorno muda. O <code>&amp;&amp;</code> com curto-circuito mostra o limite da abordagem.</p></details></li>
+  <li><b>Pretty-printer com parênteses mínimos.</b> Dado um AST, imprima a expressão sem parênteses redundantes.
+    <details><summary>Dica</summary><p>É o parser ao contrário: <code>print(node, minBp)</code> coloca parênteses quando o <code>lbp</code> do operador do nó é menor que <code>minBp</code>, e passa os mesmos <code>rbp</code> para os filhos.</p></details></li>
+  <li><b>Mensagens com coluna.</b> Guarde intervalos nos nós e imprima o erro com a linha de origem e um <code>^</code> sob a posição.</li>
+  <li><b>Vários erros por execução.</b> Para <code>1 + * 2 + (3</code>, reporte os dois problemas e devolva uma árvore com nós de erro.</li>
+  <li><b>Mini <code>WHERE</code> de SQL.</b> Suporte <code>NOT</code>, <code>AND</code>, <code>OR</code>, <code>IS NULL</code>, <code>IN (…)</code> e <code>BETWEEN x AND y</code>.
+    <details><summary>Dica</summary><p>O <code>AND</code> do <code>BETWEEN</code> não pode ser confundido com o lógico. Parseie o limite inferior com um mínimo acima do <code>lbp</code> de <code>AND</code>, depois use <code>expect</code>.</p></details></li>
+  <li><b>Operadores definidos pelo usuário.</b> Aceite <code>infixl 6 &lt;+&gt;</code> antes da expressão e altere a tabela em tempo de execução.</li>
+</ol>
+</section>
+
+<!-- ============================== 12 ============================== -->
+<section id="leituras">
+<style>
+.reads{list-style:none;padding:0;display:grid;gap:1rem;counter-reset:r}
+.reads li{margin:0;counter-increment:r;display:grid;grid-template-columns:2rem 1fr;gap:0 .4rem}
+.reads li::before{content:counter(r);font:600 .85rem/1.9 var(--mono);color:var(--muted)}
+.reads a{font-weight:600}
+.reads span{grid-column:2;color:var(--muted);font-size:.95rem}
+</style>
+<h2><small>12</small>Leituras, em ordem sugerida</h2>
+<ol class="reads">
+  <li><a href="https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html">Simple but Powerful Pratt Parsing</a><span>Alex Kladov (matklad), 2020. A origem do par <code>(l_bp, r_bp)</code> usado aqui, em Rust, com um parser mínimo que cresce passo a passo.</span></li>
+  <li><a href="https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/">Pratt Parsers: Expression Parsing Made Easy</a><span>Bob Nystrom, 2011. O texto que popularizou a técnica. Dele vem a frase “If recursive descent is peanut butter, Pratt parsing is the jelly.”</span></li>
+  <li><a href="https://engineering.desmos.com/articles/pratt-parser/">How Desmos uses Pratt Parsers</a><span>Em TypeScript, com código aberto e integração com editor: realce de sintaxe e lint de erros a partir do mesmo parser.</span></li>
+  <li><a href="https://craftinginterpreters.com/compiling-expressions.html">Crafting Interpreters: Compiling Expressions</a><span>Nystrom de novo, agora em C, com a tabela de regras gerando bytecode sem AST. Compare com o capítulo <a href="https://craftinginterpreters.com/parsing-expressions.html">Parsing Expressions</a>, que usa gramática estratificada.</span></li>
+  <li><a href="https://www.engr.mun.ca/~theo/Misc/pratt_parsing.htm">From Precedence Climbing to Pratt Parsing</a><span>Theodore Norvell, 2016. Refatora um algoritmo até chegar no outro. A melhor leitura para a seção 10.</span></li>
+  <li><a href="https://www.oilshell.org/blog/2017/03/31.html">Pratt Parsing Index and Updates</a><span>Andy Chu. Um índice comentado de artigos, com a discussão sobre Pratt, precedence climbing e shunting-yard e um levantamento de quem usa o quê.</span></li>
+  <li><a href="https://www.crockford.com/javascript/tdop/tdop.html">Top Down Operator Precedence</a><span>Douglas Crockford, 2007. Pratt em JavaScript com métodos nos tokens, base do JSLint. Mais denso, e mostra a técnica levada até statements.</span></li>
+  <li><a href="https://tdop.github.io/">Top Down Operator Precedence, o artigo original</a><span>Vaughan Pratt, POPL 1973, em versão remasterizada. Curto e surpreendentemente opinativo. <a href="https://doi.org/10.1145/512927.512931">DOI na ACM</a>.</span></li>
+  <li><a href="https://doi.org/10.4230/LIPIcs.ECOOP.2026.30">Pearl da ECOOP 2026 sobre recursive descent e Pratt parsing</a><span>Artigo recente que serve de introdução a Pratt numa linguagem moderna e de guia prático para parsers completos.</span></li>
+</ol>
+</section>
+
+</main>
+
+<script>
+// Motor do playground: lexer + parser Pratt com trace. Roda no browser e no Node.
+const DEFAULT_ROWS = [
+  { id: 'assign', label: '=',            kind: 'infix',   toks: ['='],                l: 2,  r: 1,  nota: 'direita' },
+  { id: 'tern',   label: '? :',          kind: 'infix',   toks: ['?'],                l: 4,  r: 3,  nota: 'direita' },
+  { id: 'or',     label: '||',           kind: 'infix',   toks: ['||'],               l: 5,  r: 6,  nota: 'esquerda' },
+  { id: 'and',    label: '&&',           kind: 'infix',   toks: ['&&'],               l: 7,  r: 8,  nota: 'esquerda' },
+  { id: 'eq',     label: '== !=',        kind: 'infix',   toks: ['==', '!='],         l: 9,  r: 10, nota: 'esquerda' },
+  { id: 'cmp',    label: '< <= > >=',    kind: 'infix',   toks: ['<', '<=', '>', '>='], l: 11, r: 12, nota: 'esquerda' },
+  { id: 'add',    label: '+ -',          kind: 'infix',   toks: ['+', '-'],           l: 13, r: 14, nota: 'esquerda' },
+  { id: 'mul',    label: '* / %',        kind: 'infix',   toks: ['*', '/', '%'],      l: 15, r: 16, nota: 'esquerda' },
+  { id: 'pre',    label: '- + ! (prefixo)', kind: 'prefix', toks: ['-', '+', '!'],    l: null, r: 17 },
+  { id: 'pow',    label: '^',            kind: 'infix',   toks: ['^'],                l: 20, r: 19, nota: 'direita' },
+  { id: 'fact',   label: '! (pós-fixo)', kind: 'postfix', toks: ['!'],                l: 21, r: null },
+  { id: 'call',   label: 'f(…)  a[…]  a.b', kind: 'postfix', toks: ['(', '[', '.'],   l: 23, r: null },
+];
+
+function buildTable(rows) {
+  const prefix = {}, led = {};
+  for (const row of rows) {
+    for (const t of row.toks) {
+      if (row.kind === 'prefix') prefix[t] = row.r;
+      else led[t] = { l: row.l, r: row.r, kind: row.kind };
+    }
+  }
+  return { prefix, led };
+}
+
+const OPS = ['<=', '>=', '==', '!=', '&&', '||', '+', '-', '*', '/', '%', '^', '!', '<', '>', '=', '?', ':', '(', ')', '[', ']', ',', '.'];
+
+class ParseError extends Error {
+  constructor(msg, pos) { super(msg); this.pos = pos; }
+}
+
+function lex(src) {
+  const toks = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    const num = /^\d+(\.\d+)?/.exec(src.slice(i));
+    if (num) { toks.push({ type: 'num', text: num[0], pos: i }); i += num[0].length; continue; }
+    const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i));
+    if (id) { toks.push({ type: 'id', text: id[0], pos: i }); i += id[0].length; continue; }
+    const op = OPS.find(o => src.startsWith(o, i));
+    if (op) { toks.push({ type: 'op', text: op, pos: i }); i += op.length; continue; }
+    throw new ParseError(`Caractere inesperado "${c}"`, i);
+  }
+  toks.push({ type: 'eof', text: 'fim', pos: src.length });
+  return toks;
+}
+
+// S-expression: deixa o agrupamento explícito
+function sx(n) {
+  switch (n.type) {
+    case 'num': return String(n.value);
+    case 'id': return n.name;
+    case 'unary': return `(${n.op} ${sx(n.arg)})`;
+    case 'postfix': return `(${sx(n.arg)} ${n.op})`;
+    case 'binary': return `(${n.op} ${sx(n.left)} ${sx(n.right)})`;
+    case 'assign': return `(= ${sx(n.target)} ${sx(n.value)})`;
+    case 'cond': return `(? ${sx(n.test)} ${sx(n.then)} ${sx(n.else)})`;
+    case 'call': return `(call ${[n.callee, ...n.args].map(sx).join(' ')})`;
+    case 'index': return `([] ${sx(n.obj)} ${sx(n.index)})`;
+    case 'member': return `(. ${sx(n.obj)} ${n.prop})`;
+  }
+}
+
+function parse(src, rows) {
+  const table = buildTable(rows || DEFAULT_ROWS);
+  const steps = [];
+  const stack = [];
+  let toks, pos = 0;
+  const snap = (kind, msg) => steps.push({
+    kind, msg, pos,
+    stack: stack.map(f => ({ minBp: f.minBp, left: f.left, why: f.why })),
+  });
+  const out = { tokens: [], steps, ast: null, error: null };
+  try {
+    toks = lex(src);
+    out.tokens = toks;
+    const peek = () => toks[pos];
+    const next = () => toks[pos++];
+    const show = t => t.type === 'eof' ? 'fim da entrada' : `"${t.text}"`;
+    const expect = (text) => {
+      const t = peek();
+      if (t.type !== 'op' || t.text !== text) throw new ParseError(`Esperava "${text}", encontrei ${show(t)}`, t.pos);
+      return next();
+    };
+
+    const nud = (t) => {
+      if (t.type === 'num') return { type: 'num', value: Number(t.text) };
+      if (t.type === 'id') return { type: 'id', name: t.text };
+      if (t.type === 'op' && t.text === '(') {
+        const inner = parseExpr(0, 'dentro de ( )');
+        expect(')');
+        return inner;
+      }
+      if (t.type === 'op' && table.prefix[t.text] != null) {
+        const rbp = table.prefix[t.text];
+        const arg = parseExpr(rbp, `operando do prefixo ${t.text}`);
+        return { type: 'unary', op: t.text, arg };
+      }
+      throw new ParseError(`Esperava um operando (número, nome, "(" ou prefixo), encontrei ${show(t)}`, t.pos);
+    };
+
+    const led = (op, left, bp) => {
+      const o = op.text;
+      if (o === '!') return { type: 'postfix', op: '!', arg: left };
+      if (o === '(') {
+        const args = [];
+        if (!(peek().type === 'op' && peek().text === ')')) {
+          do { args.push(parseExpr(0, `argumento ${args.length + 1}`)); }
+          while (peek().type === 'op' && peek().text === ',' && next());
+        }
+        expect(')');
+        return { type: 'call', callee: left, args };
+      }
+      if (o === '[') {
+        const index = parseExpr(0, 'dentro de [ ]');
+        expect(']');
+        return { type: 'index', obj: left, index };
+      }
+      if (o === '.') {
+        const t = peek();
+        if (t.type !== 'id') throw new ParseError(`Depois de "." esperava um nome, encontrei ${show(t)}`, t.pos);
+        next();
+        return { type: 'member', obj: left, prop: t.text };
+      }
+      if (o === '?') {
+        const then = parseExpr(0, 'ramo do meio do ? :');
+        expect(':');
+        const els = parseExpr(bp.r, 'ramo final do ? :');
+        return { type: 'cond', test: left, then, else: els };
+      }
+      if (o === '=') {
+        if (!['id', 'member', 'index'].includes(left.type))
+          throw new ParseError(`O lado esquerdo de "=" precisa ser um nome, a.b ou a[i]; recebi ${sx(left)}`, op.pos);
+        const value = parseExpr(bp.r, 'lado direito de =');
+        return { type: 'assign', target: left, value };
+      }
+      const right = parseExpr(bp.r, `lado direito de ${o}`);
+      return { type: 'binary', op: o, left, right };
+    };
+
+    function parseExpr(minBp, why) {
+      if (stack.length >= 64) throw new ParseError('Aninhamento profundo demais (limite de 64 chamadas)', peek().pos);
+      const frame = { minBp, left: null, why };
+      stack.push(frame);
+      snap('call', `Entra em parseExpr(${minBp})${why ? ' para o ' + why : ''}. Próximo token: ${show(peek())}.`);
+      const t = next();
+      let left = nud(t);
+      frame.left = sx(left);
+      snap('nud', `Posição prefixa resolvida: left = ${frame.left}.`);
+      for (;;) {
+        const op = peek();
+        const bp = op.type === 'op' ? table.led[op.text] : null;
+        if (!bp) {
+          snap('stop', `${op.type === 'eof' ? 'O fim da entrada' : show(op)} não continua uma expressão. A chamada devolve ${frame.left}.`);
+          break;
+        }
+        if (bp.l < minBp) {
+          snap('stop', `"${op.text}" puxa para a esquerda com ${bp.l}, menor que o mínimo ${minBp}. A chamada devolve ${frame.left} e deixa "${op.text}" para quem chamou.`);
+          break;
+        }
+        const desce = bp.kind === 'infix' ? ` e desce com parseExpr(${bp.r})` : '';
+        snap('take', `"${op.text}" puxa para a esquerda com ${bp.l} ≥ mínimo ${minBp}. Consome "${op.text}"${desce}.`);
+        next();
+        left = led(op, left, bp);
+        frame.left = sx(left);
+        snap('built', `Nó montado: left = ${frame.left}.`);
+      }
+      stack.pop();
+      return left;
+    }
+
+    const ast = parseExpr(0, '');
+    const rest = peek();
+    if (rest.type !== 'eof') throw new ParseError(`Sobrou ${show(rest)} depois de uma expressão completa`, rest.pos);
+    snap('done', `Fim da entrada. Árvore final: ${sx(ast)}.`);
+    out.ast = ast;
+  } catch (e) {
+    if (!(e instanceof ParseError)) throw e;
+    out.error = { msg: e.message, pos: e.pos };
+    snap('error', e.message);
+  }
+  return out;
+}
+
+const FUNCS = { sqrt: Math.sqrt, abs: Math.abs, max: Math.max, min: Math.min, floor: Math.floor };
+const CONSTS = { pi: Math.PI, e: Math.E };
+function evaluate(n) {
+  const ev = evaluate;
+  switch (n.type) {
+    case 'num': return n.value;
+    case 'id':
+      if (n.name in CONSTS) return CONSTS[n.name];
+      throw new Error(`"${n.name}" não tem valor`);
+    case 'unary': { const v = ev(n.arg); return n.op === '-' ? -v : n.op === '+' ? +v : (v ? 0 : 1); }
+    case 'postfix': {
+      const v = ev(n.arg);
+      if (!Number.isInteger(v) || v < 0 || v > 170) throw new Error('fatorial só de inteiro entre 0 e 170');
+      let f = 1; for (let i = 2; i <= v; i++) f *= i; return f;
+    }
+    case 'binary': {
+      if (n.op === '&&') return ev(n.left) ? ev(n.right) : 0;
+      if (n.op === '||') { const a = ev(n.left); return a ? a : ev(n.right); }
+      const a = ev(n.left), b = ev(n.right);
+      switch (n.op) {
+        case '+': return a + b; case '-': return a - b; case '*': return a * b;
+        case '/': return a / b; case '%': return a % b; case '^': return a ** b;
+        case '==': return a === b ? 1 : 0; case '!=': return a !== b ? 1 : 0;
+        case '<': return a < b ? 1 : 0; case '<=': return a <= b ? 1 : 0;
+        case '>': return a > b ? 1 : 0; case '>=': return a >= b ? 1 : 0;
+      }
+      throw new Error('operador sem avaliação');
+    }
+    case 'cond': return ev(n.test) ? ev(n.then) : ev(n.else);
+    case 'call':
+      if (n.callee.type === 'id' && FUNCS[n.callee.name]) return FUNCS[n.callee.name](...n.args.map(ev));
+      throw new Error(`função "${sx(n.callee)}" desconhecida`);
+    default: throw new Error('expressão sem valor numérico');
+  }
+}
+
+
+</script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  /* ---------- realce de código ---------- */
+  const KW = 'const|let|function|return|if|else|while|for|do|switch|case|default|break|continue|throw|new|type(?=\\s+[A-Z])|export|import|from|in|of|typeof';
+  const RE = new RegExp([
+    '(\\/\\/.*)',
+    '("(?:[^"\\\\\\n]|\\\\.)*"|`(?:[^`\\\\]|\\\\.)*`)',
+    '(\\/(?![\\/*\\s])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\])*\\]|[^\\/\\\\\\n\\[])+\\/[a-z]*)',
+    '(\\b\\d+(?:\\.\\d+)?\\b)',
+    '(\\b(?:' + KW + ')\\b)',
+    '(\\b[A-Z][a-z][A-Za-z0-9]*\\b)',
+  ].join('|'), 'g');
+  const CLS = ['c-com', 'c-str', 'c-re', 'c-num', 'c-kw', 'c-ty'];
+  document.querySelectorAll('pre code.ts').forEach((el) => {
+    const src = el.textContent;
+    let out = '', last = 0, m;
+    RE.lastIndex = 0;
+    while ((m = RE.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      const i = m.slice(1).findIndex((g) => g !== undefined);
+      out += '<span class="' + CLS[i] + '">' + esc(m[0]) + '</span>';
+      last = m.index + m[0].length;
+    }
+    el.innerHTML = out + esc(src.slice(last));
+  });
+
+  /* ---------- botão copiar ---------- */
+  document.querySelectorAll('.code figcaption').forEach((cap) => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'copy'; btn.textContent = 'Copiar';
+    btn.addEventListener('click', () => {
+      const text = cap.parentElement.querySelector('code').textContent;
+      navigator.clipboard.writeText(text).then(
+        () => { btn.textContent = 'Copiado'; setTimeout(() => (btn.textContent = 'Copiar'), 1500); },
+        () => { btn.textContent = 'Selecione e copie'; }
+      );
+    });
+    cap.appendChild(btn);
+  });
+
+  /* ---------- playground ---------- */
+  const EXAMPLES = ['1 + 2 * 3 - 4', '2 ^ 3 ^ 2', '-2 ^ 2', 'a = b = c + 1', 'a ? b : c ? d : e', 'f(x, y + 1)[0].nome', '-x! + 3!', '!a == b && c', '1 + * 2'];
+  const KIND = { call: 'Nova chamada', nud: 'nud', take: 'Operador aceito', built: 'led', stop: 'Operador recusado', done: 'Pronto', error: 'Erro de sintaxe' };
+  let rows = clone(DEFAULT_ROWS);
+  let result = null, step = 0;
+  const input = $('pg-input');
+
+  function treeSvg(ast) {
+    const X = 54, Y = 58, H = 30;
+    let leaf = 0, maxDepth = 0;
+    const nodes = [], edges = [];
+    const info = (n) => {
+      switch (n.type) {
+        case 'num': return [String(n.value), []];
+        case 'id': return [n.name, []];
+        case 'unary': return [n.op, [n.arg]];
+        case 'postfix': return [n.op, [n.arg]];
+        case 'binary': return [n.op, [n.left, n.right]];
+        case 'assign': return ['=', [n.target, n.value]];
+        case 'cond': return ['? :', [n.test, n.then, n.else]];
+        case 'call': return ['call', [n.callee, ...n.args]];
+        case 'index': return ['[ ]', [n.obj, n.index]];
+        case 'member': return ['.', [n.obj, { type: 'id', name: n.prop }]];
+      }
+    };
+    const walk = (n, depth) => {
+      const [label, ch] = info(n);
+      const isLeaf = n.type === 'num' || n.type === 'id';
+      const me = { label, depth, x: 0, leaf: isLeaf };
+      maxDepth = Math.max(maxDepth, depth);
+      if (!ch.length) me.x = leaf++;
+      else {
+        const cs = ch.map((c) => walk(c, depth + 1));
+        me.x = (cs[0].x + cs[cs.length - 1].x) / 2;
+        cs.forEach((c) => edges.push([me, c]));
+      }
+      nodes.push(me);
+      return me;
+    };
+    walk(ast, 0);
+    const w = Math.max(leaf, 1) * X + 16, h = (maxDepth + 1) * Y;
+    const px = (n) => n.x * X + X / 2 + 8, py = (n) => n.depth * Y + H / 2 + 6;
+    let s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Árvore sintática">';
+    for (const [a, b] of edges) s += '<line class="e" x1="' + px(a) + '" y1="' + py(a) + '" x2="' + px(b) + '" y2="' + py(b) + '"/>';
+    for (const n of nodes) {
+      const tw = Math.max(30, n.label.length * 8.5 + 14);
+      s += '<g class="' + (n.leaf ? 'leaf' : 'op') + '"><rect x="' + (px(n) - tw / 2) + '" y="' + (py(n) - H / 2) + '" width="' + tw + '" height="' + H + '" rx="' + (n.leaf ? 6 : 15) + '"/>' +
+        '<text x="' + px(n) + '" y="' + py(n) + '">' + esc(n.label) + '</text></g>';
+    }
+    return s + '</svg>';
+  }
+
+  function renderResult() {
+    const res = $('pg-res'), tree = $('pg-tree');
+    if (result.error) {
+      const src = input.value;
+      res.innerHTML = '<p class="err">' + esc(src) + '\n' + ' '.repeat(Math.min(result.error.pos, src.length)) + '^\n' + esc(result.error.msg) + '</p>';
+      tree.innerHTML = '';
+      return;
+    }
+    let val;
+    try { const v = evaluate(result.ast); val = 'valor: ' + (Number.isInteger(v) ? v : Number(v.toPrecision(10))); }
+    catch (e) { val = 'sem valor numérico: ' + e.message; }
+    res.innerHTML = '<p class="sx">' + esc(sx(result.ast)) + '</p><p class="val">' + esc(val) + '</p>';
+    tree.innerHTML = treeSvg(result.ast);
+  }
+
+  function renderLog() {
+    $('pg-log').innerHTML = result.steps.map((s, i) =>
+      '<li data-i="' + i + '" style="padding-left:' + (0.6 + Math.max(0, s.stack.length - 1) * 0.9) + 'rem">' + esc(s.msg) + '</li>').join('');
+  }
+
+  function renderStep() {
+    const s = result.steps[step], n = result.steps.length;
+    $('pg-toks').innerHTML = result.tokens.map((t, i) => {
+      let cls = 'tok';
+      if (s.kind === 'error' && result.error && t.pos === result.error.pos) cls += ' bad';
+      else if (i < s.pos) cls += ' done';
+      else if (i === s.pos && s.kind !== 'done') cls += ' peek';
+      return '<span class="' + cls + '">' + esc(t.type === 'eof' ? 'fim' : t.text) + '</span>';
+    }).join('') || '<span class="empty">entrada não tokenizada</span>';
+    const msg = $('pg-msg');
+    msg.className = 'msg k-' + s.kind;
+    msg.innerHTML = '<b>' + KIND[s.kind] + '</b>' + esc(s.msg);
+    $('pg-stack').innerHTML = s.stack.length
+      ? s.stack.map((f) => '<div class="frame"><span class="fn">parseExpr(<i>' + f.minBp + '</i>)</span>' +
+          (f.why ? '<span class="why">' + esc(f.why) + '</span>' : '') +
+          '<span>left = ' + (f.left === null ? '…' : esc(f.left)) + '</span></div>').join('')
+      : '<div class="empty">vazia</div>';
+    $('pg-range').value = step;
+    $('pg-count').textContent = 'passo ' + (step + 1) + ' de ' + n;
+    $('pg-first').disabled = $('pg-prev').disabled = step === 0;
+    $('pg-next').disabled = $('pg-last').disabled = step === n - 1;
+    const log = $('pg-log');
+    log.querySelectorAll('li.on').forEach((li) => li.classList.remove('on'));
+    const cur = log.children[step];
+    if (cur) {
+      cur.classList.add('on');
+      const top = cur.offsetTop - log.offsetTop;
+      if (top < log.scrollTop || top + cur.offsetHeight > log.scrollTop + log.clientHeight) log.scrollTop = top - log.clientHeight / 3;
+    }
+  }
+
+  function run(keep) {
+    result = parse(input.value, rows);
+    step = keep ? Math.min(step, result.steps.length - 1) : 0;
+    $('pg-range').max = result.steps.length - 1;
+    renderResult(); renderLog(); renderStep();
+  }
+  const go = (i) => { step = Math.max(0, Math.min(result.steps.length - 1, i)); renderStep(); };
+
+  function assoc(row) {
+    if (row.kind !== 'infix') return row.kind === 'prefix' ? 'prefixo' : 'pós-fixo';
+    return row.l < row.r ? 'esquerda' : row.l > row.r ? 'direita' : 'direita (empate: evite)';
+  }
+  function renderBp() {
+    $('pg-bp').innerHTML = rows.map((row, i) => {
+      const cell = (k) => row[k] === null ? '<span class="dash">—</span>'
+        : '<input id="bp-' + row.id + '-' + k + '" type="number" min="1" max="99" inputmode="numeric" data-i="' + i + '" data-k="' + k + '" value="' + row[k] + '" aria-label="' + k + 'bp de ' + esc(row.label) + '">';
+      return '<tr><td>' + esc(row.label) + '</td><td>' + cell('l') + '</td><td>' + cell('r') + '</td><td class="assoc" id="as-' + row.id + '">' + assoc(row) + '</td></tr>';
+    }).join('');
+  }
+
+  $('pg-chips').innerHTML = EXAMPLES.map((e) => '<button type="button">' + esc(e) + '</button>').join('');
+  $('pg-chips').addEventListener('click', (ev) => {
+    if (ev.target.tagName === 'BUTTON') { input.value = ev.target.textContent; run(false); }
+  });
+  input.addEventListener('input', () => run(false));
+  $('pg-first').addEventListener('click', () => go(0));
+  $('pg-prev').addEventListener('click', () => go(step - 1));
+  $('pg-next').addEventListener('click', () => go(step + 1));
+  $('pg-last').addEventListener('click', () => go(result.steps.length - 1));
+  $('pg-range').addEventListener('input', (ev) => go(Number(ev.target.value)));
+  $('pg-log').addEventListener('click', (ev) => {
+    const li = ev.target.closest('li');
+    if (li) go(Number(li.dataset.i));
+  });
+  $('pg-bp').addEventListener('input', (ev) => {
+    const el = ev.target, v = Number(el.value);
+    if (!el.dataset.k || !Number.isFinite(v) || v < 1 || v > 99) return;
+    const row = rows[Number(el.dataset.i)];
+    row[el.dataset.k] = Math.round(v);
+    $('as-' + row.id).textContent = assoc(row);
+    run(false);
+  });
+  $('pg-reset').addEventListener('click', () => { rows = clone(DEFAULT_ROWS); renderBp(); run(false); });
+
+  renderBp();
+  run(false);
+})();
+</script>
+</body>
+</html>
