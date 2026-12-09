@@ -80,7 +80,7 @@ struct ChapterBlockView: View {
     @ViewBuilder private var content: some View {
         switch block {
         case .prose(let html, let note):
-            RichTextView(html: html, size: note ? 13 : 16, color: note ? Theme.secondary : Theme.prose)
+            RichTextView(html: html, size: note ? 13 : Theme.bodySize, color: note ? Theme.secondary : Theme.prose)
         case .heading(let level, let text, _):
             if level <= 3 {
                 Text(text)

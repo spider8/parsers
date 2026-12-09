@@ -143,7 +143,7 @@ struct LibraryView: View {
     }
 
     private func prose(_ html: String, note: Bool = false) -> some View {
-        RichTextView(html: html, size: note ? 13 : 16, color: note ? Theme.secondary : Theme.prose)
+        RichTextView(html: html, size: note ? 13 : Theme.bodySize, color: note ? Theme.secondary : Theme.prose)
             .frame(maxWidth: Theme.measure, alignment: .leading)
     }
 }

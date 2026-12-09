@@ -9,7 +9,7 @@ struct ExerciseInspector: View {
         let ex = session.exercise
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                RichTextView(html: ex.summary, size: 16)
+                RichTextView(html: ex.summary, size: 15)
 
                 section("Gramática") {
                     GrammarPanel(grammar: ex.grammar)

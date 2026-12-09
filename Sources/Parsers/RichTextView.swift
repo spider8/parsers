@@ -25,13 +25,13 @@ struct RichTextView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.8) {
+        VStack(alignment: .leading, spacing: size * Theme.paragraphGap) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .paragraph(let runs):
                     Text(Self.attributed(runs, size: size, design: design))
                         .foregroundStyle(color)
-                        .lineSpacing(size * 0.3)
+                        .lineSpacing(size * Theme.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 case .heading(let runs, _):
                     Text(Self.attributed(runs, size: size + 2, design: design))
@@ -39,13 +39,13 @@ struct RichTextView: View {
                         .foregroundStyle(Theme.text)
                         .padding(.top, 6)
                 case .list(let items):
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: size * Theme.leading) {
                         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text("•").foregroundStyle(Theme.secondary)
                                 Text(Self.attributed(item, size: size, design: design))
                                     .foregroundStyle(color)
-                                    .lineSpacing(size * 0.3)
+                                    .lineSpacing(size * Theme.leading)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }

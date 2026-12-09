@@ -106,6 +106,10 @@ enum Theme {
 
     /// Corpo do texto corrido dos capítulos, em serifa.
     static let bodySize: CGFloat = 17
+    /// Entrelinha extra e espaço entre parágrafos, em frações do corpo: a 17 pt dão linhas a
+    /// cada 28 pt e parágrafos separados por pouco menos de uma linha.
+    static let leading: CGFloat = 0.4
+    static let paragraphGap: CGFloat = 1.1
     /// Título de página e de seção na fonte do sistema, como no app de referência; a serifa
     /// fica para o texto corrido.
     static let pageTitle = Font.system(size: 32, weight: .bold)
@@ -115,9 +119,9 @@ enum Theme {
     /// Título de um cartão.
     static let cardTitle = Font.system(size: 13, weight: .semibold)
 
-    /// Coluna de leitura (cerca de 72 caracteres por linha no corpo de 17 pt) e largura da
+    /// Coluna de leitura (cerca de 70 caracteres por linha no corpo de 17 pt) e largura da
     /// página, onde cartões e figuras saem da coluna.
-    static let measure: CGFloat = 580
+    static let measure: CGFloat = 600
     static let pageWidth: CGFloat = 800
     static let mono = Font.system(size: 12, design: .monospaced)
 
