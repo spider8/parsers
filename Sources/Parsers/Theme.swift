@@ -29,12 +29,25 @@ enum Theme {
     static let fail = Color(hex: 0xF0716B)
     static let warn = Color(hex: 0xF2B15C)
 
+    /// Cartões sobre o fundo da janela, no raio das Boas-vindas e do macOS 26.
+    static let cardRadius: CGFloat = 14
+    /// Blocos dentro do texto ou de um cartão: código, editor, avisos.
+    static let insetRadius: CGFloat = 10
+
     static let serif = Font.system(size: 15, design: .serif)
     static let mono = Font.system(size: 12, design: .monospaced)
 
     /// Rótulo em caixa alta e monoespaçado ("TOKENS", "PASSO A PASSO").
     static func label(_ size: CGFloat = 10) -> Font {
         .system(size: size, weight: .semibold, design: .monospaced)
+    }
+}
+
+extension View {
+    /// O cartão das telas: painel, cantos de cartão e contorno fino.
+    func card() -> some View {
+        background(Theme.panel, in: .rect(cornerRadius: Theme.cardRadius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.hairline))
     }
 }
 

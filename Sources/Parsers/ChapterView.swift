@@ -145,8 +145,7 @@ struct FigureCard<Content: View>: View {
                     .padding(.vertical, 12)
             }
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 
@@ -199,8 +198,7 @@ private struct FactsGrid: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 
@@ -283,8 +281,7 @@ struct GuideTableView: View {
             .padding(16)
             .frame(minWidth: 760, alignment: .leading)
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
         .animation(.easeOut(duration: 0.2), value: highlighted)
     }
 
@@ -429,8 +426,7 @@ private struct NextChapterButton: View {
                 .padding(14)
                 .frame(maxWidth: 360)
                 .contentShape(Rectangle())
-                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+                .card()
             }
             .buttonStyle(.plain)
         }

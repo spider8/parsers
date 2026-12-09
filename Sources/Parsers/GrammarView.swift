@@ -29,8 +29,8 @@ struct GrammarView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     CodeEditor(text: $progress.grammar, language: .ebnf, marks: marks(analysis))
                         .frame(height: 210)
-                        .background(Theme.codeBackground.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+                        .background(Theme.codeBackground.opacity(0.5), in: .rect(cornerRadius: Theme.insetRadius))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
                     HStack(spacing: 10) {
                         Button("Restaurar o original") { progress.grammar = CalcGrammar.source }
                             .disabled(progress.grammar == CalcGrammar.source)
@@ -54,7 +54,7 @@ struct GrammarView: View {
                         .foregroundStyle(Theme.fail)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.fail.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Theme.fail.opacity(0.1), in: .rect(cornerRadius: Theme.insetRadius))
                 }
             }
             .frame(maxWidth: 820, alignment: .leading)
@@ -126,8 +126,7 @@ private struct AnalysisPanel: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 

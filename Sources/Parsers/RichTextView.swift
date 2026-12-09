@@ -109,7 +109,7 @@ struct CodeBlock: View {
                 .fixedSize()
                 .padding(12)
         }
-        .background(Theme.codeBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline))
+        .background(Theme.codeBackground.opacity(0.6), in: .rect(cornerRadius: Theme.insetRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
     }
 }

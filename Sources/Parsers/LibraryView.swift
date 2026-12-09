@@ -170,8 +170,7 @@ private struct ReferenceCard: View {
             }
             .padding(14)
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 
     @ViewBuilder private var diagram: some View {
@@ -216,8 +215,8 @@ private struct LibraryTable: View {
             }
         }
         .background(Theme.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .clipShape(.rect(cornerRadius: Theme.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.hairline))
     }
 }
 
@@ -241,8 +240,7 @@ private struct PickTable: View {
                 .padding(10)
             }
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 
@@ -261,8 +259,7 @@ private struct MistakeCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 }
 
@@ -319,8 +316,7 @@ private struct MethodCard: View {
             }
             .padding(14)
         }
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 
     private func row(_ title: String, html: String) -> some View {
@@ -368,8 +364,7 @@ private struct CursorLabView: View {
             log
         }
         .padding(16)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+        .card()
     }
 
     private var tape: some View {
@@ -428,7 +423,7 @@ private struct CursorLabView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
-        .background(Theme.codeBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.codeBackground.opacity(0.6), in: .rect(cornerRadius: Theme.insetRadius))
     }
 }
 
