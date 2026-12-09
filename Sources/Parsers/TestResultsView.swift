@@ -98,7 +98,8 @@ func whyText(_ test: ExerciseTest, _ r: TestOutcome) -> String {
     case "fatal":
         switch e?.fatal {
         case "leftrec": return "recursão à esquerda"
-        case "timeout": return "tempo esgotado"
+        case "timeout": return "tempo esgotado: laço infinito?"
+        case "skipped": return "não rodou"
         case "noparse": return "falta parse()"
         case "depth": return "recursão sem fim"
         case "calls": return "chamadas demais"

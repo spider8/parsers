@@ -54,6 +54,14 @@ public struct RunError: Decodable, Hashable, Sendable {
             rule: nil, pos: nil, line: nil, name: nil
         )
     }
+
+    static func skipped() -> RunError {
+        RunError(
+            kind: "fatal", fatal: "skipped",
+            message: "Não rodou: outros testes desta rodada esgotaram o tempo. Corrija o laço infinito e rode de novo.",
+            rule: nil, pos: nil, line: nil, name: nil
+        )
+    }
 }
 
 public struct TestOutcome: Hashable, Sendable {
@@ -96,15 +104,31 @@ public struct TraceResult: Hashable, Sendable {
 /// Cada programa ganha um contexto novo, como o playground criava um Worker novo. Um laço
 /// infinito é interrompido pelo watchdog do JavaScriptCore; depois disso o contexto é
 /// descartado e os testes seguintes continuam num contexto novo.
+///
+/// O watchdog depende de uma função privada do sistema. Por isso o Swift também conta o tempo:
+/// o JavaScript roda numa fila própria e, se não voltar no prazo mais uma folga, a rodada
+/// termina com "tempo esgotado" do mesmo jeito. Uma rodada nunca fica presa.
 public final class ExerciseRunner: @unchecked Sendable {
     public static let timeLimit: TimeInterval = 2.5
+    /// Quanto o Swift espera além do prazo antes de desistir de um contexto que não voltou.
+    static let grace: TimeInterval = 1
+    /// Depois de tantos testes com tempo esgotado, os que faltam não rodam: o mesmo laço
+    /// faria a rodada inteira custar 2,5 s por teste.
+    static let maxTimeouts = 3
 
     private let sources: RuntimeSources
+    private let usesWatchdog: Bool
     private let queue = DispatchQueue(label: "parsers.runner", qos: .userInitiated)
     private var compiler: JSContext?
 
-    public init(sources: RuntimeSources) {
+    public convenience init(sources: RuntimeSources) {
+        self.init(sources: sources, usesWatchdog: true)
+    }
+
+    /// Sem o watchdog, só o prazo do Swift interrompe a espera. Existe para os testes.
+    init(sources: RuntimeSources, usesWatchdog: Bool) {
         self.sources = sources
+        self.usesWatchdog = usesWatchdog
     }
 
     // MARK: API
@@ -204,9 +228,10 @@ public final class ExerciseRunner: @unchecked Sendable {
     var __outbox = [];
     self.postMessage = function (m) { __outbox.push(m); };
     var performance = { now: function () { return __nowMs(); } };
-    function __send(msg, marksField) {
+    var __parseJSON = JSON.parse;
+    function __send(json, marksField) {
       __outbox = [];
-      self.onmessage({ data: msg });
+      self.onmessage({ data: __parseJSON(json) });
       var out = __outbox.map(function (m) {
         if (marksField && m.type === 'run') {
           var v = m.value;
@@ -219,25 +244,45 @@ public final class ExerciseRunner: @unchecked Sendable {
     }
     """
 
-    private final class Sandbox {
-        let context: JSContext
-        let watchdog: Watchdog
+    private enum Reply {
+        case messages([[String: Any]])
+        /// O watchdog interrompeu o JavaScript: o contexto morreu, mas a thread voltou.
+        case interrupted
+        /// O JavaScript não voltou nem depois da folga. A thread dele continua presa.
+        case stuck
+    }
 
-        init(program: Program, compileError: inout CompileError?) {
-            let vm = JSVirtualMachine()!
-            context = JSContext(virtualMachine: vm)!
-            watchdog = Watchdog(context: context)
-            let start = DispatchTime.now().uptimeNanoseconds
-            let now: @convention(block) () -> Double = {
-                Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+    /// Um contexto do JavaScriptCore e a fila onde tudo dele acontece.
+    ///
+    /// Nenhum `JSValue` deste contexto pode nascer em outra thread: ao ser liberado ele pede a
+    /// trava da máquina virtual, e se o JavaScript estiver preso num laço a thread que o libera
+    /// (a do runner, ao esvaziar o autorelease pool) fica presa junto.
+    private final class Sandbox: @unchecked Sendable {
+        private let context: JSContext
+        private let watchdog: Watchdog?
+        private let worker: DispatchQueue
+
+        init(program: Program, usesWatchdog: Bool, compileError: inout CompileError?) {
+            let worker = DispatchQueue(label: "parsers.sandbox", qos: .userInitiated)
+            let (context, error) = worker.sync {
+                autoreleasepool { () -> (JSContext, CompileError?) in
+                    let context = JSContext(virtualMachine: JSVirtualMachine())!
+                    let start = DispatchTime.now().uptimeNanoseconds
+                    let now: @convention(block) () -> Double = {
+                        Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+                    }
+                    context.setObject(now, forKeyedSubscript: "__nowMs" as NSString)
+                    context.evaluateScript(ExerciseRunner.shim)
+                    context.evaluateScript(program.source, withSourceURL: ExerciseRunner.sourceURL)
+                    guard let e = context.exception else { return (context, nil) }
+                    context.exception = nil
+                    return (context, Self.compileError(e, program: program))
+                }
             }
-            context.setObject(now, forKeyedSubscript: "__nowMs" as NSString)
-            context.evaluateScript(ExerciseRunner.shim)
-            context.evaluateScript(program.source, withSourceURL: ExerciseRunner.sourceURL)
-            if let e = context.exception {
-                context.exception = nil
-                compileError = Self.compileError(e, program: program)
-            }
+            self.worker = worker
+            self.context = context
+            watchdog = usesWatchdog ? Watchdog(context: context) : nil
+            compileError = error
         }
 
         static func compileError(_ e: JSValue, program: Program) -> CompileError {
@@ -252,21 +297,44 @@ public final class ExerciseRunner: @unchecked Sendable {
             return CompileError(message: "\(name): \(message)\(suffix)", line: line)
         }
 
-        /// Manda uma mensagem ao harness. nil quando o watchdog interrompeu a execução.
-        func send(_ message: [String: Any], marksField: String?) -> [[String: Any]]? {
-            watchdog.arm(seconds: ExerciseRunner.timeLimit)
-            defer { watchdog.disarm() }
+        /// Manda uma mensagem ao harness e espera a resposta até o prazo mais a folga.
+        func send(_ message: [String: Any], marksField: String?) -> Reply {
+            guard let data = try? JSONSerialization.data(withJSONObject: message),
+                  let json = String(data: data, encoding: .utf8)
+            else { return .interrupted }
+            let answer = Answer()
+            let done = DispatchSemaphore(value: 0)
+            worker.async { [self] in
+                autoreleasepool { answer.set(call(json, marksField: marksField)) }
+                done.signal()
+            }
+            let deadline = DispatchTime.now() + ExerciseRunner.timeLimit + ExerciseRunner.grace
+            guard done.wait(timeout: deadline) == .success else { return .stuck }
+            guard let text = answer.text, let data = text.data(using: .utf8),
+                  let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            else { return .interrupted }
+            return .messages(list)
+        }
+
+        /// O texto que o harness devolveu, ou nil quando o watchdog interrompeu a execução.
+        private func call(_ json: String, marksField: String?) -> String? {
+            watchdog?.arm(seconds: ExerciseRunner.timeLimit)
+            defer { watchdog?.disarm() }
             let fn = context.objectForKeyedSubscript("__send")!
-            let result = fn.call(withArguments: [message, marksField as Any])
-            if context.exception != nil || watchdog.fired {
+            let result = fn.call(withArguments: [json, marksField as Any])
+            if context.exception != nil || watchdog?.fired == true {
                 context.exception = nil
                 return nil
             }
-            guard let text = result?.toString(), let data = text.data(using: .utf8),
-                  let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-            else { return nil }
-            return list
+            return result?.toString()
         }
+    }
+
+    private final class Answer: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: String?
+        var text: String? { lock.withLock { value } }
+        func set(_ text: String?) { lock.withLock { value = text } }
     }
 
     private func runSuite(code: String, exercise: Exercise, tests: [ExerciseTest], cancel: CancelFlag, emit: (SuiteEvent) -> Void) {
@@ -284,24 +352,40 @@ public final class ExerciseRunner: @unchecked Sendable {
             return
         }
 
+        func fail(_ index: Int, _ error: RunError, milliseconds: Double) {
+            emit(.test(TestOutcome(index: index, passed: false, why: "fatal", error: error, got: nil,
+                                   gotShort: nil, milliseconds: milliseconds, logs: [])))
+        }
+
         var sandbox: Sandbox?
+        var timeouts = 0
         for (i, test) in encodedTests.enumerated() {
             if cancel.isSet { return }
             if sandbox == nil {
                 var error: CompileError?
-                sandbox = Sandbox(program: program, compileError: &error)
+                sandbox = Sandbox(program: program, usesWatchdog: usesWatchdog, compileError: &error)
                 if let error { emit(.compileFailed(error)); return }
             }
             let message: [String: Any] = ["type": "suite", "tests": [test], "from": i]
-            guard let replies = sandbox!.send(message, marksField: nil) else {
-                if cancel.isSet { return }
-                emit(.test(TestOutcome(index: i, passed: false, why: "fatal", error: .timeout(), got: nil,
-                                       gotShort: nil, milliseconds: Self.timeLimit * 1000, logs: [])))
-                sandbox = nil
+            let reply = sandbox!.send(message, marksField: nil)
+            if case .messages(let replies) = reply {
+                if let test = replies.first(where: { $0["type"] as? String == "test" }) {
+                    emit(.test(Self.outcome(test, index: i)))
+                }
                 continue
             }
-            guard let reply = replies.first(where: { $0["type"] as? String == "test" }) else { continue }
-            emit(.test(Self.outcome(reply, index: i)))
+            if cancel.isSet { return }
+            fail(i, .timeout(), milliseconds: Self.timeLimit * 1000)
+            sandbox = nil
+            timeouts += 1
+            // Preso, cada teste a mais deixaria outra thread girando; e três esgotados já
+            // dizem o que há para dizer.
+            var stuck = false
+            if case .stuck = reply { stuck = true }
+            if stuck || timeouts == Self.maxTimeouts {
+                for rest in encodedTests.indices.dropFirst(i + 1) { fail(rest, .skipped(), milliseconds: 0) }
+                return
+            }
         }
     }
 
@@ -312,9 +396,9 @@ public final class ExerciseRunner: @unchecked Sendable {
         case .success(let p): program = p
         }
         var compileError: CompileError?
-        let sandbox = Sandbox(program: program, compileError: &compileError)
+        let sandbox = Sandbox(program: program, usesWatchdog: usesWatchdog, compileError: &compileError)
         if let compileError { return .failure(compile: compileError) }
-        guard let replies = sandbox.send(["type": "run", "input": input], marksField: exercise.marksField),
+        guard case .messages(let replies) = sandbox.send(["type": "run", "input": input], marksField: exercise.marksField),
               let reply = replies.first
         else { return .failure(run: .timeout()) }
 
