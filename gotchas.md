@@ -23,6 +23,11 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   vira uma faixa opaca atravessando a janela. Aplicado ao `NavigationSplitView`, o painel ocupa a
   altura toda e ganha a sua parte da barra, como no app de referência. A linha sob a barra some
   com `.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)`.
+- **`NSRulerView` vertical ganha uma borda rígida (`NSHardPocketView`) que o macOS 26 estica até
+  o topo da janela.** Com a barra transparente, isso vira um fio subindo do editor. Recortar a
+  régua não adianta, porque quem desenha é o sistema. Regra: a margem dos números de linha é uma
+  view comum ao lado da rolagem (`LineNumberGutter`), e para achar quem desenha um traço
+  estranho, `[[NSApp windows].firstObject.contentView.superview _subtreeDescription]` pelo lldb.
 - **Cor fixa de fundo em trechos de código não serve no vidro.** `Theme.codeBackground` sobre o
   painel translúcido vira um bloco escuro. Regra: fundos dentro do texto são brancos com
   opacidade, que funcionam nos dois fundos.

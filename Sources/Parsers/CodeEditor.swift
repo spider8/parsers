@@ -65,7 +65,7 @@ struct CodeEditor: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> NSView {
         let scroll = NSTextView.scrollableTextView()
         scroll.drawsBackground = false
         scroll.hasHorizontalScroller = true
@@ -100,19 +100,35 @@ struct CodeEditor: NSViewRepresentable {
         editor.delegate = context.coordinator
         scroll.documentView = editor
 
-        let ruler = LineNumberRuler(textView: editor)
-        scroll.verticalRulerView = ruler
-        scroll.hasVerticalRuler = true
-        scroll.rulersVisible = true
+        // A margem fica ao lado da rolagem, e não como NSRulerView: no macOS 26 a régua vertical
+        // ganha uma borda rígida que o sistema estica até o topo da janela, um fio por cima de tudo.
+        let gutter = LineNumberGutter(textView: editor)
+        let container = NSView()
+        for view in [gutter, scroll] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            gutter.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            gutter.topAnchor.constraint(equalTo: container.topAnchor),
+            gutter.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            gutter.widthAnchor.constraint(equalToConstant: LineNumberGutter.width),
+            scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        scroll.contentView.postsBoundsChangedNotifications = true
+        gutter.observe(scroll.contentView)
 
         context.coordinator.textView = editor
-        context.coordinator.ruler = ruler
+        context.coordinator.ruler = gutter
         editor.string = text
         context.coordinator.rehighlight()
-        return scroll
+        return container
     }
 
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
+    func updateNSView(_ container: NSView, context: Context) {
         let c = context.coordinator
         c.parent = self
         guard let tv = c.textView else { return }
@@ -142,7 +158,7 @@ struct CodeEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: CodeEditor
         weak var textView: EditorTextView?
-        weak var ruler: LineNumberRuler?
+        weak var ruler: LineNumberGutter?
         var appliedMarks: [LineMark] = []
         var appliedFocus: Int?
         var revealed: Int?
@@ -320,29 +336,33 @@ final class EditorTextView: NSTextView {
 }
 
 /// Números de linha na margem, com as linhas de erro em vermelho.
-final class LineNumberRuler: NSRulerView {
+final class LineNumberGutter: NSView {
+    static let width: CGFloat = 40
+
     weak var textView: NSTextView?
     var marks: [Int: String] = [:]
     var focusLine: Int?
 
     init(textView: NSTextView) {
         self.textView = textView
-        super.init(scrollView: textView.enclosingScrollView, orientation: .verticalRuler)
-        clientView = textView
-        ruleThickness = 40
-        NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSView.boundsDidChangeNotification, object: textView.enclosingScrollView?.contentView)
+        super.init(frame: .zero)
         NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSText.didChangeNotification, object: textView)
     }
 
-    required init(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+
+    /// Redesenha quando o texto rola.
+    func observe(_ clip: NSClipView) {
+        NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSView.boundsDidChangeNotification, object: clip)
+    }
 
     @objc private func redraw() { needsDisplay = true }
 
-    override func drawHashMarksAndLabels(in rect: NSRect) {
-        guard let tv = textView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
-        NSColor(Theme.panel).setFill()
-        bounds.fill()
+    // Mesma orientação do NSTextView, para as posições das linhas valerem direto.
+    override var isFlipped: Bool { true }
 
+    override func draw(_ dirtyRect: NSRect) {
+        guard let tv = textView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
         let ns = tv.string as NSString
         let visible = tv.visibleRect
         let glyphs = lm.glyphRange(forBoundingRect: visible, in: tc)
@@ -365,7 +385,7 @@ final class LineNumberRuler: NSRulerView {
             else { color = NSColor(Theme.tertiary) }
             let label = NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: color])
             let size = label.size()
-            label.draw(at: NSPoint(x: ruleThickness - size.width - 8, y: y0 + rectY + (height - size.height) / 2))
+            label.draw(at: NSPoint(x: bounds.width - size.width - 8, y: y0 + rectY + (height - size.height) / 2))
             if marks[n] != nil {
                 NSColor(Theme.fail).setFill()
                 NSBezierPath(ovalIn: NSRect(x: 4, y: y0 + rectY + height / 2 - 3, width: 6, height: 6)).fill()
