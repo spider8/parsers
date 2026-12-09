@@ -14,21 +14,24 @@ echo "Compilando ($CONFIG)..."
 swift build -c "$CONFIG" --product Parsers
 BIN=$(swift build -c "$CONFIG" --show-bin-path)/Parsers
 
-APP="build/Parsers.app"
+# Caminhos absolutos: o actool fala com um serviço que guarda o diretório de quem o chamou
+# primeiro, e resolve caminho relativo na pasta de outro projeto que esteja compilando.
+ROOT=$(pwd)
+APP="$ROOT/build/Parsers.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 cp "$BIN" "$APP/Contents/MacOS/Parsers"
 cp -R Resources/. "$APP/Contents/Resources/"
 # O ícone em camadas do Icon Composer vira Assets.car (com o vidro do macOS 26) e um .icns de reserva.
-xcrun actool Icon/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
+xcrun actool "$ROOT/Icon/AppIcon.icon" --compile "$APP/Contents/Resources" --platform macosx \
   --minimum-deployment-target 26.0 --app-icon AppIcon \
   --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
 
 codesign --force --sign - "$APP" >/dev/null
 # Sem isso o Finder e o Dock podem continuar com o ícone guardado da build anterior.
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
-echo "Pronto: $APP"
+echo "Pronto: build/Parsers.app"
 
 if [ "${1:-}" = "run" ]; then
   pkill -x Parsers 2>/dev/null || true
@@ -40,7 +43,7 @@ if [ "${1:-}" = "run" ]; then
   for attempt in 1 2 3 4; do
     open "$APP" --args "${@:2}" 2>/dev/null && break
     if [ "$attempt" = 4 ]; then
-      echo "Não consegui abrir $APP. Tente: open $APP" >&2
+      echo "Não consegui abrir o app. Tente: open build/Parsers.app" >&2
       exit 1
     fi
     sleep 1
