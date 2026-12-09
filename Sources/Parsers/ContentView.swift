@@ -54,21 +54,8 @@ private struct Breadcrumb: View {
         .lineLimit(1)
     }
 
-    private var parent: String? {
-        switch route {
-        case .welcome: return nil
-        case .exercise(let id): return app.book.exercise(id: id).map { "Exercícios › " + app.book.modules[$0.module] }
-        default: return Catalog.item(for: route)?.section.title
-        }
-    }
-
-    private var title: String {
-        switch route {
-        case .welcome: return "Boas-vindas"
-        case .exercise(let id): return app.book.exercise(id: id)?.title ?? ""
-        default: return Catalog.item(for: route)?.item.title ?? ""
-        }
-    }
+    private var parent: String? { app.section(of: route) }
+    private var title: String { app.title(of: route) }
 }
 
 struct DetailView: View {
@@ -91,17 +78,9 @@ struct DetailView: View {
             LibraryView()
         case .grammar:
             GrammarView()
-        default:
-            placeholder
+        case .welcome:
+            WelcomeView()
         }
-    }
-
-    private var placeholder: some View {
-        ContentUnavailableView(
-            Catalog.item(for: route)?.item.title ?? "Parsers",
-            systemImage: "hammer",
-            description: Text("Em construção.")
-        )
     }
 }
 
@@ -121,18 +100,8 @@ struct InspectorView: View {
             LibraryInspector()
         case .grammar:
             GrammarInspector()
-        default:
-            placeholder
-        }
-    }
-
-    private var placeholder: some View {
-        ScrollView {
-            Text("Texto do capítulo")
-                .font(Theme.serif)
-                .foregroundStyle(Theme.prose)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+        case .welcome:
+            WelcomeInspector()
         }
     }
 }

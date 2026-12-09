@@ -20,6 +20,27 @@ struct SavedState: Codable {
     var lastRoute: String?
     /// O calc.gram editado na tela Gramática; nil é o original.
     var grammar: String?
+    /// Telas abertas por último, a mais recente primeiro.
+    var recent: [Visit] = []
+
+    struct Visit: Codable, Equatable {
+        let route: String
+        let at: Date
+    }
+
+    init() {}
+
+    /// Campo que falta no arquivo fica com o valor padrão: um progresso salvo por uma versão
+    /// anterior do app continua valendo quando o estado ganha campos novos.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        exercises = try c.decodeIfPresent([String: ExerciseProgress].self, forKey: .exercises) ?? [:]
+        visitedChapters = try c.decodeIfPresent(Set<String>.self, forKey: .visitedChapters) ?? []
+        autoRun = try c.decodeIfPresent(Bool.self, forKey: .autoRun) ?? true
+        lastRoute = try c.decodeIfPresent(String.self, forKey: .lastRoute)
+        grammar = try c.decodeIfPresent(String.self, forKey: .grammar)
+        recent = try c.decodeIfPresent([Visit].self, forKey: .recent) ?? []
+    }
 }
 
 /// Progresso em ~/Library/Application Support/Parsers/progresso.json.
@@ -59,9 +80,15 @@ final class ProgressStore {
         set { state.autoRun = newValue; scheduleSave() }
     }
 
-    var lastRoute: String? {
-        get { state.lastRoute }
-        set { state.lastRoute = newValue; scheduleSave() }
+    /// Guarda a tela aberta para reabrir o app nela e para a lista de recentes das Boas-vindas.
+    func visit(_ route: Route, at date: Date = .now) {
+        state.lastRoute = route.key
+        if route != .welcome {
+            state.recent.removeAll { $0.route == route.key }
+            state.recent.insert(SavedState.Visit(route: route.key, at: date), at: 0)
+            if state.recent.count > 6 { state.recent.removeLast(state.recent.count - 6) }
+        }
+        scheduleSave()
     }
 
     /// O texto do calc.gram; voltar ao original guarda nil.
@@ -132,6 +159,23 @@ final class AppModel {
     /// A análise do calc.gram atual, ou o erro de sintaxe dele.
     var grammarAnalysis: Result<GrammarAnalysis, any Error> {
         Result { try GrammarAnalysis(source: progress.grammar) }
+    }
+
+    /// Nome da tela e da seção onde ela fica, para a barra de navegação e os recentes.
+    func title(of route: Route) -> String {
+        switch route {
+        case .welcome: "Boas-vindas"
+        case .exercise(let id): book.exercise(id: id)?.title ?? ""
+        default: Catalog.item(for: route)?.item.title ?? ""
+        }
+    }
+
+    func section(of route: Route) -> String? {
+        switch route {
+        case .welcome: nil
+        case .exercise(let id): book.exercise(id: id).map { "Exercícios › " + book.modules[$0.module] }
+        default: Catalog.item(for: route)?.section.title
+        }
     }
 
     /// Fração dos exercícios resolvidos e capítulos lidos.

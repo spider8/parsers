@@ -21,7 +21,7 @@ struct ParsersApp: App {
                 .environment(app)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1100, minHeight: 680)
-                .onChange(of: navigator.route) { _, route in app.progress.lastRoute = route.key }
+                .onChange(of: navigator.route, initial: true) { _, route in app.progress.visit(route) }
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified(showsTitle: false))
