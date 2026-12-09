@@ -15,6 +15,13 @@ struct DemoView: View {
         switch demo.id {
         case "demo-rd": RecursiveDescentDemo()
         case "demo-pratt": PrattLab()
+        case "demo-oc": OrderedChoiceDemo()
+        case "demo-peg": PackratDemo()
+        case "demo-comb": CombinatorDemo()
+        case "demo-earley": EarleyDemo()
+        case "demo-err": ErrorRecoveryDemo()
+        case "demo-inc": IncrementalEditDemo()
+        case "pick-chips": TechniquePickDemo(demo: demo)
         default:
             VStack(alignment: .leading, spacing: 10) {
                 if let svg = demo.svg { SVGFigure(svg: svg) }
