@@ -26,6 +26,8 @@ xcrun actool Icon/AppIcon.icon --compile "$APP/Contents/Resources" --platform ma
   --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
 
 codesign --force --sign - "$APP" >/dev/null
+# Sem isso o Finder e o Dock podem continuar com o ícone guardado da build anterior.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 echo "Pronto: $APP"
 
 if [ "${1:-}" = "run" ]; then

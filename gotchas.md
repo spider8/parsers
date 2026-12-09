@@ -67,3 +67,7 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   `NSTextView` do editor aceita. Para conferir um laboratório, prefira os botões.
 - Depois de editar o `calc.gram` num teste, volte com "Restaurar o original": ele fica salvo
   no progresso.
+- **O Dock guarda o ícone de um app pelo caminho do bundle.** Um app que já rodou sem ícone
+  continua genérico no Dock mesmo depois de ganhar um, porque `rm -rf` e recompilar no mesmo
+  lugar não avisa o sistema. Regra: o `build.sh` roda `lsregister -f` no app depois de assinar;
+  para um Dock que já guardou o genérico, `killall Dock` e reabrir o app.
