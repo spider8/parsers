@@ -6,7 +6,7 @@ struct DemoView: View {
     let demo: GuideDemo
 
     var body: some View {
-        FigureCard(title: demo.title ?? Self.name(of: demo), caption: demo.caption) {
+        FigureCard(title: demo.title ?? Self.name(of: demo), caption: demo.caption?.isEmpty == false ? demo.caption : nil) {
             content
         }
     }
@@ -16,6 +16,12 @@ struct DemoView: View {
         case "demo-rd": RecursiveDescentDemo()
         case "demo-pratt": PrattLab()
         case "pratt-loop": PrattLoopDemo()
+        case "journey": JourneyDemo(demo: demo)
+        case "demo-cst": CSTDemo()
+        case "demo-deriv": DerivationDemo()
+        case "demo-amb": AmbiguityDemo()
+        case "cls-map": GrammarClassesDemo(demo: demo)
+        case "demo-order": BuildOrderDemo()
         case "demo-ll": LL1Demo()
         case "demo-lr": LRDemo()
         case "demo-conf": ConflictDemo()
@@ -27,12 +33,8 @@ struct DemoView: View {
         case "demo-inc": IncrementalEditDemo()
         case "pick-chips": TechniquePickDemo(demo: demo)
         default:
-            VStack(alignment: .leading, spacing: 10) {
-                if let svg = demo.svg { SVGFigure(svg: svg) }
-                Label("Diagrama interativo em construção.", systemImage: "hammer")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.tertiary)
-            }
+            // Um diagrama novo no guia sem view própria ainda mostra o desenho estático.
+            if let svg = demo.svg { SVGFigure(svg: svg) }
         }
     }
 

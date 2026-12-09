@@ -182,14 +182,17 @@ struct TreeView: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
+                        let hidden = Set(layout.nodes.filter { $0.tree.cls == "is-hidden" }.map(\.id))
                         Canvas { ctx, _ in
                             for edge in layout.edges {
                                 var path = Path()
                                 path.move(to: edge.from)
                                 path.addLine(to: edge.to)
+                                // Aresta que toca um nó ainda não criado fica tão apagada quanto ele.
+                                let faded = hidden.contains(edge.parent) || hidden.contains(edge.child)
                                 ctx.stroke(
                                     path,
-                                    with: .color(Color(hex: 0x445068)),
+                                    with: .color(Color(hex: 0x445068).opacity(faded ? 0.1 : 1)),
                                     style: StrokeStyle(lineWidth: 1.4, dash: edge.dashed ? [4, 3] : [])
                                 )
                             }
