@@ -27,7 +27,11 @@ struct ParsersApp: App {
         let requested = args.string(forKey: "route").flatMap(Route.init(key:))
         let saved = app.progress.state.lastRoute.flatMap(Route.init(key:))
         _app = State(initialValue: app)
-        _navigator = State(initialValue: Navigator(start: requested ?? saved ?? .welcome))
+        let navigator = Navigator(start: requested ?? saved ?? .welcome)
+        // `-anchor demo-lr` (um diagrama) ou `-anchor conflitos` (uma seção) rola o capítulo ou a
+        // biblioteca aberta por `-route` até lá.
+        navigator.anchor = args.string(forKey: "anchor")
+        _navigator = State(initialValue: navigator)
     }
 
     var body: some Scene {

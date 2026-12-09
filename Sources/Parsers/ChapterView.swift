@@ -58,7 +58,11 @@ struct ChapterView: View {
     }
 
     private func anchor(of block: ChapterBlock) -> String? {
-        if case .heading(_, _, let anchor) = block { anchor } else { nil }
+        switch block {
+        case .heading(_, _, let anchor): anchor
+        case .demo(let demo): demo.id
+        default: nil
+        }
     }
 }
 
