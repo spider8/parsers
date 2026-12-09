@@ -27,6 +27,10 @@ final class ExerciseSession {
     var tryInput: String {
         didSet { app.progress.update(exercise.id) { $0.tryInput = tryInput } }
     }
+    /// A tela mostra a confirmação e a folha da solução; o pedido também vem do menu Exercício.
+    var confirmingSolution = false
+    var showingSolution = false
+
     private(set) var trace: TraceResult?
     private(set) var traceInput = ""
     private(set) var tracing = false
@@ -59,8 +63,14 @@ final class ExerciseSession {
         app.progress.update(exercise.id) { $0.hintsShown = 0 }
     }
 
-    func noteSolutionSeen() {
+    /// Quem já resolveu ou já viu a solução abre direto; os outros confirmam antes.
+    func requestSolution() {
+        if progress.solved || progress.sawSolution { openSolution() } else { confirmingSolution = true }
+    }
+
+    func openSolution() {
         app.progress.update(exercise.id) { $0.sawSolution = true }
+        showingSolution = true
     }
 
     func dismissSolvedBanner() { justSolved = false }

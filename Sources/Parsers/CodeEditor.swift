@@ -134,14 +134,18 @@ struct CodeEditor: NSViewRepresentable {
         guard let tv = c.textView else { return }
         tv.isEditable = editable
         if tv.string != text {
-            let selection = tv.selectedRanges
-            tv.string = text
-            c.rehighlight()
-            let length = (text as NSString).length
-            tv.selectedRanges = selection.map { r in
-                let range = r.rangeValue
-                return NSValue(range: NSRange(location: min(range.location, length), length: 0))
+            // Como uma edição, e não `tv.string = …`: assim "Recomeçar" e "Carregar no editor"
+            // entram no desfazer e ⌘Z devolve o código de antes.
+            let caret = tv.selectedRange().location
+            let all = NSRange(location: 0, length: (tv.string as NSString).length)
+            if tv.shouldChangeText(in: all, replacementString: text) {
+                tv.replaceCharacters(in: all, with: text)
+                tv.didChangeText()
+            } else {
+                tv.string = text
+                c.rehighlight()
             }
+            tv.setSelectedRange(NSRange(location: min(caret, (text as NSString).length), length: 0))
         }
         if c.appliedMarks != marks || c.appliedFocus != focusLine {
             c.appliedMarks = marks
@@ -194,11 +198,11 @@ struct CodeEditor: NSViewRepresentable {
             lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: ns.length))
             for mark in parent.marks {
                 if let r = ns.rangeOfLine(mark.line) {
-                    lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.fail).withAlphaComponent(0.16), forCharacterRange: r)
+                    lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.failWash), forCharacterRange: r)
                 }
             }
             if let line = parent.focusLine, let r = ns.rangeOfLine(line) {
-                lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.link).withAlphaComponent(0.18), forCharacterRange: r)
+                lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.linkWash), forCharacterRange: r)
             }
             ruler?.marks = Dictionary(parent.marks.map { ($0.line, $0.message) }, uniquingKeysWith: { a, _ in a })
             ruler?.focusLine = parent.focusLine
@@ -358,6 +362,11 @@ final class LineNumberGutter: NSView {
 
     @objc private func redraw() { needsDisplay = true }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
     // Mesma orientação do NSTextView, para as posições das linhas valerem direto.
     override var isFlipped: Bool { true }
 
@@ -375,19 +384,17 @@ final class LineNumberGutter: NSView {
             line = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
         }
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        let (normal, marked, focused) = (NSColor(Theme.tertiary), NSColor(Theme.fail), NSColor(Theme.link))
         var index = chars.location
         let y0 = convert(NSPoint.zero, from: tv).y + tv.textContainerInset.height
 
         func draw(_ n: Int, at rectY: CGFloat, height: CGFloat) {
-            let color: NSColor
-            if marks[n] != nil { color = NSColor(Theme.fail) }
-            else if n == focusLine { color = NSColor(Theme.link) }
-            else { color = NSColor(Theme.tertiary) }
+            let color = marks[n] != nil ? marked : n == focusLine ? focused : normal
             let label = NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: color])
             let size = label.size()
             label.draw(at: NSPoint(x: bounds.width - size.width - 8, y: y0 + rectY + (height - size.height) / 2))
             if marks[n] != nil {
-                NSColor(Theme.fail).setFill()
+                marked.setFill()
                 NSBezierPath(ovalIn: NSRect(x: 4, y: y0 + rectY + height / 2 - 3, width: 6, height: 6)).fill()
             }
         }

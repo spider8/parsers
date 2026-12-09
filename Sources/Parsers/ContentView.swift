@@ -30,14 +30,12 @@ struct ContentView: View {
         .toolbar {
             if !welcome {
                 ToolbarItemGroup(placement: .navigation) {
-                    Button { nav.goBack() } label: { Image(systemName: "chevron.left") }
+                    Button { nav.goBack() } label: { Label("Voltar", systemImage: "chevron.left") }
                         .disabled(!nav.canGoBack)
-                        .help("Voltar")
-                        .keyboardShortcut("[", modifiers: .command)
-                    Button { nav.goForward() } label: { Image(systemName: "chevron.right") }
+                        .help("Voltar (⌘[)")
+                    Button { nav.goForward() } label: { Label("Avançar", systemImage: "chevron.right") }
                         .disabled(!nav.canGoForward)
-                        .help("Avançar")
-                        .keyboardShortcut("]", modifiers: .command)
+                        .help("Avançar (⌘])")
                 }
                 ToolbarItem(placement: .navigation) {
                     Breadcrumb(route: nav.route)
@@ -45,17 +43,19 @@ struct ContentView: View {
                 .sharedBackgroundVisibility(.hidden)
             }
         }
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        // Sem `.toolbarBackgroundVisibility(.hidden)`: ele também desliga o efeito de borda da
+        // rolagem, e o texto passava nítido por baixo do caminho na barra. O painel segue de
+        // altura total só por estar no split view.
     }
 
     private var inspectorToggle: some View {
         Button { showInspector.toggle() } label: {
-            Image(systemName: "book.pages")
+            Label(showInspector ? "Esconder o painel de leitura" : "Mostrar o painel de leitura", systemImage: "book.pages")
                 .symbolVariant(showInspector ? .fill : .none)
                 .foregroundStyle(showInspector ? Color.accentColor : .primary)
         }
-            .help(showInspector ? "Esconder o texto" : "Mostrar o texto")
-            .keyboardShortcut("0", modifiers: [.command, .option])
+        .labelStyle(.iconOnly)
+        .help(showInspector ? "Esconder o painel de leitura (⌥⌘0)" : "Mostrar o painel de leitura (⌥⌘0)")
     }
 }
 
@@ -71,7 +71,7 @@ private struct Breadcrumb: View {
             }
             Text(title).fontWeight(.semibold)
             if let position {
-                Text(position).foregroundStyle(Theme.tertiary).monospacedDigit()
+                Text(position).foregroundStyle(Theme.secondary).monospacedDigit()
             }
         }
         .font(.system(size: 13))
