@@ -15,6 +15,9 @@ struct DemoView: View {
         switch demo.id {
         case "demo-rd": RecursiveDescentDemo()
         case "demo-pratt": PrattLab()
+        case "demo-ll": LL1Demo()
+        case "demo-lr": LRDemo()
+        case "demo-conf": ConflictDemo()
         case "demo-oc": OrderedChoiceDemo()
         case "demo-peg": PackratDemo()
         case "demo-comb": CombinatorDemo()
