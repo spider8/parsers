@@ -53,6 +53,13 @@ enum Catalog {
     static let readingSections = [fundamentals, techniques]
     static let toolSections = [build, reference]
 
+    /// Capítulos de leitura que contam para o progresso.
+    static var chapterCount: Int {
+        (readingSections + toolSections).flatMap(\.items).filter {
+            if case .chapter = $0.route { return true } else { return false }
+        }.count
+    }
+
     static func item(for route: Route) -> (section: NavSection, item: NavItem)? {
         for section in readingSections + toolSections {
             if let item = section.items.first(where: { $0.route == route }) {

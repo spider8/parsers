@@ -3,6 +3,7 @@
 #   ./build.sh          compila (release)
 #   ./build.sh debug    compila em modo debug
 #   ./build.sh run      compila, fecha a instância anterior e abre a nova
+#   ./build.sh run -route exercise:hora   abre direto numa tela
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,7 +32,7 @@ if [ "${1:-}" = "run" ]; then
   done
   # O LaunchServices leva cerca de 1 s para soltar o app fechado; antes disso o open dá -600.
   for attempt in 1 2 3 4; do
-    open "$APP" 2>/dev/null && break
+    open "$APP" --args "${@:2}" 2>/dev/null && break
     if [ "$attempt" = 4 ]; then
       echo "Não consegui abrir $APP. Tente: open $APP" >&2
       exit 1

@@ -39,6 +39,7 @@ struct ContentView: View {
 }
 
 private struct Breadcrumb: View {
+    @Environment(AppModel.self) private var app
     let route: Route
 
     var body: some View {
@@ -54,20 +55,38 @@ private struct Breadcrumb: View {
     }
 
     private var parent: String? {
-        if case .welcome = route { return nil }
-        return Catalog.item(for: route)?.section.title
+        switch route {
+        case .welcome: return nil
+        case .exercise(let id): return app.book.exercise(id: id).map { "Exercícios › " + app.book.modules[$0.module] }
+        default: return Catalog.item(for: route)?.section.title
+        }
     }
 
     private var title: String {
-        if case .welcome = route { return "Boas-vindas" }
-        return Catalog.item(for: route)?.item.title ?? ""
+        switch route {
+        case .welcome: return "Boas-vindas"
+        case .exercise(let id): return app.book.exercise(id: id)?.title ?? ""
+        default: return Catalog.item(for: route)?.item.title ?? ""
+        }
     }
 }
 
 struct DetailView: View {
+    @Environment(AppModel.self) private var app
     let route: Route
 
     var body: some View {
+        switch route {
+        case .exercise(let id):
+            if let ex = app.book.exercise(id: id) {
+                ExerciseView(session: app.session(for: ex)).id(id)
+            }
+        default:
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         ContentUnavailableView(
             Catalog.item(for: route)?.item.title ?? "Parsers",
             systemImage: "hammer",
@@ -77,9 +96,19 @@ struct DetailView: View {
 }
 
 struct InspectorView: View {
+    @Environment(AppModel.self) private var app
     let route: Route
 
     var body: some View {
+        switch route {
+        case .exercise(let id):
+            if let ex = app.book.exercise(id: id) { ExerciseInspector(session: app.session(for: ex)).id(id) }
+        default:
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         ScrollView {
             Text("Texto do capítulo")
                 .font(Theme.serif)

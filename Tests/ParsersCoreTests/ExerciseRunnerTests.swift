@@ -119,3 +119,32 @@ func starterRunsWithoutCrashing(id: String) async {
     #expect(results.first?.passed == false)
     #expect(results.first?.error?.message.contains("bloqueado") == true)
 }
+
+@Test func callTreeFromTrace() async {
+    let ex = book.exercise(id: "hora")!
+    let result = await runner.trace(code: ex.solution, exercise: ex, input: "12:30")
+    let tree = CallTree(events: result.events, names: result.ruleNames)
+    let parse = tree.nodes[tree.roots[0]]
+    #expect(parse.rule == "parse")
+    #expect(parse.start == 0 && parse.end == 5)
+    let hora = tree.nodes[parse.children[0]]
+    #expect(hora.rule == "hora")
+    #expect(hora.children.count == 4)
+    #expect(hora.children.map { tree.nodes[$0].start } == [0, 1, 3, 4])
+    #expect(tree.cursor(at: tree.stepCount) == 5)
+    #expect(tree.stack(at: 2) == [parse.id, hora.id])
+    #expect(hora.callLine > 0)
+    let lanes = tree.lanes(includeEmpty: true)
+    #expect(lanes.count == 3)
+}
+
+@Test func backtrackingSiblingsGetSeparateLanes() async {
+    let ex = book.exercise(id: "setas")!
+    let input = ex.tests.first { !$0.reject }!.input
+    let result = await runner.trace(code: ex.solution, exercise: ex, input: input)
+    let tree = CallTree(events: result.events, names: result.ruleNames)
+    for lane in tree.lanes(includeEmpty: false) {
+        let spans = lane.map { (tree.nodes[$0].start, tree.nodes[$0].end) }.sorted { $0.0 < $1.0 }
+        for (a, b) in zip(spans, spans.dropFirst()) { #expect(a.1 <= b.0) }
+    }
+}

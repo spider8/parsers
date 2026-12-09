@@ -7,9 +7,12 @@ public struct ExerciseTest: Codable, Hashable, Sendable {
     public let output: JSONValue?
     public let reject: Bool
     public let pos: Int?
+    /// A saída esperada formatada pelo `__fmt` do playground, em uma linha e indentada.
+    public let expectedShort: String?
+    public let expectedPretty: String?
 
     enum CodingKeys: String, CodingKey {
-        case input = "in", output = "out", reject, pos
+        case input = "in", output = "out", reject, pos, expectedShort = "outShort", expectedPretty = "outPretty"
     }
 
     public init(from decoder: Decoder) throws {
@@ -19,6 +22,8 @@ public struct ExerciseTest: Codable, Hashable, Sendable {
         output = c.contains(.output) ? try c.decode(JSONValue.self, forKey: .output) : nil
         reject = try c.decodeIfPresent(Bool.self, forKey: .reject) ?? false
         pos = try c.decodeIfPresent(Int.self, forKey: .pos)
+        expectedShort = try c.decodeIfPresent(String.self, forKey: .expectedShort)
+        expectedPretty = try c.decodeIfPresent(String.self, forKey: .expectedPretty)
     }
 
     public func encode(to encoder: Encoder) throws {

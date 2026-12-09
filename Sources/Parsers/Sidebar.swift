@@ -1,7 +1,10 @@
+import ParsersCore
 import SwiftUI
 
 struct Sidebar: View {
     @Environment(Navigator.self) private var nav
+    @Environment(AppModel.self) private var app
+    @State private var openModules: Set<Int> = [0]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,13 +16,37 @@ struct Sidebar: View {
                 ForEach(Catalog.readingSections) { section in
                     SidebarSection(section: section)
                 }
+
+                Section("Exercícios") {
+                    ForEach(app.book.modules.indices, id: \.self) { m in
+                        DisclosureGroup(isExpanded: moduleBinding(m)) {
+                            ForEach(app.book.exercises(inModule: m)) { ex in
+                                NavigationLink(value: Route.exercise(ex.id)) {
+                                    ExerciseRow(exercise: ex, progress: app.progress.progress(ex.id))
+                                }
+                            }
+                        } label: {
+                            ModuleLabel(index: m, title: app.book.modules[m], exercises: app.book.exercises(inModule: m))
+                        }
+                    }
+                }
+
                 ForEach(Catalog.toolSections) { section in
                     SidebarSection(section: section)
                 }
             }
             .listStyle(.sidebar)
+
+            ProgressFooter(value: app.overallProgress)
         }
-        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+        .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 340)
+        .onChange(of: nav.route, initial: true) { _, route in
+            if case .exercise(let id) = route, let ex = app.book.exercise(id: id) { openModules.insert(ex.module) }
+        }
+    }
+
+    private func moduleBinding(_ m: Int) -> Binding<Bool> {
+        Binding(get: { openModules.contains(m) }, set: { if $0 { openModules.insert(m) } else { openModules.remove(m) } })
     }
 }
 
@@ -38,5 +65,59 @@ private struct SidebarSection: View {
                 }
             }
         }
+    }
+}
+
+private struct ModuleLabel: View {
+    @Environment(AppModel.self) private var app
+    let index: Int
+    let title: String
+    let exercises: [Exercise]
+
+    var body: some View {
+        let solved = exercises.filter { app.progress.progress($0.id).solved }.count
+        HStack {
+            Text(title)
+            Spacer()
+            Text("\(solved)/\(exercises.count)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(solved == exercises.count ? Theme.pass : Theme.tertiary)
+        }
+    }
+}
+
+private struct ExerciseRow: View {
+    let exercise: Exercise
+    let progress: ExerciseProgress
+
+    var body: some View {
+        Label {
+            Text(exercise.title).lineLimit(1)
+        } icon: {
+            if progress.solved {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.pass)
+            } else if progress.passed > 0 {
+                Image(systemName: "circle.lefthalf.filled").foregroundStyle(Theme.warn)
+            } else {
+                Image(systemName: "circle").foregroundStyle(Catalog.exercisesColor)
+            }
+        }
+    }
+}
+
+private struct ProgressFooter: View {
+    let value: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Progresso").font(.system(size: 11, weight: .medium))
+                Spacer()
+                Text("\(Int((value * 100).rounded()))%").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondary)
+            }
+            ProgressView(value: value).tint(Theme.pass)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }

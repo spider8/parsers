@@ -10,6 +10,34 @@ enum Route: Hashable {
     case library
 }
 
+extension Route {
+    /// Forma em texto, para salvar a última tela e abrir uma tela pela linha de comando
+    /// (`--route exercise:hora`).
+    var key: String {
+        switch self {
+        case .welcome: "welcome"
+        case .chapter(let id): "chapter:" + id
+        case .exercise(let id): "exercise:" + id
+        case .grammar: "grammar"
+        case .bench: "bench"
+        case .library: "library"
+        }
+    }
+
+    init?(key: String) {
+        let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+        switch (parts.first, parts.count) {
+        case ("welcome", 1): self = .welcome
+        case ("grammar", 1): self = .grammar
+        case ("bench", 1): self = .bench
+        case ("library", 1): self = .library
+        case ("chapter", 2): self = .chapter(parts[1])
+        case ("exercise", 2): self = .exercise(parts[1])
+        default: return nil
+        }
+    }
+}
+
 struct NavItem: Identifiable, Hashable {
     let route: Route
     let title: String
@@ -25,11 +53,16 @@ struct NavSection: Identifiable {
 }
 
 /// Histórico de navegação com voltar e avançar, como no Language Model Builder.
+@MainActor
 @Observable
 final class Navigator {
-    private(set) var route: Route = .welcome
+    private(set) var route: Route
     private var back: [Route] = []
     private var forward: [Route] = []
+
+    init(start: Route = .welcome) {
+        route = start
+    }
 
     var canGoBack: Bool { !back.isEmpty }
     var canGoForward: Bool { !forward.isEmpty }

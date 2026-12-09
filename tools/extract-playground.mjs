@@ -35,12 +35,17 @@ copyFileSync(join(root, 'tools/sources/sucrase.js'), join(out, 'js/sucrase.js'))
 const ctx = { module: { exports: {} } };
 vm.createContext(ctx);
 vm.runInContext(script('src-exercises'), ctx);
+vm.runInContext(script('src-shared'), ctx);
 const { EXERCISES, MODULES, REF } = ctx.module.exports;
+// O esperado já formatado pelo mesmo __fmt que formata o obtido: assim os dois saem com a
+// mesma ordem de chaves e as mesmas quebras de linha.
+const fmt = (v, pretty) => vm.runInContext('__fmt', ctx)(v, pretty);
 
 // `marks` é uma função no artefato. Todas as que existem só leem um campo de números
 // do resultado; guardamos o nome do campo.
 const exercises = EXERCISES.map((ex) => {
   const copy = { ...ex };
+  copy.tests = ex.tests.map((t) => ('out' in t ? { ...t, outShort: fmt(t.out, false), outPretty: fmt(t.out, true) } : t));
   if (typeof ex.marks === 'function') {
     const field = /v\.(\w+)/.exec(ex.marks.toString());
     if (!field) throw new Error(`marks de ${ex.id} não segue o formato v.campo`);
@@ -57,7 +62,7 @@ const json = JSON.stringify({ modules: MODULES, reference: REF, exercises }, nul
 // Confere que nada se perdeu na ida e volta (NaN, Infinity e undefined somem no JSON).
 const back = JSON.parse(json);
 for (const [i, ex] of exercises.entries()) {
-  if (JSON.stringify(ex.tests) !== JSON.stringify(back.exercises[i].tests)) {
+  if (JSON.stringify(ex.tests.map((t) => t.out)) !== JSON.stringify(back.exercises[i].tests.map((t) => t.out))) {
     throw new Error(`testes de ${ex.id} mudam no JSON`);
   }
 }
