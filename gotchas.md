@@ -1,0 +1,47 @@
+# Gotchas
+
+Coisas que custaram tempo neste projeto e a regra que evita repetir.
+
+## SVG no macOS
+
+- **O CoreSVG (NSImage) ignora `marker-end`.** Texto e tracejado saem certos, as pontas de seta
+  somem. Regra: o `extract-guide.mjs` desenha a ponta como um `path` explícito.
+- **Classes CSS não chegam ao SVG.** Regra: o extrator resolve as classes `d-*` em atributos
+  com as cores do tema escuro. Só figuras estáticas, sem `id`, passam por isso; as que têm
+  `id` são diagramas interativos e viram views.
+
+## Estado salvo
+
+- **`Codable` sintetizado exige todas as chaves, mesmo as que têm valor padrão.** Um campo novo
+  em `SavedState` faria o progresso antigo falhar ao decodificar, e o `ProgressStore` começaria
+  do zero sem avisar. Regra: `SavedState` tem `init(from:)` com `decodeIfPresent` em tudo, e
+  todo campo novo entra lá.
+
+## Swift 6
+
+- **`didSet` que chama método não roda no `init`, mas ler outra propriedade armazenada antes
+  de todas estarem prontas não compila.** No `BenchModel`, o valor inicial vem de constantes
+  estáticas, não de `self.source`.
+- **`@retroactive Identifiable` em `String` só para `.sheet(item:)` vaza para o módulo
+  inteiro.** Regra: um tipo pequeno com `id`, privado à tela.
+
+## JSON do guia
+
+- **Número inteiro vem como `2.0` do JavaScript.** Trocar `".0"` por `""` estraga `10.05`.
+  Regra: conferir se o `Double` é inteiro antes de formatar.
+- **Legenda vazia no `guide.json` é `""`, não `null`.** `DemoView` trata as duas como ausência,
+  para o cartão não ganhar uma faixa vazia.
+
+## Atalhos de teclado
+
+- **Atalho sem modificador (setas) num `.keyboardShortcut` rouba as teclas dos campos de
+  texto.** Regra: atalhos do app sempre com ⌘.
+
+## Testar no app aberto
+
+- Para abrir numa tela: `./build.sh run -route <rota>`.
+- Com o app em segundo plano, `TextField` do SwiftUI nem sempre aceita texto por
+  acessibilidade, e o texto pode cair na barra lateral, que navega por letra digitada. O
+  `NSTextView` do editor aceita. Para conferir um laboratório, prefira os botões.
+- Depois de editar o `calc.gram` num teste, volte com "Restaurar o original": ele fica salvo
+  no progresso.
