@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Ícone do Parsers: uma árvore sintática de 1 + 2 * 3">
+
 # Parsers
 
 **Do texto à árvore.** App nativo de macOS para aprender como um parser funciona: um guia com

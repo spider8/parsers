@@ -1,0 +1,63 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.16863,0.29412,0.83922,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "glyphs.svg",
+          "name": "Operadores"
+        },
+        {
+          "image-name": "nodes.svg",
+          "name": "Nós"
+        }
+      ],
+      "position": {
+        "scale": 0.96,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.1
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "edges.svg",
+          "name": "Arestas",
+          "opacity": 0.92
+        }
+      ],
+      "position": {
+        "scale": 0.96,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.4
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

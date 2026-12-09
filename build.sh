@@ -20,6 +20,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 cp "$BIN" "$APP/Contents/MacOS/Parsers"
 cp -R Resources/. "$APP/Contents/Resources/"
+# O ícone em camadas do Icon Composer vira Assets.car (com o vidro do macOS 26) e um .icns de reserva.
+xcrun actool Icon/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 26.0 --app-icon AppIcon \
+  --output-partial-info-plist "$(mktemp -d)/icon.plist" >/dev/null
 
 codesign --force --sign - "$APP" >/dev/null
 echo "Pronto: $APP"

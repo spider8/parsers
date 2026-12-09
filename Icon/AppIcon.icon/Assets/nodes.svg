@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- 1 + 2 * 3: operadores em rosa, números em laranja, como os tokens do app -->
+  <circle cx="456" cy="258" r="112" fill="#F681B4"/>
+  <circle cx="676" cy="558" r="104" fill="#F681B4"/>
+  <circle cx="236" cy="568" r="92" fill="#F2B15C"/>
+  <circle cx="551" cy="798" r="80" fill="#F2B15C"/>
+  <circle cx="801" cy="798" r="80" fill="#F2B15C"/>
+</svg>
