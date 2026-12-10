@@ -42,6 +42,13 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   (`scrollsSideways(below:)` em `DemoKit.swift`), sempre dentro do mesmo `ScrollView` para não
   perder o passo ao redimensionar. 680 é o que sobra na janela padrão; acima disso nada rola.
 
+- As Boas-vindas não têm painel e pedem 720 pt de detalhe (três cartões e a lista em 660 pt
+  fixos); as outras telas, 560. O mínimo do detalhe muda com a rota em `ContentView`.
+- "Da fila à árvore" não rola de lado: abaixo de 600 pt o texto das etapas desce para baixo do
+  desenho (`AnyLayout`, para a etapa não se perder na troca).
+- O cartão azul-escuro da bancada é escuro nas duas aparências de propósito: é a prancheta do
+  app, com tinta e fios próprios (`Blue` em `BenchView.swift`), e foi conferido legível no claro.
+
 ## Estado salvo
 
 - **`Codable` sintetizado exige todas as chaves, mesmo as que têm valor padrão.** Um campo novo

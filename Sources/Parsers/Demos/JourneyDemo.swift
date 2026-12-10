@@ -18,9 +18,14 @@ struct JourneyDemo: View {
         "4 tokens não viraram nó: = ( ) ;",
     ]
 
+    @State private var width: CGFloat = 720
+
     var body: some View {
         let steps = demo.steps ?? []
-        HStack(alignment: .top, spacing: 20) {
+        // Na janela mínima as duas colunas não cabem lado a lado: o texto das etapas desce.
+        let narrow = width < 600
+        let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+        layout {
             VStack(alignment: .leading, spacing: 12) {
                 CharacterRow(stage: stage)
                 Legend()
@@ -52,8 +57,10 @@ struct JourneyDemo: View {
                         .transition(.opacity)
                 }
             }
-            .frame(width: 250, alignment: .leading)
+            .frame(width: narrow ? nil : 250, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: stage)
     }
 

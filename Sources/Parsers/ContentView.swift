@@ -12,7 +12,8 @@ struct ContentView: View {
             Sidebar()
         } detail: {
             DetailView(route: nav.route)
-                .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                // As Boas-vindas têm três cartões e a lista de recentes em 660 pt fixos.
+                .frame(minWidth: welcome ? 720 : 560, maxWidth: .infinity, maxHeight: .infinity)
         }
         // Aplicado ao split view, e não ao detalhe, o painel vira uma coluna de altura total, com a
         // sua parte da barra de ferramentas por cima, como no app de referência.

@@ -16,7 +16,7 @@ struct DemoView: View {
     /// lado ou árvores largas foram desenhados para ela; os outros se ajeitam.
     private var minWidth: CGFloat {
         switch demo.id {
-        case "demo-ll", "demo-lr", "demo-conf", "demo-amb", "demo-deriv", "demo-earley", "demo-inc", "pick-chips": 0
+        case "journey", "demo-ll", "demo-lr", "demo-conf", "demo-amb", "demo-deriv", "demo-earley", "demo-inc", "pick-chips": 0
         default: 680
         }
     }
