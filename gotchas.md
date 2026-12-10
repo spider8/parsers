@@ -120,3 +120,10 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - **Caixa estreita do rastro mostra a inicial da regra.** Uma regra que consome um caractere
   tem 17 pt; o sistema punha "…" no lugar do nome inteiro. `CallBox` corta o nome para o que
   cabe (a inicial, ou o prefixo com reticências a partir de quatro letras).
+- **Confira também com "Aumentar contraste" do sistema ligado**, não só com `-appearance
+  light-hc`: o azul da seleção escurece e a borda suave de rolagem some. Dois defeitos só
+  apareceram assim: o ícone colorido da linha selecionada sumia no azul (agora `RowIcon` fica
+  branco com `backgroundProminence == .increased`), e a lista passava por baixo do cabeçalho
+  `calc.gram`, com o texto de uma linha sobre o do outro (o cabeçalho agora é `safeAreaBar`
+  com borda dura, como o rodapé). Na VM o ajuste só liga pelos Ajustes do Sistema; `defaults
+  write com.apple.universalaccess` é recusado.

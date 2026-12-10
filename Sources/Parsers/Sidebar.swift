@@ -36,9 +36,9 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .scrollIndicators(.never)
-        .safeAreaInset(edge: .top, spacing: 4) { GrammarHeader() }
+        .safeAreaBar(edge: .top, spacing: 4) { GrammarHeader() }
         .safeAreaBar(edge: .bottom, spacing: 0) { ProgressFooter(value: app.overallProgress) }
-        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        .scrollEdgeEffectStyle(.hard, for: .vertical)
         .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 340)
         .onChange(of: nav.route, initial: true) { _, route in
             if case .exercise(let id) = route, let ex = app.book.exercise(id: id) { openModules.insert(ex.module) }
@@ -70,7 +70,7 @@ private struct SidebarSection: View {
                             }
                         }
                     } icon: {
-                        Image(systemName: item.symbol).foregroundStyle(section.color)
+                        RowIcon(symbol: item.symbol, color: section.color)
                     }
                 }
             }
@@ -105,13 +105,26 @@ private struct ExerciseRow: View {
             Text(exercise.title).lineLimit(1)
         } icon: {
             if progress.solved {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.pass)
+                RowIcon(symbol: "checkmark.circle.fill", color: Theme.pass)
             } else if progress.passed > 0 {
-                Image(systemName: "circle.lefthalf.filled").foregroundStyle(Theme.warn)
+                RowIcon(symbol: "circle.lefthalf.filled", color: Theme.warn)
             } else {
-                Image(systemName: "circle").foregroundStyle(Catalog.exercisesColor)
+                RowIcon(symbol: "circle", color: Catalog.exercisesColor)
             }
         }
+    }
+}
+
+/// Ícone colorido de uma linha. Na linha selecionada fica branco: sobre o azul da seleção as
+/// cores de categoria somem, e com "Aumentar contraste" o meio círculo âmbar ficava invisível.
+private struct RowIcon: View {
+    @Environment(\.backgroundProminence) private var prominence
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(color))
     }
 }
 
