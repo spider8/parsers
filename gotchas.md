@@ -158,3 +158,7 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - As capturas saem da VM: `~/polimento/parsers.sh -route <rota> -appearance dark`, depois
   `~/polimento/foto.sh <nome>` (`winid` + `screencapture -o -x -l`), e `vmpal_copy_out` de
   `polimento/fotos`. `git rm` do último arquivo apaga a pasta: recrie antes de gravar.
+
+- **Ação que só existe no menu do app ninguém acha.** "Zerar o progresso…" ficava só em
+  Parsers › Zerar o progresso…; agora também está no botão … e no menu de contexto do rodapé
+  de progresso da barra lateral, perto do que ela afeta.

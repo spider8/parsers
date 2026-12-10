@@ -132,7 +132,7 @@ final class AppModel {
     let runner: ExerciseRunner
     let progress = ProgressStore()
     let bench = BenchModel()
-    /// Pedido de confirmação para zerar o progresso, vindo do menu do app.
+    /// Pedido de confirmação para zerar o progresso, vindo do menu do app ou do rodapé da barra lateral.
     var confirmingReset = false
     private var sessions: [String: ExerciseSession] = [:]
 

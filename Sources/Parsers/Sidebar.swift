@@ -187,25 +187,44 @@ private struct GrammarHeader: View {
 }
 
 private struct ProgressFooter: View {
+    @Environment(AppModel.self) private var app
     let value: Double
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text("Progresso")
-                    Spacer()
-                    Text("\(Int((value * 100).rounded()))%").monospacedDigit()
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text("Progresso")
+                Spacer()
+                Text("\(Int((value * 100).rounded()))%").monospacedDigit()
+                Menu {
+                    resetButton
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 18, height: 14)
+                        .contentShape(Rectangle())
                 }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.secondary)
-                ProgressView(value: value)
-                    .progressViewStyle(.linear)
-                    .tint(Theme.readMark)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Opções do progresso")
+                .accessibilityLabel("Opções do progresso")
             }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.secondary)
+            ProgressView(value: value)
+                .progressViewStyle(.linear)
+                .tint(Theme.readMark)
         }
+        .contentShape(Rectangle())
+        .contextMenu { resetButton }
         .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 14)
+    }
+
+    private var resetButton: some View {
+        Button("Zerar o progresso…", systemImage: "arrow.counterclockwise", role: .destructive) {
+            app.confirmingReset = true
+        }
     }
 }
