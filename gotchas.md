@@ -151,3 +151,10 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
     Só o item completo mostra a contagem;
   - os itens de "Para mexer" no painel tinham ícone de toque e não faziam nada. Agora rolam até
     o diagrama. Ícone que sugere ação sem ação é defeito.
+
+- **Captura do README é PNG, não JPEG.** JPEG não tem transparência: os cantos arredondados da
+  janela saíam com um fundo branco em volta, que aparece no GitHub em tema escuro. As capturas
+  são PNG de 1440 px de largura (`sips -Z 1440` sobre a foto Retina), com 320 a 480 KB cada.
+- As capturas saem da VM: `~/polimento/parsers.sh -route <rota> -appearance dark`, depois
+  `~/polimento/foto.sh <nome>` (`winid` + `screencapture -o -x -l`), e `vmpal_copy_out` de
+  `polimento/fotos`. `git rm` do último arquivo apaga a pasta: recrie antes de gravar.

@@ -1,13 +1,23 @@
-<img src="docs/icon.png" width="128" alt="Ícone do Parsers: uma árvore sintática de 1 + 2 * 3">
+<p align="center"><img src="docs/icon.png" width="160" alt="Ícone do Parsers: uma árvore sintática de 1 + 2 * 3"></p>
 
-# Parsers
+<h1 align="center">Parsers</h1>
 
-**Do texto à árvore.** App nativo de macOS para aprender como um parser funciona: um guia com
-diagramas que andam passo a passo, 19 exercícios em que você escreve o parser e os testes
-dizem na hora se ele aceita o que deve, e uma bancada que monta a mesma árvore com três
-técnicas diferentes.
+<p align="center"><em>do texto à árvore</em></p>
 
-![Boas-vindas](docs/screenshots/boas-vindas.jpg)
+<p align="center">
+Um app nativo para macOS para aprender como um parser funciona: um guia com diagramas que andam<br>
+passo a passo, 19 exercícios em que você escreve o parser e os testes dizem na hora se ele aceita<br>
+o que deve, e uma bancada que monta a mesma árvore com três técnicas diferentes.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple" alt="macOS 26+">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/SwiftUI-Liquid%20Glass-0A84FF" alt="SwiftUI">
+  <img src="https://img.shields.io/badge/TypeScript-JavaScriptCore-3178C6?logo=typescript&logoColor=white" alt="TypeScript no JavaScriptCore">
+</p>
+
+![Boas-vindas](docs/screenshots/boas-vindas.png)
 
 Feito em SwiftUI com o visual Liquid Glass do macOS 26, Swift 6 com concorrência estrita. O
 código dos exercícios é TypeScript e roda no próprio app, no JavaScriptCore, sem servidor nem
@@ -23,14 +33,14 @@ comparativo, quem usa o quê, glossário e fontes.
 O texto fica numa coluna de leitura com serifa. Ao lado, um painel de vidro traz o índice da
 página, os diagramas para mexer e os exercícios ligados ao capítulo.
 
-![Capítulo sobre Pratt](docs/screenshots/capitulo.jpg)
+![Capítulo sobre Pratt](docs/screenshots/capitulo.png)
 
 Os 19 diagramas do guia são interativos. Você escolhe ou digita uma entrada e acompanha o
 parser token a token: a fila de tokens, a pilha de chamadas, a tabela de decisão e a árvore
 sendo montada. Há também a ambiguidade de uma gramática, os conflitos de um LR, a memória de
 um packrat e a recuperação depois de um erro.
 
-![Descida recursiva, passo a passo](docs/screenshots/diagrama.jpg)
+![Descida recursiva, passo a passo](docs/screenshots/diagrama.png)
 
 ## Exercícios
 
@@ -38,7 +48,7 @@ Dezenove exercícios em cinco módulos (primeiros passos, recursão e estrutura,
 linguagens de verdade e técnicas de produção), do parser de uma sequência simples até um
 interpretador de mini-linguagem.
 
-![Exercício](docs/screenshots/exercicio.jpg)
+![Exercício](docs/screenshots/exercicio.png)
 
 - **Editor nativo** com realce de TypeScript, números de linha e a linha do erro marcada.
 - **Testes** que rodam a cada mudança no código (ou com ⌘↩) e mostram o esperado e o obtido,
@@ -58,14 +68,14 @@ O `calc.gram` é a gramática de uma calculadora, em EBNF, e dá para editá-la.
 gramática enquanto você digita: aponta recursão à esquerda, nomes sem regra e regras que nunca
 são alcançadas, e desenha um diagrama de sintaxe para cada regra.
 
-![Gramática](docs/screenshots/gramatica.jpg)
+![Gramática](docs/screenshots/gramatica.png)
 
 Na bancada, a mesma expressão passa por descida recursiva, Pratt ou LR(1). A régua volta no
 tempo, token a token ou redução a redução, e a árvore é remontada só até o passo escolhido. A
 receita troca a técnica, a associatividade de `^` e o lookahead, e mostra que o caminho muda
 mas a árvore final é a mesma.
 
-![Bancada de parsing](docs/screenshots/bancada.jpg)
+![Bancada de parsing](docs/screenshots/bancada.png)
 
 ## Biblioteca do Scanner
 
@@ -73,7 +83,7 @@ A referência dos objetos que todos os exercícios usam: como cada construção 
 código, os métodos de `Scanner` e `TokenStream`, qual escolher em cada caso, os erros mais
 comuns e um laboratório para aplicar os métodos num texto e ver o cursor andar.
 
-![Biblioteca do Scanner](docs/screenshots/biblioteca.jpg)
+![Biblioteca do Scanner](docs/screenshots/biblioteca.png)
 
 ## Atalhos
 
