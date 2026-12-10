@@ -59,7 +59,7 @@ struct PrattLab: View {
                 ErrorCaret(source: source, error: error).styled()
             }
 
-            DisclosureGroup("Ver o rastro das chamadas de expr()", isExpanded: $showTrace) {
+            DisclosureGroup(isExpanded: $showTrace) {
                 Text(traceText(run))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.prose)
@@ -67,6 +67,12 @@ struct PrattLab: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
                     .inset()
+            } label: {
+                Text("Ver o rastro das chamadas de expr()")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation { showTrace.toggle() } }
+                    .accessibilityAddTraits(.isButton)
             }
             .font(.system(size: 12))
             .foregroundStyle(Theme.secondary)

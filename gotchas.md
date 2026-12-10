@@ -162,3 +162,8 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - **Ação que só existe no menu do app ninguém acha.** "Zerar o progresso…" ficava só em
   Parsers › Zerar o progresso…; agora também está no botão … e no menu de contexto do rodapé
   de progresso da barra lateral, perto do que ela afeta.
+
+- **`DisclosureGroup` só abre pela setinha.** O título não responde ao clique. Nas seções de
+  exercícios da barra lateral e no "Ver o rastro" do laboratório de Pratt, o rótulo ocupa a
+  largura toda (`frame(maxWidth: .infinity)` + `contentShape`) e alterna o mesmo estado com
+  `onTapGesture`. A setinha continua funcionando.

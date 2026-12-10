@@ -30,7 +30,12 @@ struct Sidebar: View {
                             }
                         }
                     } label: {
+                        // O DisclosureGroup só responde na setinha; o título inteiro também abre e fecha.
                         ModuleLabel(index: m, title: app.book.modules[m], exercises: app.book.exercises(inModule: m))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture { withAnimation { moduleBinding(m).wrappedValue.toggle() } }
+                            .accessibilityAddTraits(.isButton)
                     }
                 }
             }
