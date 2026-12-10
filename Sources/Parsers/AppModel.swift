@@ -132,6 +132,8 @@ final class AppModel {
     let runner: ExerciseRunner
     let progress = ProgressStore()
     let bench = BenchModel()
+    /// Pedido de confirmação para zerar o progresso, vindo do menu do app.
+    var confirmingReset = false
     private var sessions: [String: ExerciseSession] = [:]
 
     init() {
@@ -154,6 +156,15 @@ final class AppModel {
         let s = ExerciseSession(exercise: exercise, app: self)
         sessions[exercise.id] = s
         return s
+    }
+
+    /// Volta o app ao estado de primeira abertura: código dos exercícios, testes, dicas,
+    /// capítulos lidos, recentes e o calc.gram. As sessões abertas saem junto, senão o código
+    /// que elas guardam em memória seria salvo de novo.
+    func resetProgress() {
+        sessions.values.forEach { $0.cancelPending() }
+        sessions.removeAll()
+        progress.resetAll()
     }
 
     /// A análise do calc.gram atual, ou o erro de sintaxe dele.

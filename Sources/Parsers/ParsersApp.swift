@@ -55,6 +55,9 @@ struct ParsersApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             SidebarCommands()
+            CommandGroup(after: .appInfo) {
+                Button("Zerar o progresso…") { app.confirmingReset = true }
+            }
             CommandGroup(after: .sidebar) {
                 Button(showInspector ? "Esconder o painel de leitura" : "Mostrar o painel de leitura") { showInspector.toggle() }
                     .keyboardShortcut("0", modifiers: [.command, .option])

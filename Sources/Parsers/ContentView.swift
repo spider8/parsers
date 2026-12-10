@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(Navigator.self) private var nav
+    @Environment(AppModel.self) private var app
     @AppStorage("showInspector") private var showInspector = true
 
     var body: some View {
@@ -43,6 +44,14 @@ struct ContentView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
+        }
+        .confirmationDialog("Zerar o progresso?", isPresented: Bindable(app).confirmingReset) {
+            Button("Zerar", role: .destructive) {
+                nav.go(.welcome)
+                app.resetProgress()
+            }
+        } message: {
+            Text("Apaga o código que você escreveu nos exercícios, os testes passados, as dicas vistas, os capítulos lidos, as telas recentes e o calc.gram editado. Não dá para desfazer.")
         }
         // Sem `.toolbarBackgroundVisibility(.hidden)`: ele também desliga o efeito de borda da
         // rolagem, e o texto passava nítido por baixo do caminho na barra. O painel segue de

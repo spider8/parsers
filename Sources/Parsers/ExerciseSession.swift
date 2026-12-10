@@ -52,6 +52,13 @@ final class ExerciseSession {
     var failedCount: Int { results.compactMap { $0 }.filter { !$0.passed }.count }
     var allPassed: Bool { finishedOnce && compileError == nil && passedCount == exercise.tests.count }
 
+    /// Para tudo o que ainda poderia gravar no progresso depois de ele ser zerado.
+    func cancelPending() {
+        suiteTask?.cancel()
+        debounce?.cancel()
+        traceTask?.cancel()
+    }
+
     var progress: ExerciseProgress { app.progress.progress(exercise.id) }
     var hintsShown: Int { progress.hintsShown }
 

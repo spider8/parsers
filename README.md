@@ -132,7 +132,8 @@ bancada, a análise de gramática e a biblioteca.
 | `docs/screenshots` | As imagens deste README |
 
 O progresso fica em `~/Library/Application Support/Parsers/progresso.json`: código e
-testes de cada exercício, capítulos lidos, o `calc.gram` editado e as telas recentes.
+testes de cada exercício, capítulos lidos, o `calc.gram` editado e as telas recentes. Para começar de novo, o menu
+**Parsers › Zerar o progresso…** apaga tudo depois de confirmar.
 
 ## De onde vem o conteúdo
 
