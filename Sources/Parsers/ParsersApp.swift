@@ -23,6 +23,10 @@ struct ParsersApp: App {
             NSApplication.shared.appearance = NSAppearance(named: name)
         }
 
+        // `-window 1100x680` abre a janela num tamanho, para conferir o mínimo sem arrastar a borda.
+        let size = (args.string(forKey: "window") ?? "").split(separator: "x").compactMap { Double($0) }
+        if size.count == 2 { LaunchWindow.open(at: NSSize(width: size[0], height: size[1])) }
+
         let app = AppModel()
         let requested = args.string(forKey: "route").flatMap(Route.init(key:))
         let saved = app.progress.state.lastRoute.flatMap(Route.init(key:))
@@ -42,7 +46,9 @@ struct ParsersApp: App {
             ContentView()
                 .environment(navigator)
                 .environment(app)
-                .frame(minWidth: 1100, minHeight: 680)
+                // Só a altura: a largura mínima sai das três colunas. Um mínimo declarado menor que o do
+                // conteúdo faz a janela inteira ser centralizada e cortada dos dois lados.
+                .frame(minHeight: 680)
                 .onChange(of: navigator.route, initial: true) { _, route in app.progress.visit(route) }
         }
         .defaultSize(width: 1440, height: 900)
@@ -99,5 +105,27 @@ struct ParsersApp: App {
     private var currentSession: ExerciseSession? {
         guard case .exercise(let id) = navigator.route, let exercise = app.book.exercise(id: id) else { return nil }
         return app.session(for: exercise)
+    }
+}
+
+/// O tamanho pedido por `-window`, aplicado à primeira janela que aparecer.
+@MainActor
+private enum LaunchWindow {
+    private static var pending: NSSize?
+
+    static func open(at size: NSSize) {
+        pending = size
+        // Na primeira atualização da janela, e não quando ela vira a principal: aberto em segundo
+        // plano, o app nunca recebe esse aviso.
+        NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            Task { @MainActor in
+                guard let size = pending, window.canBecomeMain else { return }
+                pending = nil
+                // Nunca abaixo do mínimo que a janela aceita ao arrastar.
+                let least = window.contentMinSize
+                window.setContentSize(NSSize(width: max(size.width, least.width), height: max(size.height, least.height)))
+            }
+        }
     }
 }

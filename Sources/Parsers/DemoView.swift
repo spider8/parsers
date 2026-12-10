@@ -7,7 +7,17 @@ struct DemoView: View {
 
     var body: some View {
         FigureCard(title: demo.title ?? Self.name(of: demo), caption: demo.caption?.isEmpty == false ? demo.caption : nil) {
-            content
+            content.scrollsSideways(below: minWidth)
+        }
+    }
+
+    /// A largura abaixo da qual o diagrama rola de lado em vez de encolher: a que ele tem na
+    /// janela padrão de 1440 pt com a barra lateral e o painel abertos, com folga. Os de painéis lado a
+    /// lado ou árvores largas foram desenhados para ela; os outros se ajeitam.
+    private var minWidth: CGFloat {
+        switch demo.id {
+        case "demo-ll", "demo-lr", "demo-conf", "demo-amb", "demo-deriv", "demo-earley", "demo-inc", "pick-chips": 0
+        default: 680
         }
     }
 

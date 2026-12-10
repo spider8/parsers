@@ -422,3 +422,27 @@ struct DemoPanel<Content: View>: View {
             .inset()
     }
 }
+
+/// Abaixo de `minWidth` o conteúdo mantém essa largura e rola de lado. Sempre dentro do mesmo
+/// ScrollView, para o diagrama não perder o passo em que está quando a janela muda de tamanho.
+private struct SidewaysScroll: ViewModifier {
+    let minWidth: CGFloat
+    @State private var available: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
+            ScrollView(.horizontal) {
+                content.frame(width: max(available, minWidth), alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func scrollsSideways(below minWidth: CGFloat) -> some View {
+        if minWidth > 0 { modifier(SidewaysScroll(minWidth: minWidth)) } else { self }
+    }
+}
