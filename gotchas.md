@@ -133,3 +133,11 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   ícone também: ele não herda o estilo do `Label`, nem obedece a `.tint`. Fora da seleção o
   modificador não mexe em nada, para a cor do sistema continuar valendo. Só se vê com o
   sistema da VM no escuro; `-appearance dark` sozinho mostra o mesmo defeito.
+
+- **O extrator jogava fora o `<br>`** e colava as palavras vizinhas: a seta do par de gramáticas
+  saía "elimina arecursãoà esquerda". `textOf` agora troca `<br>` por espaço.
+- **Comentário de código tem largura.** A caixa de código não rola de lado; um comentário de fim
+  de linha com mais de uns 48 caracteres é cortado. Depois de mexer num, abra o capítulo.
+- Leitura completa do guia, da biblioteca e dos enunciados em 10 de dezembro de 2026: números do
+  benchmark de generalizados, do levantamento de 2021, do GCC 4.1 e do Go 1.6 conferidos nas
+  fontes citadas.

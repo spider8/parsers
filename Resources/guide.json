@@ -296,7 +296,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>Uma gramática é <strong>ambígua</strong> quando algum texto tem mais de uma árvore. A gramática ingênua <code>E → E op E | num</code> é ambígua para qualquer expressão com dois operadores, e as árvores possíveis dão resultados diferentes.</p>",
+     "html": "<p>Uma gramática é <strong>ambígua</strong> quando algum texto tem mais de uma árvore. A gramática ingênua <code>E → E op E | num</code> é ambígua para qualquer expressão com dois operadores, e as árvores possíveis podem dar resultados diferentes: <code>8 - 4 - 2</code> vale 2 de um jeito e 6 do outro.</p>",
      "note": false
     },
     {
@@ -674,7 +674,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>A gramática original dizia <code>E → E \"+\" T</code>. Traduzida ao pé da letra, <code>expr()</code> chamaria <code>expr()</code> como primeira ação, sem consumir nenhum token, e nunca terminaria. Todo parser top-down tem essa limitação. A saída usual é trocar a recursão por repetição, como no <code>while</code> das funções acima: o laço consome <code>+ term</code> quantas vezes houver e acumula o resultado em <code>left</code>, o que preserva a associatividade à esquerda.</p>",
+     "html": "<p>A gramática original dizia <code>E → E \"+\" T</code>. Traduzida ao pé da letra, <code>expr()</code> chamaria <code>expr()</code> como primeira ação, sem consumir nenhum token, e nunca terminaria. É a limitação clássica dos parsers top-down. A saída usual é trocar a recursão por repetição, como no <code>while</code> das funções acima: o laço consome <code>+ term</code> quantas vezes houver e acumula o resultado em <code>left</code>, o que preserva a associatividade à esquerda.</p>",
      "note": false
     },
     {
@@ -1406,7 +1406,7 @@
        ]
       }
      },
-     "arrow": "elimina arecursãoà esquerda →"
+     "arrow": "elimina a recursão à esquerda →"
     },
     {
      "type": "prose",
@@ -1792,7 +1792,7 @@
        null
       ],
       [
-       "// o lado direito leva só o que puxar mais que `dir`",
+       "// o lado direito leva quem puxar `dir` ou mais",
        "comment"
       ],
       [
@@ -2001,7 +2001,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>O parâmetro <code>minForca</code> é a força do operador que está esperando à esquerda. O laço continua enquanto o próximo operador puxar mais que isso. Quando aparece um operador mais fraco, a função devolve o que montou e deixa o operador para quem a chamou.</p>",
+     "html": "<p>O parâmetro <code>minForca</code> é a força do operador que está esperando à esquerda. O laço continua enquanto o próximo operador puxar com pelo menos essa força. Quando aparece um operador mais fraco, a função devolve o que montou e deixa o operador para quem a chamou.</p>",
      "note": false
     },
     {
@@ -4146,7 +4146,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>Para formatar e refatorar, a árvore precisa conter tudo, inclusive espaços e comentários. O compilador Roslyn, do C#, popularizou as <strong>árvores red-green</strong>. A árvore verde é imutável, guarda o texto completo e não conhece nem o pai nem a posição absoluta de cada nó, o que permite compartilhar subárvores iguais. A árvore vermelha é uma visão temporária por cima da verde, com ponteiro para o pai e posição. O rust-analyzer segue o mesmo desenho com a biblioteca rowan, e o Swift com a libSyntax.</p>",
+     "html": "<p>Para formatar e refatorar, a árvore precisa conter tudo, inclusive espaços e comentários. O compilador Roslyn, do C#, popularizou as <strong>árvores red-green</strong>. A árvore verde é imutável, guarda o texto completo e não conhece nem o pai nem a posição absoluta de cada nó, o que permite compartilhar subárvores iguais. A árvore vermelha é uma visão temporária por cima da verde, com ponteiro para o pai e posição. O rust-analyzer segue o mesmo desenho com a biblioteca rowan, e o Swift com a swift-syntax, que substituiu a antiga libSyntax.</p>",
      "note": false
     },
     {
@@ -4605,7 +4605,7 @@
          "tone": null
         },
         {
-         "html": "usou Bison até a versão 4.1, de 2006; o parser de C++ tinha mudado dois anos antes",
+         "html": "trocou o Bison pelo parser de C escrito à mão na versão 4.1, de 2006; o de C++ tinha mudado dois anos antes",
          "header": false,
          "tone": null
         }

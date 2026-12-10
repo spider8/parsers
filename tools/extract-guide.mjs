@@ -96,7 +96,12 @@ function decode(s) {
     .replace(/&amp;/g, '&');
 }
 
-const textOf = (n) => (n.tag === '#text' ? decode(n.text) : n.children.map(textOf).join(''));
+// Um <br> vale um espaço: sem isso "elimina a<br>recursão" saía "elimina arecursão".
+const textOf = (n) => {
+  if (n.tag === '#text') return decode(n.text);
+  if (n.tag === 'br') return ' ';
+  return n.children.map(textOf).join('');
+};
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
 
 function serialize(n) {
