@@ -5415,6 +5415,54 @@
     null
    ],
    [
+    "if",
+    "keyword"
+   ],
+   [
+    " (!",
+    null
+   ],
+   [
+    "ehNumero",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "()))\n    ",
+    null
+   ],
+   [
+    "throw new",
+    "keyword"
+   ],
+   [
+    " ",
+    null
+   ],
+   [
+    "SyntaxError",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "\"esperava um número ou (\"",
+    "string"
+   ],
+   [
+    ");\n  ",
+    null
+   ],
+   [
     "return",
     "keyword"
    ],

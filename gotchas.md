@@ -141,3 +141,13 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - Leitura completa do guia, da biblioteca e dos enunciados em 10 de dezembro de 2026: números do
   benchmark de generalizados, do levantamento de 2021, do GCC 4.1 e do Go 1.6 conferidos nas
   fontes citadas.
+
+- **Conferência passo a passo dos diagramas (10 de dezembro de 2026).** Rastros da descida
+  recursiva, LL(1), SLR, derivações, Earley, packrat e do laço do Pratt tirados do motor e
+  conferidos à mão; não havia passo errado. O que apareceu estava em volta dos passos:
+  - o código de `factor()` mostrado ao lado do diagrama não tinha o ramo de erro que o rastro
+    relata. Código mostrado e rastro precisam contar a mesma história;
+  - "N caminhos" no Earley aparecia também em previsões repetidas, onde não quer dizer árvores.
+    Só o item completo mostra a contagem;
+  - os itens de "Para mexer" no painel tinham ícone de toque e não faziam nada. Agora rolam até
+    o diagrama. Ícone que sugere ação sem ação é defeito.

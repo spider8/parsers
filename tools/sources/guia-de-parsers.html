@@ -1888,6 +1888,8 @@ expr : expr '+' expr
     <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
     <span class="c-kw">return</span> inner;
   }
+  <span class="c-kw">if</span> (!<span class="c-fn">ehNumero</span>(<span class="c-fn">peek</span>()))
+    <span class="c-kw">throw new</span> <span class="c-fn">SyntaxError</span>(<span class="c-str">"esperava um número ou ("</span>);
   <span class="c-kw">return</span> { type: <span class="c-str">"Num"</span>, value: <span class="c-fn">Number</span>(<span class="c-fn">next</span>()) };
 }</code></pre>
 </template>

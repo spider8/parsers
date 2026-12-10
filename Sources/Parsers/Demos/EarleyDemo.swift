@@ -99,7 +99,8 @@ private struct EarleyItemRow: View {
                 }
             }
             Spacer(minLength: 0)
-            Text((item.ways > 1 ? "\(item.ways) caminhos · " : "") + "origem \(item.origin)")
+            // Só no item completo a contagem quer dizer árvores; numa previsão repetida ela confunde.
+            Text((item.ways > 1 && item.dot == item.rhs.count ? "\(item.ways) caminhos · " : "") + "origem \(item.origin)")
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(Theme.secondary)
             Text(item.why.rawValue.uppercased())

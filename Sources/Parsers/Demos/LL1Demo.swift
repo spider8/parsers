@@ -38,7 +38,7 @@ struct LL1Demo: View {
                         TokenStrip(tokens: trace.tokens, position: current.pos, finished: current.type == .accept)
                     }
                     DemoPanel {
-                        PanelLabel("Produções aplicadas", note: "na ordem da derivação mais à esquerda")
+                        PanelLabel("Produções aplicadas", note: "derivação mais à esquerda")
                         AppliedRules(rules: current.out.map { ll.rules[$0].text })
                     }
                 }

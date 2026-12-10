@@ -504,9 +504,14 @@ struct ChapterInspector: View {
                     VStack(alignment: .leading, spacing: 8) {
                         LabelText("Para mexer")
                         ForEach(demos, id: \.id) { demo in
-                            Label(DemoView.name(of: demo), systemImage: "hand.tap")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Theme.secondary)
+                            Button { nav.anchor = demo.id } label: {
+                                Label(DemoView.name(of: demo), systemImage: "hand.tap")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.prose)
                         }
                     }
                 }
