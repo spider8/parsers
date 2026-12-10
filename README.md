@@ -100,9 +100,10 @@ Compila em release, monta `build/Parsers.app` e abre. Para abrir direto numa tel
 Rotas: `welcome`, `chapter:<id>` (ids em `Sources/Parsers/Catalog.swift`), `exercise:<id>`,
 `grammar`, `bench`, `library`. Sem `-route`, o app reabre na última tela.
 
-Dois argumentos ajudam a conferir uma tela: `-anchor <id>` rola o capítulo ou a biblioteca até
-uma seção ou um diagrama, e `-appearance` (`light`, `dark`, `light-hc` ou `dark-hc`) troca a
-aparência só daquela execução. Sem ele, o app segue a aparência do sistema.
+Três argumentos ajudam a conferir uma tela: `-anchor <id>` rola o capítulo ou a biblioteca até
+uma seção ou um diagrama, `-appearance` (`light`, `dark`, `light-hc` ou `dark-hc`) troca a
+aparência só daquela execução, e `-window 1440x900` abre a janela num tamanho (`100x100` dá o
+menor que ela aceita). Sem `-appearance`, o app segue a aparência do sistema.
 
 ```bash
 ./build.sh run -route chapter:lr -anchor demo-lr -appearance light
@@ -115,7 +116,8 @@ swift test
 ```
 
 Os testes ficam em `Tests/ParsersCoreTests` e cobrem a lógica: os 19 exercícios contra as
-soluções de referência no JavaScriptCore, o guia extraído, a ponte com o motor JS do guia, a
+soluções de referência no JavaScriptCore, 38 respostas erradas plausíveis que o corretor tem de
+recusar, o guia extraído, a ponte com o motor JS do guia, a
 bancada, a análise de gramática e a biblioteca.
 
 ## Como está organizado

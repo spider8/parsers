@@ -34,6 +34,14 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   painel translúcido vira um bloco escuro. Regra: fundos dentro do texto são brancos com
   opacidade, que funcionam nos dois fundos.
 
+- **`frame(minWidth:)` na janela menor que a soma das colunas não encolhe nada.** Com 1100
+  declarado e 260 + 560 + 340 de colunas, no mínimo a janela inteira saía centralizada e
+  cortada dos dois lados. Declare só a altura; a largura mínima sai das colunas (1160).
+- **Diagrama largo dentro da coluna de leitura alarga a página toda**, e o texto corrido passa
+  a ser cortado junto. Os de painéis lado a lado rolam de lado abaixo de 680 pt
+  (`scrollsSideways(below:)` em `DemoKit.swift`), sempre dentro do mesmo `ScrollView` para não
+  perder o passo ao redimensionar. 680 é o que sobra na janela padrão; acima disso nada rola.
+
 ## Estado salvo
 
 - **`Codable` sintetizado exige todas as chaves, mesmo as que têm valor padrão.** Um campo novo
@@ -56,6 +64,10 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   frase é trocada na lista `WEB_WORDING` do extrator (`tools/extract-*.mjs`), que falha se o
   trecho original sumir da fonte.
 
+- Número citado no guia se confere na página citada. "15% a 20% do tempo do V8 em parsing, em
+  2017" não estava no post do pré-parser (que é de 2019) e saiu; a correção vai em
+  `tools/sources/guia-de-parsers.html` e o JSON é regenerado.
+
 ## JSON do guia
 
 - **Número inteiro vem como `2.0` do JavaScript.** Trocar `".0"` por `""` estraga `10.05`.
@@ -73,6 +85,10 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - Para abrir numa tela: `./build.sh run -route <rota>`; com `-anchor <id>` o capítulo ou a
   biblioteca rola até uma seção ou um diagrama (`-route chapter:lr -anchor demo-lr`), e
   `-appearance light|dark|light-hc|dark-hc` troca a aparência só daquela execução.
+- `-window LxA` abre a janela num tamanho; `-window 100x100` dá o mínimo real. O tamanho fica
+  salvo, então termine com `-window 1440x900`.
+- **Com a tela bloqueada, `screencapture -l` responde "could not create image from window".** O
+  app está aberto e certo; não há foto enquanto a sessão não for desbloqueada.
 - **`screencapture -l` da janela às vezes traz um retângulo cinza abaixo dela.** O app não tem
   janela a mais (confira com `CGWindowListCopyWindowInfo`); é a captura. Repita a foto.
 - Com o app em segundo plano, `TextField` do SwiftUI nem sempre aceita texto por
