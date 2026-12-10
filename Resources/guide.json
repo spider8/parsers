@@ -4168,7 +4168,7 @@
     },
     {
      "type": "prose",
-     "html": "<p>O V8 nem sempre analisa tudo. A maior parte das funções de uma página não roda durante a carga, então um <strong>pré-parser</strong> percorre o corpo dessas funções só para validar a sintaxe e registrar as variáveis, sem montar a AST. A análise completa acontece quando a função é chamada pela primeira vez. Em 2017, a equipe do V8 media de 15% a 20% do tempo do motor gasto em parsing em páginas reais, o que explica o cuidado.</p>",
+     "html": "<p>O V8 nem sempre analisa tudo. A maior parte das funções de uma página não roda durante a carga, então um <strong>pré-parser</strong> percorre o corpo dessas funções só para validar a sintaxe e registrar as variáveis, sem montar a AST. A análise completa acontece quando a função é chamada pela primeira vez. Analisar e compilar por inteiro o que talvez nunca rode custa tempo de carga e memória, e é esse custo que a equipe do V8 dá como motivo.</p>",
      "note": false
     },
     {
