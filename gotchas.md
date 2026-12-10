@@ -127,3 +127,9 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   `calc.gram`, com o texto de uma linha sobre o do outro (o cabeçalho agora é `safeAreaBar`
   com borda dura, como o rodapé). Na VM o ajuste só liga pelos Ajustes do Sistema; `defaults
   write com.apple.universalaccess` é recusado.
+
+- **No escuro com "Aumentar contraste"**, o sistema deixa texto e ícone da linha selecionada num
+  azul-claro apagado. Todo rótulo de linha da barra lateral leva `whiteWhenSelected()`, e o
+  ícone também: ele não herda o estilo do `Label`, nem obedece a `.tint`. Fora da seleção o
+  modificador não mexe em nada, para a cor do sistema continuar valendo. Só se vê com o
+  sistema da VM no escuro; `-appearance dark` sozinho mostra o mesmo defeito.

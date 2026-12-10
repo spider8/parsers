@@ -9,7 +9,12 @@ struct Sidebar: View {
     var body: some View {
         List(selection: Binding(get: { nav.route }, set: { if let r = $0 { nav.go(r) } })) {
             NavigationLink(value: Route.welcome) {
-                Label("Boas-vindas", systemImage: "sparkles")
+                Label {
+                    Text("Boas-vindas")
+                } icon: {
+                    Image(systemName: "sparkles").whiteWhenSelected()
+                }
+                .whiteWhenSelected()
             }
 
             ForEach(Catalog.readingSections) { section in
@@ -72,6 +77,7 @@ private struct SidebarSection: View {
                     } icon: {
                         RowIcon(symbol: item.symbol, color: section.color)
                     }
+                    .whiteWhenSelected()
                 }
             }
         }
@@ -112,6 +118,7 @@ private struct ExerciseRow: View {
                 RowIcon(symbol: "circle", color: Catalog.exercisesColor)
             }
         }
+        .whiteWhenSelected()
     }
 }
 
@@ -126,6 +133,25 @@ private struct RowIcon: View {
         Image(systemName: symbol)
             .foregroundStyle(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(color))
     }
+}
+
+/// Branco na linha selecionada, e a cor do sistema fora dela. O sistema já faz isso, menos no
+/// escuro com "Aumentar contraste", em que deixa texto e ícone num azul-claro apagado sobre
+/// o azul da seleção. O ícone de um `Label` não herda o estilo do rótulo: leva o seu.
+private struct WhiteWhenSelected: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        if prominence == .increased {
+            content.foregroundStyle(.white)
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    func whiteWhenSelected() -> some View { modifier(WhiteWhenSelected()) }
 }
 
 /// O arquivo da bancada no topo da barra lateral, como o projeto no app de referência.
