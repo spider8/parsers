@@ -107,3 +107,9 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   continua genérico no Dock mesmo depois de ganhar um, porque `rm -rf` e recompilar no mesmo
   lugar não avisa o sistema. Regra: o `build.sh` roda `lsregister -f` no app depois de assinar;
   para um Dock que já guardou o genérico, `killall Dock` e reabrir o app.
+- **O painel ficava fechado depois de passar pelas Boas-vindas.** O `isPresented` do
+  `.inspector` é `showInspector && !welcome`, e ao entrar nas Boas-vindas o SwiftUI devolve
+  `false` pelo `set`, que gravava a preferência. O `set` agora ignora o valor quando a rota é
+  as Boas-vindas, lendo `nav.route` na hora: quem recebe o `false` é o binding criado antes da
+  troca de tela, e um `let welcome` capturado ainda vale `false`. Só apareceu clicando (na VM);
+  as capturas por argumento passavam `-showInspector` e escondiam o defeito.
