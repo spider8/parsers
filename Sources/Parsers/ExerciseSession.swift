@@ -105,6 +105,8 @@ final class ExerciseSession {
         compileError = nil
         running = true
         justSolved = false
+        // O Experimentar na tela é de um código que não existe mais: refaz com a mesma entrada.
+        if trace != nil { startTrace(traceInput) }
         suiteTask = Task {
             for await event in stream {
                 if Task.isCancelled { return }
@@ -159,9 +161,12 @@ final class ExerciseSession {
 
     func runTrace(input: String? = nil) {
         if let input { tryInput = input }
+        startTrace(tryInput)
+    }
+
+    private func startTrace(_ text: String) {
         traceTask?.cancel()
         let code = self.code
-        let text = tryInput
         tracing = true
         traceTask = Task {
             let result = await app.runner.trace(code: code, exercise: exercise, input: text)

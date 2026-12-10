@@ -186,8 +186,9 @@ private struct LaneView: View {
                         ForEach(ids, id: \.self) { id in
                             let n = tree.nodes[id]
                             if n.enterStep < step {
-                                CallBox(node: n, finished: n.exitStep < step, current: current == id, selected: selected == id)
-                                    .frame(width: max(cell * 0.9, CGFloat(n.end - n.start) * cell - 2), height: rowHeight - 3)
+                                let boxWidth = max(cell * 0.9, CGFloat(n.end - n.start) * cell - 2)
+                                CallBox(node: n, width: boxWidth, finished: n.exitStep < step, current: current == id, selected: selected == id)
+                                    .frame(width: boxWidth, height: rowHeight - 3)
                                     .offset(x: CGFloat(n.start) * cell + 1, y: CGFloat(row) * rowHeight)
                                     .onTapGesture { selected = (selected == id ? nil : id) }
                             }
@@ -203,16 +204,25 @@ private struct LaneView: View {
 
 private struct CallBox: View {
     let node: CallNode
+    let width: CGFloat
     let finished: Bool
     let current: Bool
     let selected: Bool
 
+    /// O nome cortado para a largura da caixa. Numa regra que consumiu um caractere só cabe a
+    /// inicial, e ela diz mais que as reticências que o sistema poria no lugar do nome inteiro.
+    private var label: String {
+        let fits = max(1, Int((width - 6) / 6.1))
+        if node.rule.count <= fits { return node.rule }
+        return fits < 4 ? String(node.rule.prefix(fits)) : node.rule.prefix(fits - 1) + "…"
+    }
+
     var body: some View {
         let color = node.threw && finished ? Theme.fail : TokenPalette.nonterminal
-        Text(node.rule)
+        Text(label)
             .font(.system(size: 10, weight: .medium, design: .monospaced))
             .lineLimit(1)
-            .truncationMode(.tail)
+            .fixedSize()
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .foregroundStyle(finished ? color : Theme.text)
