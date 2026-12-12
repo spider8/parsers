@@ -164,10 +164,12 @@ enum TokenPalette {
 struct LabelText: View {
     let text: String
     var color: Color = Theme.secondary
+    var lines = 1
 
-    init(_ text: String, color: Color = Theme.secondary) {
+    init(_ text: String, color: Color = Theme.secondary, lines: Int = 1) {
         self.text = text
         self.color = color
+        self.lines = lines
     }
 
     var body: some View {
@@ -176,7 +178,7 @@ struct LabelText: View {
             .font(Theme.label())
             .tracking(1)
             .foregroundStyle(color)
-            .lineLimit(1)
+            .lineLimit(lines)
     }
 }
 

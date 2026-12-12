@@ -2491,7 +2491,7 @@
        "O(n) with packrat"
       ],
       [
-       "How it's built",
+       "How it’s built",
        "pegen, Peggy, pest, LPeg"
       ]
      ]
@@ -2794,7 +2794,7 @@
        "O(n) to exponential"
       ],
       [
-       "How it's built",
+       "How it’s built",
        "library in the host language"
       ]
      ]
@@ -3394,7 +3394,7 @@
        "O(n) to O(n³)"
       ],
       [
-       "How it's built",
+       "How it’s built",
        "library or generator"
       ]
      ]

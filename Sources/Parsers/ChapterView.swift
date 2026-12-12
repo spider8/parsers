@@ -240,7 +240,10 @@ private struct FactsGrid: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                 VStack(alignment: .leading, spacing: 6) {
-                    LabelText(item.term)
+                    // Duas linhas: na janela mínima a coluna fica estreita para
+                    // "How it’s built" e "Como se obtém".
+                    LabelText(item.term, lines: 2)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(RichText.plain(item.html))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.text)
