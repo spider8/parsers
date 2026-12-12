@@ -9,7 +9,11 @@ struct WelcomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                hero
+                // Centrado sob o subtítulo: a imagem é mais larga que a janela (os glifos têm
+                // tamanho fixo), e um seletor no canto direito dela ficava fora da tela.
+                hero.overlay {
+                    languageSwitcher.offset(y: 118)
+                }
                 HStack(alignment: .top, spacing: 12) {
                     readingCard
                     practiceCard
@@ -33,11 +37,6 @@ struct WelcomeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .topTrailing) {
-            languageSwitcher
-                .padding(.top, 14)
-                .padding(.trailing, 18)
-        }
     }
 
     private var languageSwitcher: some View {
