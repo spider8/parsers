@@ -2734,21 +2734,21 @@
      "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: {\n      op: \"OR\",\n      left: { op: \"=\", left: { col: \"x\" }, right: { num: 1 } },\n      right: { op: \"=\", left: { col: \"y\" }, right: { num: 2 } }\n    },\n    right: {\n      op: \"NOT\",\n      expr: { op: \"<>\", left: { col: \"z\" }, right: { str: \"abc\" } }\n    }\n  },\n  orderBy: [],\n  limit: null\n}"
     },
     {
-     "in": "SELECT nome FROM pessoas WHERE apelido IS NOT NULL ORDER BY nome DESC, id LIMIT 10;",
+     "in": "SELECT name FROM people WHERE nickname IS NOT NULL ORDER BY name DESC, id LIMIT 10;",
      "out": {
       "select": [
-       "nome"
+       "name"
       ],
-      "from": "pessoas",
+      "from": "people",
       "where": {
        "op": "IS NOT NULL",
        "expr": {
-        "col": "apelido"
+        "col": "nickname"
        }
       },
       "orderBy": [
        {
-        "col": "nome",
+        "col": "name",
         "dir": "DESC"
        },
        {
@@ -2758,8 +2758,8 @@
       ],
       "limit": 10
      },
-     "outShort": "{ select: [\"nome\"], from: \"pessoas\", where: { op: \"IS NOT NULL\", expr: { col: \"apelido\" } }, orderBy: [{ col: \"nome\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }], limit: 10 }",
-     "outPretty": "{\n  select: [\"nome\"],\n  from: \"pessoas\",\n  where: { op: \"IS NOT NULL\", expr: { col: \"apelido\" } },\n  orderBy: [{ col: \"nome\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }],\n  limit: 10\n}"
+     "outShort": "{ select: [\"name\"], from: \"people\", where: { op: \"IS NOT NULL\", expr: { col: \"nickname\" } }, orderBy: [{ col: \"name\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }], limit: 10 }",
+     "outPretty": "{\n  select: [\"name\"],\n  from: \"people\",\n  where: { op: \"IS NOT NULL\", expr: { col: \"nickname\" } },\n  orderBy: [{ col: \"name\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }],\n  limit: 10\n}"
     },
     {
      "in": "SELECT a FROM t WHERE s = 'it''s'",
@@ -2964,14 +2964,14 @@
      "outPretty": "{\n  select: [\"selected\", \"fromage\"],\n  from: \"t\",\n  where: null,\n  orderBy: [{ col: \"selected\", dir: \"ASC\" }],\n  limit: null\n}"
     },
     {
-     "in": "SELECT * FROM t WHERE nome = ''",
+     "in": "SELECT * FROM t WHERE name = ''",
      "out": {
       "select": "*",
       "from": "t",
       "where": {
        "op": "=",
        "left": {
-        "col": "nome"
+        "col": "name"
        },
        "right": {
         "str": ""
@@ -2980,8 +2980,8 @@
       "orderBy": [],
       "limit": null
      },
-     "outShort": "{ select: \"*\", from: \"t\", where: { op: \"=\", left: { col: \"nome\" }, right: { str: \"\" } }, orderBy: [], limit: null }",
-     "outPretty": "{\n  select: \"*\",\n  from: \"t\",\n  where: { op: \"=\", left: { col: \"nome\" }, right: { str: \"\" } },\n  orderBy: [],\n  limit: null\n}"
+     "outShort": "{ select: \"*\", from: \"t\", where: { op: \"=\", left: { col: \"name\" }, right: { str: \"\" } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: \"*\",\n  from: \"t\",\n  where: { op: \"=\", left: { col: \"name\" }, right: { str: \"\" } },\n  orderBy: [],\n  limit: null\n}"
     },
     {
      "in": "SELECT a FROM t WHERE NOT a = 1 AND b = 2",
@@ -3080,7 +3080,7 @@
      "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"OR\",\n    left: { op: \"=\", left: { col: \"s\" }, right: { str: \"'\" } },\n    right: { op: \"=\", left: { col: \"s\" }, right: { str: \"a'\" } }\n  },\n  orderBy: [],\n  limit: null\n}"
     },
     {
-     "in": "SELECT a FROM t WHERE 'x' <= nome AND 10 > idade",
+     "in": "SELECT a FROM t WHERE 'x' <= name AND 10 > age",
      "out": {
       "select": [
        "a"
@@ -3094,7 +3094,7 @@
          "str": "x"
         },
         "right": {
-         "col": "nome"
+         "col": "name"
         }
        },
        "right": {
@@ -3103,15 +3103,15 @@
          "num": 10
         },
         "right": {
-         "col": "idade"
+         "col": "age"
         }
        }
       },
       "orderBy": [],
       "limit": null
      },
-     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"nome\" } }, right: { op: \">\", left: { num: 10 }, right: { col: \"idade\" } } }, orderBy: [], limit: null }",
-     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"nome\" } },\n    right: { op: \">\", left: { num: 10 }, right: { col: \"idade\" } }\n  },\n  orderBy: [],\n  limit: null\n}"
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"name\" } }, right: { op: \">\", left: { num: 10 }, right: { col: \"age\" } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"name\" } },\n    right: { op: \">\", left: { num: 10 }, right: { col: \"age\" } }\n  },\n  orderBy: [],\n  limit: null\n}"
     },
     {
      "in": "SELECT a, b , c FROM t ORDER BY b desc , a ASC limit 3 ;",
@@ -4382,15 +4382,15 @@
      "outPretty": "[\"10 20\"]"
     },
     {
-     "in": "let s = \"ola\"; print s + \", mundo\";",
+     "in": "let s = \"hello\"; print s + \", world\";",
      "out": [
-      "ola, mundo"
+      "hello, world"
      ],
-     "outShort": "[\"ola, mundo\"]",
-     "outPretty": "[\"ola, mundo\"]"
+     "outShort": "[\"hello, world\"]",
+     "outPretty": "[\"hello, world\"]"
     },
     {
-     "in": "let i = 1; let soma = 0; while (i <= 10) { soma = soma + i; i = i + 1; } print soma;",
+     "in": "let i = 1; let sum = 0; while (i <= 10) { sum = sum + i; i = i + 1; } print sum;",
      "out": [
       "55"
      ],
@@ -4420,7 +4420,7 @@
      "outPretty": "[\n  \"1\",\n  \"2\",\n  \"Fizz\",\n  \"4\",\n  \"Buzz\",\n  \"Fizz\",\n  \"7\",\n  \"8\",\n  \"Fizz\",\n  \"Buzz\",\n  \"11\",\n  \"Fizz\",\n  \"13\",\n  \"14\",\n  \"FizzBuzz\"\n]"
     },
     {
-     "in": "# os 10 primeiros números de Fibonacci\nlet a = 0; let b = 1; let n = 0;\nwhile (n < 10) {\n  print a;\n  let t = a + b;\n  a = b; b = t;\n  n = n + 1;\n}",
+     "in": "# the first 10 Fibonacci numbers\nlet a = 0; let b = 1; let n = 0;\nwhile (n < 10) {\n  print a;\n  let t = a + b;\n  a = b; b = t;\n  n = n + 1;\n}",
      "out": [
       "0",
       "1",
@@ -4454,7 +4454,7 @@
      "outPretty": "[\"5\"]"
     },
     {
-     "in": "# comentário\nprint 1; # fim\n# outro",
+     "in": "# a comment\nprint 1; # end\n# another",
      "out": [
       "1"
      ],
@@ -4492,12 +4492,12 @@
      "outPretty": "[\"3 2 14\"]"
     },
     {
-     "in": "let n = 7; if (n > 5) { if (n > 10) { print \"grande\"; } else { print \"médio\"; } } else { print \"pequeno\"; }",
+     "in": "let n = 7; if (n > 5) { if (n > 10) { print \"large\"; } else { print \"medium\"; } } else { print \"small\"; }",
      "out": [
-      "médio"
+      "medium"
      ],
-     "outShort": "[\"médio\"]",
-     "outPretty": "[\"médio\"]"
+     "outShort": "[\"medium\"]",
+     "outPretty": "[\"medium\"]"
     },
     {
      "in": "print 1 + 2 * 3, 8 - 6 / 2;",
@@ -4543,12 +4543,12 @@
      "outPretty": "[\"3\", \"1\"]"
     },
     {
-     "in": "if (false) { print 1; } else if (false) { print 2; } print \"fim\";",
+     "in": "if (false) { print 1; } else if (false) { print 2; } print \"end\";",
      "out": [
-      "fim"
+      "end"
      ],
-     "outShort": "[\"fim\"]",
-     "outPretty": "[\"fim\"]"
+     "outShort": "[\"end\"]",
+     "outPretty": "[\"end\"]"
     },
     {
      "in": "print 1",
