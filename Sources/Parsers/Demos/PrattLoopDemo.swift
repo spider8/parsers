@@ -4,19 +4,20 @@ import SwiftUI
 /// "Siga o laço", do protótipo: o parser de Pratt um evento por vez, com min_bp, a pilha de
 /// chamadas, a decisão do laço e a árvore parcial em S-expressão.
 struct PrattLoopDemo: View {
+    @Environment(AppModel.self) private var app
     @State private var source = "1 + 2 * 3"
     @State private var step = 0
 
     var body: some View {
-        let run = Workbench.run(source, options: .init(technique: .pratt))
+        let run = Workbench.run(source, options: .init(technique: .pratt, language: app.language))
         let events = run.events
         let event = events.indices.contains(step) ? events[step] : events.last
         VStack(alignment: .leading, spacing: 14) {
-            DemoInput(text: $source, presets: ["1 + 2 * 3", "1 * 2 + 3", "1 - 2 - 3", "2 ^ 3 ^ 2"], label: "Expressão a analisar")
+            DemoInput(text: $source, presets: ["1 + 2 * 3", "1 * 2 + 3", "1 - 2 - 3", "2 ^ 3 ^ 2"], label: app.l("Expression to parse", "Expressão a analisar"))
 
             if let event {
                 VStack(alignment: .leading, spacing: 8) {
-                    PanelLabel("Fila de tokens", note: "o anel marca o token que o laço está olhando")
+                    PanelLabel(app.l("Token queue", "Fila de tokens"), note: app.l("the ring marks the token the loop is looking at", "o anel marca o token que o laço está olhando"))
                     FlowLayout(spacing: 6) {
                         ForEach(Array(run.tokens.enumerated()), id: \.offset) { i, token in
                             TokenChip(text: token.text, caption: caption(token), color: color(token), state: state(i, event: event, last: step == events.count - 1))
@@ -25,28 +26,28 @@ struct PrattLoopDemo: View {
                 }
 
                 HStack(spacing: 0) {
-                    stat("Passo", "\(step + 1)", detail: "de \(events.count)")
+                    stat(app.l("Step", "Passo"), "\(step + 1)", detail: app.l("of \(events.count)", "de \(events.count)"))
                     divider
                     stat("min_bp", minPower(event).map(String.init) ?? "—")
                     divider
-                    stat("Próximo", next(run, event))
+                    stat(app.l("Next", "Próximo"), next(run, event))
                     divider
-                    stat("Chamadas na pilha", "\(event.stack.count)")
+                    stat(app.l("Calls on stack", "Chamadas na pilha"), "\(event.stack.count)")
                 }
                 .padding(.vertical, 4)
 
                 HStack(alignment: .top, spacing: 12) {
                     DemoPanel {
-                        PanelLabel("Decisão")
+                        PanelLabel(app.l("Decision", "Decisão"))
                         if let decision = event.decision {
-                            Text(decision.text)
+                            Text(decision.text(for: app.language))
                                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(decision.descends ? Theme.pass : Theme.warn)
                         }
                         RichTextView(html: event.message, size: 13, color: event.isError ? Theme.fail : Theme.secondary)
                     }
                     DemoPanel {
-                        PanelLabel("Árvore até aqui")
+                        PanelLabel(app.l("Tree so far", "Árvore até aqui"))
                         Text(run.sExpression(at: event))
                             .font(.system(size: 14, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Theme.text)
@@ -61,12 +62,12 @@ struct PrattLoopDemo: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
-                    Button("Próximo passo") { step = min(step + 1, events.count - 1) }
+                    Button(app.l("Next step", "Próximo passo")) { step = min(step + 1, events.count - 1) }
                         .buttonStyle(.borderedProminent)
                         .disabled(step >= events.count - 1)
-                    Button("Até o fim") { step = events.count - 1 }
+                    Button(app.l("Run to end", "Até o fim")) { step = events.count - 1 }
                         .disabled(step >= events.count - 1)
-                    Button("Reiniciar") { step = 0 }
+                    Button(app.l("Reset", "Reiniciar")) { step = 0 }
                         .disabled(step == 0)
                 }
                 .controlSize(.regular)
@@ -90,7 +91,7 @@ struct PrattLoopDemo: View {
     }
 
     private func caption(_ token: Workbench.Token) -> String {
-        guard token.kind == .op, let bp = Workbench.Options().bindingPower(token.text) else { return token.label }
+        guard token.kind == .op, let bp = Workbench.Options(language: app.language).bindingPower(token.text) else { return token.label(for: app.language) }
         return "\(bp.left)·\(bp.right)"
     }
 
@@ -122,7 +123,7 @@ struct PrattLoopDemo: View {
         guard run.tokens.indices.contains(event.consumed) else { return "—" }
         let token = run.tokens[event.consumed]
         if token.kind == .end { return "$" }
-        if let bp = Workbench.Options().bindingPower(token.text), token.kind == .op { return "\(token.text) → \(bp.left)" }
+        if let bp = Workbench.Options(language: app.language).bindingPower(token.text), token.kind == .op { return "\(token.text) → \(bp.left)" }
         return token.text
     }
 }

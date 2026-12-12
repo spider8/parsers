@@ -6,6 +6,15 @@ public struct EarleyItem: Decodable, Sendable, Hashable {
         case predict = "prevê"
         case scan = "lê"
         case complete = "completa"
+
+        public func label(for language: AppLanguage) -> String {
+            switch self {
+            case .start: language.pick("start", "início")
+            case .predict: language.pick("predict", "prevê")
+            case .scan: language.pick("scan", "lê")
+            case .complete: language.pick("complete", "completa")
+            }
+        }
     }
 
     public let lhs: String

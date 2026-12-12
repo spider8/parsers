@@ -3,6 +3,11 @@
 const Engine = (() => {
   'use strict';
 
+  let lang = 'en';
+  const isPt = () => lang === 'pt';
+  function setLang(l) { lang = l === 'pt' ? 'pt' : 'en'; }
+  function getLang() { return lang; }
+
   class ParseError extends Error {
     constructor(message, tok) { super(message); this.tok = tok; }
   }
@@ -36,7 +41,7 @@ const Engine = (() => {
 
   /* nome do terminal que um token representa nas gramáticas dos diagramas */
   const term = (t) => (t.type === 'num' ? 'num' : t.type === 'eof' ? '$' : t.text);
-  const show = (t) => (t.type === 'eof' ? 'o fim da entrada' : `"${t.text}"`);
+  const show = (t) => (t.type === 'eof' ? (isPt() ? 'o fim da entrada' : 'end of input') : `"${t.text}"`);
   const leafKind = (t) => ({ num: 'num', id: 'id', op: 'op', lparen: 'punct', rparen: 'punct', bad: 'err', eof: 'eof' }[t.type]);
 
   /* ---------- Pratt ---------- */
@@ -65,30 +70,30 @@ const Engine = (() => {
       if (t.type === 'num') lhs = { type: 'num', value: parseFloat(t.text), text: t.text };
       else if (t.type === 'id') lhs = { type: 'id', name: t.text };
       else if (t.type === 'lparen') {
-        say(depth + 1, 'abre "(": começa de novo com força 0');
+        say(depth + 1, isPt() ? 'abre "(": começa de novo com força 0' : 'opens "(": restarts at binding power 0');
         lhs = expr(0, depth + 1);
-        if (peek().type !== 'rparen') throw new ParseError(`esperava ")" e encontrei ${show(peek())}`, peek());
+        if (peek().type !== 'rparen') throw new ParseError(isPt() ? `esperava ")" e encontrei ${show(peek())}` : `expected ")" and got ${show(peek())}`, peek());
         next();
       } else if (t.type === 'op' && t.text === '-') {
-        say(depth + 1, `"-" prefixo: o operando é expr(${PREFIX_BP})`);
+        say(depth + 1, isPt() ? `"-" prefixo: o operando é expr(${PREFIX_BP})` : `prefix "-": operand is expr(${PREFIX_BP})`);
         lhs = { type: 'neg', arg: expr(PREFIX_BP, depth + 1) };
       } else {
-        throw new ParseError(`esperava um número, um nome ou "(" e encontrei ${show(t)}`, t);
+        throw new ParseError(isPt() ? `esperava um número, um nome ou "(" e encontrei ${show(t)}` : `expected a number, identifier, or "(" and got ${show(t)}`, t);
       }
-      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, `operando ${lhs.text || lhs.name}`);
+      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, (isPt() ? 'operando ' : 'operand ') + (lhs.text || lhs.name));
 
       for (;;) {
         const op = peek();
         if (op.type !== 'op') break;
         const bp = bpOf(table, op.text);
-        if (!bp) throw new ParseError(`operador desconhecido ${show(op)}`, op);
+        if (!bp) throw new ParseError(isPt() ? `operador desconhecido ${show(op)}` : `unknown operator ${show(op)}`, op);
         const [l, r] = bp;
         if (l < minBp) {
-          say(depth + 1, `vê "${op.text}" (força ${l} < ${minBp}): devolve o que tem`);
+          say(depth + 1, isPt() ? `vê "${op.text}" (força ${l} < ${minBp}): devolve o que tem` : `sees "${op.text}" (power ${l} < ${minBp}): returns lhs`);
           break;
         }
         next();
-        say(depth + 1, `vê "${op.text}" (força ${l} ≥ ${minBp}): consome e chama expr(${r})`);
+        say(depth + 1, isPt() ? `vê "${op.text}" (força ${l} ≥ ${minBp}): consome e chama expr(${r})` : `sees "${op.text}" (power ${l} ≥ ${minBp}): consumes and calls expr(${r})`);
         const rhs = expr(r, depth + 1);
         lhs = { type: 'bin', op: op.text, left: lhs, right: rhs };
       }
@@ -96,7 +101,7 @@ const Engine = (() => {
     }
 
     const ast = expr(0, 0);
-    if (peek().type !== 'eof') throw new ParseError(`sobrou ${show(peek())} depois do fim da expressão`, peek());
+    if (peek().type !== 'eof') throw new ParseError(isPt() ? `sobrou ${show(peek())} depois do fim da expressão` : `unexpected ${show(peek())} after end of expression`, peek());
     return ast;
   }
 
@@ -125,7 +130,7 @@ const Engine = (() => {
   function astToTree(a) {
     if (a.type === 'num') return { label: a.text, kind: 'num' };
     if (a.type === 'id') return { label: a.name, kind: 'id' };
-    if (a.type === 'neg') return { label: '-', tag: 'unário', kind: 'op', children: [astToTree(a.arg)] };
+    if (a.type === 'neg') return { label: '-', tag: isPt() ? 'unário' : 'unary', kind: 'op', children: [astToTree(a.arg)] };
     return { label: a.op, kind: 'op', children: [astToTree(a.left), astToTree(a.right)] };
   }
 
@@ -141,21 +146,25 @@ const Engine = (() => {
       steps.push({ type, msg, pos, stack: stack.slice(), roots: roots.slice(), fresh });
     const peek = () => tokens[pos];
     const isOp = (ops) => peek().type === 'op' && ops.includes(peek().text);
-    const enter = (name, why) => { stack.push(name); snap('enter', `${why} chama <code>${name}()</code>`); };
-    const exit = (name, what) => { snap('exit', `<code>${name}()</code> retorna ${what}`); stack.pop(); };
-    const desc = (n) => (n.children ? `o nó <code>${n.label}</code>` : `<code>${n.label}</code>`);
+    const enter = (name, why) => { stack.push(name); snap('enter', isPt() ? `${why} chama <code>${name}()</code>` : `${why} calls <code>${name}()</code>`); };
+    const exit = (name, what) => { snap('exit', isPt() ? `<code>${name}()</code> retorna ${what}` : `<code>${name}()</code> returns ${what}`); stack.pop(); };
+    const desc = (n) => (n.children ? (isPt() ? `o nó <code>${n.label}</code>` : `node <code>${n.label}</code>`) : `<code>${n.label}</code>`);
     function build(opTok, left, right) {
       const node = { label: opTok.text, kind: 'op', children: [left, right] };
       roots = roots.filter((r) => r !== left && r !== right);
       roots.push(node);
-      snap('build', `Com os dois lados prontos, <code>${stack[stack.length - 1]}()</code> monta o nó <code>${opTok.text}</code>.`, node);
+      snap('build', isPt()
+        ? `Com os dois lados prontos, <code>${stack[stack.length - 1]}()</code> monta o nó <code>${opTok.text}</code>.`
+        : `With both sides ready, <code>${stack[stack.length - 1]}()</code> builds node <code>${opTok.text}</code>.`, node);
       return node;
     }
     function binary(name, ops, sub) {
       let left = sub(`<code>${name}()</code>`);
       while (isOp(ops)) {
         const op = tokens[pos++];
-        snap('consume', `<code>${name}()</code> vê <code>${op.text}</code> no laço e consome.`);
+        snap('consume', isPt()
+          ? `<code>${name}()</code> vê <code>${op.text}</code> no laço e consome.`
+          : `<code>${name}()</code> sees <code>${op.text}</code> in the loop and consumes it.`);
         const right = sub(`<code>${name}()</code>`);
         left = build(op, left, right);
       }
@@ -171,33 +180,49 @@ const Engine = (() => {
         pos++;
         const node = { label: t.text, kind: 'num' };
         roots.push(node);
-        snap('consume', `<code>factor()</code> consome o número <code>${t.text}</code> e cria uma folha.`, node);
+        snap('consume', isPt()
+          ? `<code>factor()</code> consome o número <code>${t.text}</code> e cria uma folha.`
+          : `<code>factor()</code> consumes the number <code>${t.text}</code> and creates a leaf.`, node);
         exit('factor', desc(node));
         return node;
       }
       if (t.type === 'lparen') {
         pos++;
-        snap('consume', '<code>factor()</code> consome <code>(</code> e vai analisar a expressão de dentro.');
+        snap('consume', isPt()
+          ? '<code>factor()</code> consome <code>(</code> e vai analisar a expressão de dentro.'
+          : '<code>factor()</code> consumes <code>(</code> and parses the inner expression.');
         const inner = expr('<code>factor()</code>');
-        if (peek().type !== 'rparen') throw new ParseError(`<code>factor()</code> esperava <code>)</code> e encontrou ${show(peek())}.`, peek());
+        if (peek().type !== 'rparen') throw new ParseError(isPt()
+          ? `<code>factor()</code> esperava <code>)</code> e encontrou ${show(peek())}.`
+          : `<code>factor()</code> expected <code>)</code> and got ${show(peek())}.`, peek());
         pos++;
-        snap('consume', '<code>factor()</code> consome <code>)</code>. O parêntese não vira nó: a forma da árvore já guarda o agrupamento.');
+        snap('consume', isPt()
+          ? '<code>factor()</code> consome <code>)</code>. O parêntese não vira nó: a forma da árvore já guarda o agrupamento.'
+          : '<code>factor()</code> consumes <code>)</code>. Parentheses do not become nodes: the tree shape already captures grouping.');
         exit('factor', desc(inner));
         return inner;
       }
-      throw new ParseError(`<code>factor()</code> esperava um número ou <code>(</code> e encontrou ${show(t)}.`, t);
+      throw new ParseError(isPt()
+        ? `<code>factor()</code> esperava um número ou <code>(</code> e encontrou ${show(t)}.`
+        : `<code>factor()</code> expected a number or <code>(</code> and got ${show(t)}.`, t);
     }
 
-    snap('start', 'A análise começa pelo símbolo inicial da gramática. Nenhum token foi consumido.');
+    snap('start', isPt()
+      ? 'A análise começa pelo símbolo inicial da gramática. Nenhum token foi consumido.'
+      : 'Parsing begins at the grammar’s start symbol. No tokens have been consumed yet.');
     let ok = false;
     try {
-      const ast = expr('O programa');
-      if (peek().type !== 'eof') throw new ParseError(`A expressão terminou, mas sobrou ${show(peek())} na entrada.`, peek());
-      snap('accept', 'Todos os tokens foram consumidos e sobrou uma única árvore: a entrada é válida.', ast);
+      const ast = expr(isPt() ? 'O programa' : 'The program');
+      if (peek().type !== 'eof') throw new ParseError(isPt()
+        ? `A expressão terminou, mas sobrou ${show(peek())} na entrada.`
+        : `The expression ended, but ${show(peek())} remained in the input.`, peek());
+      snap('accept', isPt()
+        ? 'Todos os tokens foram consumidos e sobrou uma única árvore: a entrada é válida.'
+        : 'All tokens were consumed and a single tree remains: the input is valid.', ast);
       ok = true;
     } catch (e) {
       if (!(e instanceof ParseError)) throw e;
-      snap('error', `Erro de sintaxe: ${e.message}`);
+      snap('error', (isPt() ? 'Erro de sintaxe: ' : 'Syntax error: ') + e.message);
     }
     return { steps, ok };
   }
@@ -220,14 +245,14 @@ const Engine = (() => {
       if (t.type === 'num') return { label: 'factor', kind: 'nt', children: [leaf()] };
       if (t.type === 'lparen') {
         const kids = [leaf(), expr()];
-        if (peek().type !== 'rparen') throw new ParseError(`esperava ")" e encontrei ${show(peek())}`, peek());
+        if (peek().type !== 'rparen') throw new ParseError(isPt() ? `esperava ")" e encontrei ${show(peek())}` : `expected ")" and got ${show(peek())}`, peek());
         kids.push(leaf());
         return { label: 'factor', kind: 'nt', children: kids };
       }
-      throw new ParseError(`esperava um número ou "(" e encontrei ${show(t)}`, t);
+      throw new ParseError(isPt() ? `esperava um número ou "(" e encontrei ${show(t)}` : `expected a number or "(" and got ${show(t)}`, t);
     }
     const tree = expr();
-    if (peek().type !== 'eof') throw new ParseError(`sobrou ${show(peek())}`, peek());
+    if (peek().type !== 'eof') throw new ParseError(isPt() ? `sobrou ${show(peek())}` : `unexpected ${show(peek())}`, peek());
     return tree;
   }
 
@@ -309,15 +334,21 @@ const Engine = (() => {
       const a = term(tokens[pos]);
       const base = { stack: stack.slice(), pos, out: out.slice() };
       if (top === '$' && a === '$') {
-        steps.push({ ...base, type: 'accept', msg: 'A pilha e a entrada chegaram ao fim juntas: a entrada é aceita.' });
+        steps.push({ ...base, type: 'accept', msg: isPt()
+          ? 'A pilha e a entrada chegaram ao fim juntas: a entrada é aceita.'
+          : 'The stack and input reached the end together: the input is accepted.' });
         return { steps, ok: true };
       }
       if (!ll.isNT(top)) {
         if (top === a) {
-          steps.push({ ...base, type: 'match', msg: `O topo é o terminal <code>${top}</code> e o próximo token também: casa, desempilha e avança.` });
+          steps.push({ ...base, type: 'match', msg: isPt()
+            ? `O topo é o terminal <code>${top}</code> e o próximo token também: casa, desempilha e avança.`
+            : `The top is terminal <code>${top}</code> and the next token matches: pop and advance.` });
           stack.pop(); pos++;
         } else {
-          steps.push({ ...base, type: 'error', msg: `Erro de sintaxe: a pilha esperava <code>${top}</code> e a entrada tem ${show(tokens[pos])}.` });
+          steps.push({ ...base, type: 'error', msg: isPt()
+            ? `Erro de sintaxe: a pilha esperava <code>${top}</code> e a entrada tem ${show(tokens[pos])}.`
+            : `Syntax error: the stack expected <code>${top}</code> and the input has ${show(tokens[pos])}.` });
           return { steps, ok: false };
         }
         continue;
@@ -325,14 +356,19 @@ const Engine = (() => {
       const r = ll.table[top][a];
       if (r === undefined) {
         const exp = Object.keys(ll.table[top]).map((t) => `<code>${t}</code>`).join(', ');
-        steps.push({ ...base, type: 'error', cell: [top, a], msg: `Erro de sintaxe: a célula [${top}, ${a}] está vazia. Para ${top}, a tabela só aceita ${exp}.` });
+        steps.push({ ...base, type: 'error', cell: [top, a], msg: isPt()
+          ? `Erro de sintaxe: a célula [${top}, ${a}] está vazia. Para ${top}, a tabela só aceita ${exp}.`
+          : `Syntax error: cell [${top}, ${a}] is empty. For ${top}, the table only accepts ${exp}.` });
         return { steps, ok: false };
       }
       const rhs = ll.rules[r][1];
       steps.push({
         ...base, type: 'predict', cell: [top, a], rule: r,
-        msg: `Topo <code>${top}</code>, próximo token <code>${a}</code>: a tabela manda usar <code>${ruleText(ll.rules[r])}</code>. ` +
-          (rhs.length ? 'Desempilha e empilha o lado direito de trás para frente.' : 'Lado direito vazio: só desempilha.'),
+        msg: isPt()
+          ? `Topo <code>${top}</code>, próximo token <code>${a}</code>: a tabela manda usar <code>${ruleText(ll.rules[r])}</code>. ` +
+            (rhs.length ? 'Desempilha e empilha o lado direito de trás para frente.' : 'Lado direito vazio: só desempilha.')
+          : `Top <code>${top}</code>, next token <code>${a}</code>: table selects <code>${ruleText(ll.rules[r])}</code>. ` +
+            (rhs.length ? 'Pop and push the right-hand side in reverse order.' : 'Empty right-hand side: just pop.'),
       });
       stack.pop();
       for (let i = rhs.length - 1; i >= 0; i--) stack.push(rhs[i]);
@@ -424,11 +460,15 @@ const Engine = (() => {
       };
       if (!act) {
         const exp = Object.keys(lr.action[s]).map((t) => `<code>${t}</code>`).join(', ');
-        steps.push({ ...base, type: 'error', msg: `Erro de sintaxe: no estado ${s} não há ação para ${show(tok)}. Aqui só cabem ${exp}.` });
+        steps.push({ ...base, type: 'error', msg: isPt()
+          ? `Erro de sintaxe: no estado ${s} não há ação para ${show(tok)}. Aqui só cabem ${exp}.`
+          : `Syntax error: state ${s} has no action for ${show(tok)}. Only ${exp} are valid here.` });
         return { steps, ok: false };
       }
       if (act.type === 'shift') {
-        steps.push({ ...base, type: 'shift', act, msg: `Estado ${s}, próximo token <code>${a}</code>: <strong>shift</strong>. Empilha o token e vai para o estado ${act.to}.` });
+        steps.push({ ...base, type: 'shift', act, msg: isPt()
+          ? `Estado ${s}, próximo token <code>${a}</code>: <strong>shift</strong>. Empilha o token e vai para o estado ${act.to}.`
+          : `State ${s}, next token <code>${a}</code>: <strong>shift</strong>. Push the token and go to state ${act.to}.` });
         fresh = { label: tok.text, kind: leafKind(tok) };
         stack.push({ state: act.to, sym: a, node: fresh });
         pos++;
@@ -438,14 +478,19 @@ const Engine = (() => {
         const to = lr.goto[under][A];
         steps.push({
           ...base, type: 'reduce', act, gotoCell: [under, A],
-          msg: `Estado ${s}, próximo token <code>${a}</code>: <strong>reduce</strong> por <code>${ruleText(lr.rules[act.rule])}</code>. ` +
-            `Desempilha ${rhs.length} ${rhs.length === 1 ? 'símbolo' : 'símbolos'}, volta ao estado ${under} e GOTO[${under}, ${A}] leva ao estado ${to}.`,
+          msg: isPt()
+            ? `Estado ${s}, próximo token <code>${a}</code>: <strong>reduce</strong> por <code>${ruleText(lr.rules[act.rule])}</code>. ` +
+              `Desempilha ${rhs.length} ${rhs.length === 1 ? 'símbolo' : 'símbolos'}, volta ao estado ${under} e GOTO[${under}, ${A}] leva ao estado ${to}.`
+            : `State ${s}, next token <code>${a}</code>: <strong>reduce</strong> by <code>${ruleText(lr.rules[act.rule])}</code>. ` +
+              `Pop ${rhs.length} ${rhs.length === 1 ? 'symbol' : 'symbols'}, return to state ${under}, and GOTO[${under}, ${A}] goes to state ${to}.`,
         });
         const kids = stack.splice(stack.length - rhs.length, rhs.length).map((e) => e.node);
         fresh = { label: A, kind: 'nt', children: kids };
         stack.push({ state: to, sym: A, node: fresh });
       } else {
-        steps.push({ ...base, type: 'accept', act, msg: 'Estado 1 com a entrada no fim: <strong>accept</strong>. A pilha guarda a árvore completa.' });
+        steps.push({ ...base, type: 'accept', act, msg: isPt()
+          ? 'Estado 1 com a entrada no fim: <strong>accept</strong>. A pilha guarda a árvore completa.'
+          : 'State 1 at end of input: <strong>accept</strong>. The stack holds the complete tree.' });
         return { steps, ok: true, tree: stack[stack.length - 1].node };
       }
     }
@@ -582,6 +627,7 @@ const Engine = (() => {
   }
 
   return {
+    setLang, getLang,
     ParseError, lex, term, show, leafKind,
     DEFAULT_OPS, PREFIX_BP, bpOf, pratt, evalAst, parenthesize, astToTree, countNodes,
     rdTrace, cst,

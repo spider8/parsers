@@ -12,12 +12,12 @@ struct RecursiveDescentDemo: View {
         let trace = app.engine.recursiveDescent(source)
         let current = trace.steps.indices.contains(step) ? trace.steps[step] : trace.steps.last
         VStack(alignment: .leading, spacing: 14) {
-            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "8 - 3 - 2", "1 + * 2"], label: "Entrada do parser de descida recursiva")
+            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "8 - 3 - 2", "1 + * 2"], label: app.l("Recursive descent parser input", "Entrada do parser de descida recursiva"))
             if let current {
                 StepperBar(index: $step, count: trace.steps.count, message: current.msg, kind: current.type)
                 HStack(alignment: .top, spacing: 14) {
                     DemoPanel {
-                        PanelLabel("As três funções")
+                        PanelLabel(app.l("The three functions", "As três funções"))
                         ForEach(["expr", "term", "factor"], id: \.self) { fn in
                             let on = current.stack.last == fn
                             CodeBlock(snippet: CodeSnippet(segments: app.guide.rdCode[fn] ?? []), size: 10.5)
@@ -28,15 +28,15 @@ struct RecursiveDescentDemo: View {
                     .frame(width: 440)
 
                     DemoPanel {
-                        PanelLabel("Tokens", note: "o anel marca o próximo")
+                        PanelLabel("Tokens", note: app.l("the ring marks the next one", "o anel marca o próximo"))
                         TokenStrip(tokens: trace.tokens, position: current.pos, finished: current.type == .accept)
-                        PanelLabel("Pilha de chamadas", note: "topo em cima")
+                        PanelLabel(app.l("Call stack", "Pilha de chamadas"), note: app.l("top at the top", "topo em cima"))
                         CallStackView(frames: current.stack)
-                        PanelLabel("Árvores já montadas")
+                        PanelLabel(app.l("Trees built so far", "Árvores já montadas"))
                         TreeView(
                             roots: current.roots,
                             fresh: Set([current.fresh?.id].compactMap { $0 }),
-                            empty: "nenhum nó ainda: a árvore só nasce na volta das chamadas",
+                            empty: app.l("no nodes yet: the tree only grows as calls return", "nenhum nó ainda: a árvore só nasce na volta das chamadas"),
                             minHeight: 152
                         )
                     }
@@ -50,6 +50,7 @@ struct RecursiveDescentDemo: View {
 
 /// Pilha de chamadas vertical: o topo em cima, destacado.
 struct CallStackView: View {
+    @Environment(AppModel.self) private var app
     let frames: [String]
     var minHeight: CGFloat = 150
 
@@ -57,7 +58,7 @@ struct CallStackView: View {
         VStack(spacing: 4) {
             Spacer(minLength: 0)
             if frames.isEmpty {
-                Text("pilha vazia")
+                Text(app.l("empty stack", "pilha vazia"))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.secondary)
             }
@@ -66,7 +67,7 @@ struct CallStackView: View {
                 HStack {
                     Text(frame.contains("(") ? frame : frame + "()").fontWeight(.semibold)
                     Spacer()
-                    Text("nível \(i + 1)").font(.system(size: 10)).foregroundStyle(Theme.secondary)
+                    Text(app.l("level \(i + 1)", "nível \(i + 1)")).font(.system(size: 10)).foregroundStyle(Theme.secondary)
                 }
                 .font(.system(size: 13, design: .monospaced))
                 .foregroundStyle(top ? Theme.link : Theme.text)

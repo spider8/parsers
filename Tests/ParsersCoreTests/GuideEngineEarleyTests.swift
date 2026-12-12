@@ -3,7 +3,7 @@ import Testing
 
 @MainActor
 @Test func earleyKeepsBothDerivationsOfTheAmbiguousSum() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let run = engine.earley("n + n + n")
     #expect(run.accepted)
     #expect(run.words == ["n", "+", "n", "+", "n"])
@@ -24,7 +24,7 @@ import Testing
 
 @MainActor
 @Test func earleyStopsAtTheFirstEmptySet() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let run = engine.earley("n + + n")
     #expect(!run.accepted)
     #expect(run.sets.map(\.count) == [2, 2, 3, 0, 0])

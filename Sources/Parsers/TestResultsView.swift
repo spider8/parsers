@@ -2,6 +2,7 @@ import ParsersCore
 import SwiftUI
 
 struct TestResultsView: View {
+    @Environment(AppModel.self) private var app
     let session: ExerciseSession
     let onReveal: (Int) -> Void
     let onTry: (String) -> Void
@@ -31,7 +32,7 @@ struct TestResultsView: View {
                         Divider().overlay(Theme.hairline)
                     }
                     if onlyFailures, visibleIndices.isEmpty, !session.running {
-                        Text("Nenhuma falha.").foregroundStyle(Theme.secondary).padding(20)
+                        Text(app.l("No failures.", "Nenhuma falha.")).foregroundStyle(Theme.secondary).padding(20)
                     }
                 }
             }
@@ -44,11 +45,11 @@ struct TestResultsView: View {
             ProgressView(value: Double(session.passedCount), total: Double(total))
                 .tint(session.allPassed ? Theme.pass : Theme.warn)
                 .frame(width: 160)
-            Text("\(session.passedCount) de \(total) passaram")
+            Text(app.l("\(session.passedCount) of \(total) passed", "\(session.passedCount) de \(total) passaram"))
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Theme.secondary)
             Spacer()
-            Toggle("Só as falhas", isOn: $onlyFailures).toggleStyle(.checkbox).font(.system(size: 12))
+            Toggle(app.l("Failures only", "Só as falhas"), isOn: $onlyFailures).toggleStyle(.checkbox).font(.system(size: 12))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -66,6 +67,7 @@ struct TestResultsView: View {
 }
 
 private struct CompileErrorRow: View {
+    @Environment(AppModel.self) private var app
     let error: CompileError
     let onReveal: (Int) -> Void
 
@@ -73,12 +75,12 @@ private struct CompileErrorRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Theme.fail)
             VStack(alignment: .leading, spacing: 4) {
-                Text("O código não compila").fontWeight(.semibold)
+                Text(app.l("Code doesn't compile", "O código não compila")).fontWeight(.semibold)
                 Text(error.message).font(Theme.mono).foregroundStyle(Theme.prose).textSelection(.enabled)
             }
             Spacer()
             if let line = error.line {
-                Button("Ir para a linha \(line)") { onReveal(line) }
+                Button(app.l("Go to line \(line)", "Ir para a linha \(line)")) { onReveal(line) }
             }
         }
         .padding(14)
@@ -86,23 +88,28 @@ private struct CompileErrorRow: View {
     }
 }
 
-/// Texto curto do motivo de uma falha, igual ao do playground.
-func whyText(_ test: ExerciseTest, _ r: TestOutcome) -> String {
+/// Short failure reason text, matching the playground.
+func whyText(_ test: ExerciseTest, _ r: TestOutcome, language: AppLanguage) -> String {
     let e = r.error
     switch r.why {
     case "value": return r.gotShort ?? ""
-    case "accepted": return "aceitou → " + (r.gotShort ?? "")
-    case "rejected": return "rejeitou na pos. \(e?.pos.map(String.init) ?? "?"): \(e?.message ?? "")"
-    case "pos": return "rejeitou na pos. \(e?.pos.map(String.init) ?? "?") (esperado: \(test.pos.map(String.init) ?? "?"))"
-    case "runtime": return "\(e?.name ?? "Erro"): \(e?.message ?? "")"
+    case "accepted": return language.pick("accepted → ", "aceitou → ") + (r.gotShort ?? "")
+    case "rejected":
+        let pos = e?.pos.map(String.init) ?? "?"
+        return language.pick("rejected at pos. \(pos): \(e?.message ?? "")", "rejeitou na pos. \(pos): \(e?.message ?? "")")
+    case "pos":
+        let pos = e?.pos.map(String.init) ?? "?"
+        let exp = test.pos.map(String.init) ?? "?"
+        return language.pick("rejected at pos. \(pos) (expected: \(exp))", "rejeitou na pos. \(pos) (esperado: \(exp))")
+    case "runtime": return "\(e?.name ?? language.pick("Error", "Erro")): \(e?.message ?? "")"
     case "fatal":
         switch e?.fatal {
-        case "leftrec": return "recursão à esquerda"
-        case "timeout": return "tempo esgotado: laço infinito?"
-        case "skipped": return "não rodou"
-        case "noparse": return "falta parse()"
-        case "depth": return "recursão sem fim"
-        case "calls": return "chamadas demais"
+        case "leftrec": return language.pick("left recursion", "recursão à esquerda")
+        case "timeout": return language.pick("timed out: infinite loop?", "tempo esgotado: laço infinito?")
+        case "skipped": return language.pick("skipped", "não rodou")
+        case "noparse": return language.pick("missing parse()", "falta parse()")
+        case "depth": return language.pick("infinite recursion", "recursão sem fim")
+        case "calls": return language.pick("too many calls", "chamadas demais")
         default: return e?.message ?? ""
         }
     default: return ""
@@ -110,6 +117,7 @@ func whyText(_ test: ExerciseTest, _ r: TestOutcome) -> String {
 }
 
 private struct TestRow: View {
+    @Environment(AppModel.self) private var app
     let index: Int
     let test: ExerciseTest
     let outcome: TestOutcome?
@@ -125,18 +133,18 @@ private struct TestRow: View {
             Button(action: onToggle) {
                 HStack(spacing: 10) {
                     statusIcon.frame(width: 16)
-                    Text(visibleInput(test.input))
+                    Text(visibleInput(test.input, language: app.language))
                         .font(Theme.mono)
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("ESPERADO").font(Theme.label(8)).foregroundStyle(Theme.tertiary)
+                        Text(app.l("EXPECTED", "ESPERADO")).font(Theme.label(8)).foregroundStyle(Theme.tertiary)
                         expected.lineLimit(1)
                     }
                     .frame(width: 220, alignment: .leading)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("OBTIDO").font(Theme.label(8)).foregroundStyle(Theme.tertiary)
+                        Text(app.l("GOT", "OBTIDO")).font(Theme.label(8)).foregroundStyle(Theme.tertiary)
                         Text(gotText).font(Theme.mono).foregroundStyle(gotColor).lineLimit(1)
                     }
                     .frame(width: 240, alignment: .leading)
@@ -170,9 +178,9 @@ private struct TestRow: View {
     @ViewBuilder private var expected: some View {
         switch test.kind {
         case .reject:
-            Text("rejeita" + (test.pos.map { " · pos. \($0)" } ?? "")).font(Theme.mono).foregroundStyle(TokenPalette.op)
+            Text(app.l("rejects", "rejeita") + (test.pos.map { " · pos. \($0)" } ?? "")).font(Theme.mono).foregroundStyle(TokenPalette.op)
         case .accept:
-            Text("aceita").font(Theme.mono).foregroundStyle(TokenPalette.string)
+            Text(app.l("accepts", "aceita")).font(Theme.mono).foregroundStyle(TokenPalette.string)
         case .value:
             let short = test.expectedShort ?? ""
             Text(CodePalette.attributed(short, spans: Highlighter.value(short)))
@@ -182,10 +190,12 @@ private struct TestRow: View {
     private var gotText: String {
         guard let r = outcome else { return running ? "…" : "" }
         if r.passed {
-            if test.reject { return "rejeitou" + (r.error?.pos.map { " na pos. \($0)" } ?? "") }
-            return r.gotShort ?? "aceitou"
+            if test.reject {
+                return app.l("rejected", "rejeitou") + (r.error?.pos.map { app.l(" at pos. \($0)", " na pos. \($0)") } ?? "")
+            }
+            return r.gotShort ?? app.l("accepted", "aceitou")
         }
-        return whyText(test, r)
+        return whyText(test, r, language: app.language)
     }
 
     private var gotColor: Color {
@@ -195,27 +205,30 @@ private struct TestRow: View {
 
     @ViewBuilder private var detail: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DetailField(title: "Entrada") {
+            DetailField(title: app.l("Input", "Entrada")) {
                 CaretInput(input: test.input, errorPos: outcome?.error?.kind == "parse" ? outcome?.error?.pos : nil,
                            expectedPos: outcome?.why == "pos" ? test.pos : nil)
             }
-            DetailField(title: "Esperado") {
+            DetailField(title: app.l("Expected", "Esperado")) {
                 switch test.kind {
                 case .reject:
-                    Text("rejeitar com ParseError" + (test.pos.map { " na posição \($0)" } ?? "")).font(.system(size: 12))
+                    Text(app.l("reject with ParseError", "rejeitar com ParseError") + (test.pos.map { app.l(" at position \($0)", " na posição \($0)") } ?? "")).font(.system(size: 12))
                 case .accept:
-                    Text("aceitar (qualquer valor)").font(.system(size: 12))
+                    Text(app.l("accept (any value)", "aceitar (qualquer valor)")).font(.system(size: 12))
                 case .value:
                     ValueText(text: test.expectedPretty ?? "")
                 }
             }
             if let r = outcome {
-                DetailField(title: "Obtido") {
+                DetailField(title: app.l("Got", "Obtido")) {
                     if let e = r.error {
                         switch e.kind {
-                        case "parse": Text("ParseError na posição \(e.pos.map(String.init) ?? "?"): \(e.message)").font(.system(size: 12))
+                        case "parse":
+                            let pos = e.pos.map(String.init) ?? "?"
+                            Text(app.l("ParseError at position \(pos): \(e.message)", "ParseError na posição \(pos): \(e.message)")).font(.system(size: 12))
                         case "runtime":
-                            Text("\(e.name ?? "Erro"): \(e.message)" + (e.line.map { " (linha \($0))" } ?? ""))
+                            let errName = e.name ?? app.l("Error", "Erro")
+                            Text("\(errName): \(e.message)" + (e.line.map { app.l(" (line \($0))", " (linha \($0))") } ?? ""))
                                 .font(.system(size: 12)).foregroundStyle(Theme.fail)
                         default: Text(e.message).font(.system(size: 12)).foregroundStyle(Theme.fail)
                         }
@@ -230,9 +243,9 @@ private struct TestRow: View {
                 }
             }
             HStack {
-                Button { onTry(test.input) } label: { Label("Abrir no Experimentar", systemImage: "play") }
+                Button { onTry(test.input) } label: { Label(app.l("Open in Try it", "Abrir no Experimentar"), systemImage: "play") }
                 if let e = outcome?.error, e.kind != "parse", let line = e.line ?? (e.fatal == "leftrec" ? ruleLine(e.rule) : nil) {
-                    Button("Ir para a linha \(line)") { onReveal(line) }
+                    Button(app.l("Go to line \(line)", "Ir para a linha \(line)")) { onReveal(line) }
                 }
             }
             .controlSize(.small)
@@ -255,13 +268,14 @@ private struct DetailField<Content: View>: View {
 
 /// A entrada com marcadores na posição do erro (vermelho) e na esperada (verde).
 struct CaretInput: View {
+    @Environment(AppModel.self) private var app
     let input: String
     let errorPos: Int?
     let expectedPos: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(visibleInput(input)).font(Theme.mono)
+            Text(visibleInput(input, language: app.language)).font(Theme.mono)
             if errorPos != nil || expectedPos != nil {
                 ZStack(alignment: .leading) {
                     if let p = expectedPos { caret(at: p, color: Theme.pass) }
@@ -276,9 +290,9 @@ struct CaretInput: View {
     }
 }
 
-/// Mostra espaços e quebras de linha da entrada, para que testes como " 12:30" fiquem visíveis.
-func visibleInput(_ s: String) -> String {
-    if s.isEmpty { return "(vazio)" }
+/// Shows spaces and line breaks in inputs so tests like " 12:30" remain visible.
+func visibleInput(_ s: String, language: AppLanguage) -> String {
+    if s.isEmpty { return language.pick("(empty)", "(vazio)") }
     return s.replacingOccurrences(of: "\n", with: "↵").replacingOccurrences(of: "\t", with: "⇥")
 }
 

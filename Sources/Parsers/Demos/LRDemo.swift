@@ -18,16 +18,16 @@ struct LRDemo: View {
         let trace = app.engine.lrTrace(source)
         let current = trace.steps.indices.contains(step) ? trace.steps[step] : trace.steps.last
         return VStack(alignment: .leading, spacing: 14) {
-            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "1 + * 2"], label: "Entrada do parser LR")
+            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "1 + * 2"], label: app.l("LR parser input", "Entrada do parser LR"))
             if let current {
                 StepperBar(index: $step, count: trace.steps.count, message: current.msg, kind: current.type)
                 HStack(alignment: .top, spacing: 14) {
                     DemoPanel {
-                        PanelLabel("Entrada")
+                        PanelLabel(app.l("Input", "Entrada"))
                         TokenStrip(tokens: trace.tokens, position: current.pos)
                     }
                     DemoPanel {
-                        PanelLabel("Pilha", note: "estado e símbolo; o topo fica à direita")
+                        PanelLabel(app.l("Stack", "Pilha"), note: app.l("state and symbol; top is on the right", "estado e símbolo; o topo fica à direita"))
                         FlowLayout(spacing: 4) {
                             ForEach(Array(current.stack.enumerated()), id: \.offset) { i, entry in
                                 StackSymbolChip(
@@ -42,11 +42,11 @@ struct LRDemo: View {
                     }
                 }
                 DemoPanel {
-                    PanelLabel("Árvores na pilha", note: "uma por símbolo empilhado")
+                    PanelLabel(app.l("Trees on stack", "Árvores na pilha"), note: app.l("one per stacked symbol", "uma por símbolo empilhado"))
                     TreeView(
                         roots: current.roots,
                         fresh: Set([current.fresh?.id].compactMap { $0 }),
-                        empty: "pilha vazia: nenhum símbolo empilhado",
+                        empty: app.l("empty stack: no stacked symbols", "pilha vazia: nenhum símbolo empilhado"),
                         minHeight: 190
                     )
                 }
@@ -67,14 +67,14 @@ struct LRDemo: View {
 
     private func itemsPanel(_ lr: SLRTables, state: Int) -> some View {
         DemoPanel {
-            PanelLabel("Itens do estado \(state)")
+            PanelLabel(app.l("Items of state \(state)", "Itens do estado \(state)"))
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(lr.states[state], id: \.self) { item in
                     Text(itemText(lr, item))
                 }
             }
             .frame(minHeight: 140, alignment: .topLeading)
-            PanelLabel("Regras")
+            PanelLabel(app.l("Rules", "Regras"))
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(1..<lr.rules.count, id: \.self) { i in
                     Text("\(i). \(lr.rules[i].text)")
@@ -106,7 +106,7 @@ struct LRDemo: View {
     private func tablesPanel(_ lr: SLRTables, step: LRStep, scrolls: Bool) -> some View {
         let table = LRTableGrid(tables: lr, cell: step.cell, gotoCell: step.gotoCell)
         DemoPanel {
-            PanelLabel("Tabelas", note: "linha: estado no topo · coluna: próximo token")
+            PanelLabel(app.l("Tables", "Tabelas"), note: app.l("row: top state · column: next token", "linha: estado no topo · coluna: próximo token"))
             if scrolls { table.scrollingTable() } else { table.padding(1) }
         }
         .fixedSize(horizontal: !scrolls, vertical: false)
@@ -116,6 +116,7 @@ struct LRDemo: View {
 /// ACTION e GOTO lado a lado, uma linha por estado. A célula de ACTION consultada fica cheia; a
 /// de GOTO usada depois de um reduce, tingida.
 private struct LRTableGrid: View {
+    @Environment(AppModel.self) private var app
     let tables: SLRTables
     let cell: ParseTableCell<Int>
     let gotoCell: ParseTableCell<Int>?
@@ -130,7 +131,7 @@ private struct LRTableGrid: View {
                     .gridCellColumns(tables.nonterminals.count)
             }
             GridRow {
-                ParseTableCellView(text: "estado", tone: .header)
+                ParseTableCellView(text: app.l("state", "estado"), tone: .header)
                 ForEach(tables.terminals + tables.nonterminals, id: \.self) {
                     ParseTableCellView(text: $0, tone: .header)
                 }

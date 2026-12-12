@@ -10,18 +10,18 @@ struct Sidebar: View {
         List(selection: Binding(get: { nav.route }, set: { if let r = $0 { nav.go(r) } })) {
             NavigationLink(value: Route.welcome) {
                 Label {
-                    Text("Boas-vindas")
+                    Text(app.l("Welcome", "Boas-vindas"))
                 } icon: {
                     Image(systemName: "sparkles").whiteWhenSelected()
                 }
                 .whiteWhenSelected()
             }
 
-            ForEach(Catalog.readingSections) { section in
+            ForEach(Catalog.readingSections(for: app.language)) { section in
                 SidebarSection(section: section)
             }
 
-            Section("Exercícios") {
+            Section(app.l("Exercises", "Exercícios")) {
                 ForEach(app.book.modules.indices, id: \.self) { m in
                     DisclosureGroup(isExpanded: moduleBinding(m)) {
                         ForEach(app.book.exercises(inModule: m)) { ex in
@@ -40,9 +40,9 @@ struct Sidebar: View {
                 }
             }
 
-            ForEach(Catalog.toolSections) { section in
+            ForEach(Catalog.toolSections(for: app.language)) { section in
                 SidebarSection(section: section)
-                }
+            }
         }
         .listStyle(.sidebar)
         .scrollIndicators(.never)
@@ -76,7 +76,7 @@ private struct SidebarSection: View {
                                 Image(systemName: "checkmark.circle.fill")
                                     .font(.system(size: 11))
                                     .foregroundStyle(.white, Theme.readMark)
-                                    .help("Lido")
+                                    .help(app.l("Read", "Lido"))
                             }
                         }
                     } icon: {
@@ -187,7 +187,7 @@ private struct GrammarHeader: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
-        .help("Abrir a gramática da bancada")
+        .help(app.l("Open the workbench grammar", "Abrir a gramática da bancada"))
     }
 }
 
@@ -198,7 +198,7 @@ private struct ProgressFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Text("Progresso")
+                Text(app.l("Progress", "Progresso"))
                 Spacer()
                 Text("\(Int((value * 100).rounded()))%").monospacedDigit()
                 Menu {
@@ -211,8 +211,8 @@ private struct ProgressFooter: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Opções do progresso")
-                .accessibilityLabel("Opções do progresso")
+                .help(app.l("Progress options", "Opções do progresso"))
+                .accessibilityLabel(app.l("Progress options", "Opções do progresso"))
             }
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Theme.secondary)
@@ -228,7 +228,7 @@ private struct ProgressFooter: View {
     }
 
     private var resetButton: some View {
-        Button("Zerar o progresso…", systemImage: "arrow.counterclockwise", role: .destructive) {
+        Button(app.l("Reset Progress…", "Zerar o progresso…"), systemImage: "arrow.counterclockwise", role: .destructive) {
             app.confirmingReset = true
         }
     }

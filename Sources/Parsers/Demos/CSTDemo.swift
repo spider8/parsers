@@ -19,18 +19,20 @@ struct CSTDemo: View {
                 }
             }
             DuoPanels(split: 0.6) {
-                PanelLabel("CST", note: trees.map { Self.count($0.cst) })
+                PanelLabel("CST", note: trees.map { count($0.cst) })
                 TreeView(roots: trees.map { [$0.cst] } ?? [])
-                    .accessibilityLabel("CST de \(source)")
+                    .accessibilityLabel(app.l("CST of \(source)", "CST de \(source)"))
             } trailing: {
-                PanelLabel("AST", note: trees.map { Self.count($0.ast) })
+                PanelLabel("AST", note: trees.map { count($0.ast) })
                 TreeView(roots: trees.map { [$0.ast] } ?? [])
-                    .accessibilityLabel("AST de \(source)")
+                    .accessibilityLabel(app.l("AST of \(source)", "AST de \(source)"))
             }
         }
     }
 
-    private static func count(_ tree: GuideTree) -> String {
-        tree.nodeCount == 1 ? "1 nó" : "\(tree.nodeCount) nós"
+    private func count(_ tree: GuideTree) -> String {
+        tree.nodeCount == 1
+            ? app.l("1 node", "1 nó")
+            : app.l("\(tree.nodeCount) nodes", "\(tree.nodeCount) nós")
     }
 }

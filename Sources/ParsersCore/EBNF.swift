@@ -31,26 +31,42 @@ public struct GrammarRule: Hashable, Sendable {
 public struct EBNFError: Error, Hashable, Sendable, CustomStringConvertible {
     public let message: String
     public let offset: Int
-    public var description: String { "\(message) (posição \(offset) da gramática)" }
+    public let language: AppLanguage
+
+    public init(message: String, offset: Int, language: AppLanguage) {
+        self.message = message
+        self.offset = offset
+        self.language = language
+    }
+
+    public var description: String {
+        language.pick("\(message) (position \(offset) in grammar)", "\(message) (posição \(offset) da gramática)")
+    }
 }
 
 /// Lê a EBNF dos exercícios: `nome = alt ;` com `|`, `( )`, `[ ]`, `{ }`, `"x"`, `'x'`,
 /// `"a".."z"`, `? texto ?` e comentários `(* … *)`.
 public enum EBNF {
-    public static func parse(_ source: String) throws -> [GrammarRule] {
-        var p = Parser(Array(source))
+    public static func parse(_ source: String, language: AppLanguage) throws -> [GrammarRule] {
+        var p = Parser(Array(source), language: language)
         return try p.rules()
     }
 
     private struct Parser {
         let s: [Character]
+        let language: AppLanguage
         var i = 0
 
-        init(_ s: [Character]) { self.s = s }
+        init(_ s: [Character], language: AppLanguage) {
+            self.s = s
+            self.language = language
+        }
 
         var current: Character? { i < s.count ? s[i] : nil }
 
-        func error(_ m: String) -> EBNFError { EBNFError(message: m, offset: i) }
+        func error(_ en: String, _ pt: String) -> EBNFError {
+            EBNFError(message: language.pick(en, pt), offset: i, language: language)
+        }
 
         func starts(_ t: String) -> Bool {
             let chars = Array(t)
@@ -72,7 +88,7 @@ public enum EBNF {
         }
 
         mutating func name() throws -> String {
-            guard let c = current, c.isLetter || c == "_" else { throw error("esperava um nome") }
+            guard let c = current, c.isLetter || c == "_" else { throw error("expected a name", "esperava um nome") }
             var out = ""
             while let c = current, c.isLetter || c.isNumber || c == "_" || c == "-" {
                 out.append(c)
@@ -83,7 +99,7 @@ public enum EBNF {
 
         mutating func expect(_ c: Character) throws {
             ws()
-            guard current == c else { throw error("esperava \(c)") }
+            guard current == c else { throw error("expected \(c)", "esperava \(c)") }
             i += 1
         }
 
@@ -95,7 +111,7 @@ public enum EBNF {
                 out.append(c)
                 i += 1
             }
-            guard current == q else { throw error("texto sem fim") }
+            guard current == q else { throw error("unterminated string", "texto sem fim") }
             i += 1
             return out
         }
@@ -123,7 +139,7 @@ public enum EBNF {
 
         mutating func factor() throws -> GrammarExpr {
             ws()
-            guard let c = current else { throw error("gramática terminou no meio de uma regra") }
+            guard let c = current else { throw error("grammar ended mid-rule", "gramática terminou no meio de uma regra") }
             switch c {
             case "\"", "'":
                 let text = try string()
@@ -131,7 +147,7 @@ public enum EBNF {
                 if starts("..") {
                     i += 2
                     ws()
-                    guard current == "\"" || current == "'" else { throw error("esperava o fim da faixa") }
+                    guard current == "\"" || current == "'" else { throw error("expected end of range", "esperava o fim da faixa") }
                     return .range(text, try string())
                 }
                 return .terminal(text)

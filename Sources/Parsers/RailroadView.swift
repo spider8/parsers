@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Desenha um diagrama de sintaxe.
 struct RailroadView: View {
+    @Environment(AppModel.self) private var app
     let diagram: RailroadDiagram
     var onRule: ((String) -> Void)?
 
@@ -40,14 +41,14 @@ struct RailroadView: View {
                             .frame(width: box.rect.width, height: box.rect.height)
                             .contentShape(Rectangle())
                             .onTapGesture { onRule(box.label) }
-                            .help("Ir para a regra \(box.label)")
+                            .help(app.l("Go to rule \(box.label)", "Ir para a regra \(box.label)"))
                             .offset(x: box.rect.minX, y: box.rect.minY)
                     }
                 }
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Diagrama de sintaxe")
+        .accessibilityLabel(app.l("Syntax diagram", "Diagrama de sintaxe"))
     }
 
     private func path(_ steps: [RailroadStep]) -> Path {
@@ -65,6 +66,7 @@ struct RailroadView: View {
 
 /// A gramática de um exercício, como diagramas ou como texto.
 struct GrammarPanel: View {
+    @Environment(AppModel.self) private var app
     let grammar: String
     @AppStorage("grammarView") private var mode = "diagram"
     @State private var highlighted: String?
@@ -72,7 +74,7 @@ struct GrammarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("", selection: $mode) {
-                Text("Diagramas").tag("diagram")
+                Text(app.l("Diagrams", "Diagramas")).tag("diagram")
                 Text("EBNF").tag("ebnf")
             }
             .pickerStyle(.segmented)
@@ -88,7 +90,7 @@ struct GrammarPanel: View {
     }
 
     @ViewBuilder private var diagrams: some View {
-        switch Result(catching: { try EBNF.parse(grammar) }) {
+        switch Result(catching: { try EBNF.parse(grammar, language: app.language) }) {
         case .success(let rules):
             ScrollViewReader { proxy in
                 VStack(alignment: .leading, spacing: 12) {

@@ -9,7 +9,7 @@ function __fmt(v, pretty, depth, seen) {
   if (t === 'string') return JSON.stringify(v);
   if (t === 'boolean') return String(v);
   if (t === 'bigint') return String(v) + 'n';
-  if (t === 'function') return '[função ' + (v.name || 'anônima') + ']';
+  if (t === 'function') return (typeof __LANG !== 'undefined' && __LANG === 'pt' ? '[função ' + (v.name || 'anônima') : '[function ' + (v.name || 'anonymous')) + ']';
   if (t === 'symbol') return v.toString();
   if (seen.has(v)) return '[circular]';
   if (depth > 14) return '…';

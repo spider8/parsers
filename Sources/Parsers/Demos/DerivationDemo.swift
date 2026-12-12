@@ -8,10 +8,10 @@ struct DerivationDemo: View {
     var body: some View {
         let derivations = try? app.engine.derivations(of: "1 + 2 * 3")
         DuoPanels {
-            PanelLabel("Mais à esquerda", note: "ordem de um parser LL")
+            PanelLabel(app.l("Leftmost", "Mais à esquerda"), note: app.l("order of an LL parser", "ordem de um parser LL"))
             DerivationList(lines: derivations?.left ?? [])
         } trailing: {
-            PanelLabel("Mais à direita", note: "um parser LR faz de baixo para cima")
+            PanelLabel(app.l("Rightmost", "Mais à direita"), note: app.l("an LR parser builds it bottom-up", "um parser LR faz de baixo para cima"))
             DerivationList(lines: derivations?.right ?? [])
         }
     }

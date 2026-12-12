@@ -8,13 +8,14 @@ public enum Workbench {
     public enum Technique: String, CaseIterable, Sendable, Codable {
         case descent, pratt, shiftReduce
 
-        public var title: String {
+        public func title(for language: AppLanguage) -> String {
             switch self {
-            case .descent: "Descida"
+            case .descent: language.pick("Descent", "Descida")
             case .pratt: "Pratt"
             case .shiftReduce: "LR(1)"
             }
         }
+
 
         /// Monta a árvore da raiz para as folhas, ou o contrário.
         public var isTopDown: Bool { self != .shiftReduce }
@@ -27,12 +28,20 @@ public enum Workbench {
         /// A gramática do projeto tem recursão à esquerda: a descida, traduzida ao pé da
         /// letra, entra em laço.
         public var grammarIsLeftRecursive = false
+        public var language: AppLanguage
 
-        public init(technique: Technique = .pratt, powerAssociatesRight: Bool = true, lookahead: Int = 1, grammarIsLeftRecursive: Bool = false) {
+        public init(
+            technique: Technique = .pratt,
+            powerAssociatesRight: Bool = true,
+            lookahead: Int = 1,
+            grammarIsLeftRecursive: Bool = false,
+            language: AppLanguage
+        ) {
             self.technique = technique
             self.powerAssociatesRight = powerAssociatesRight
             self.lookahead = lookahead
             self.grammarIsLeftRecursive = grammarIsLeftRecursive
+            self.language = language
         }
 
         /// Forças de Pratt: + e - 10·11, * e / 20·21, ^ 31·30 (ou 30·31 se associar à esquerda).
@@ -54,16 +63,17 @@ public enum Workbench {
         public let text: String
         public let start: Int
 
-        public var label: String {
+        public func label(for language: AppLanguage) -> String {
             switch kind {
             case .number: "NUM"
             case .op: "OP"
-            case .open: "ABRE"
-            case .close: "FECHA"
+            case .open: language.pick("OPEN", "ABRE")
+            case .close: language.pick("CLOSE", "FECHA")
             case .end: "EOF"
             case .invalid: "?"
             }
         }
+
     }
 
     public struct Node: Sendable, Hashable, Identifiable {
@@ -82,10 +92,12 @@ public enum Workbench {
         public let rightPower: Int
         public var descends: Bool { leftPower >= minPower }
 
-        public var text: String {
-            descends ? "\(op) \(leftPower) ≥ \(minPower) → desce com \(rightPower)"
-                : "\(op) \(leftPower) < \(minPower) → devolve"
+        public func text(for language: AppLanguage) -> String {
+            descends
+                ? "\(op) \(leftPower) ≥ \(minPower) → " + language.pick("descends with \(rightPower)", "desce com \(rightPower)")
+                : "\(op) \(leftPower) < \(minPower) → " + language.pick("returns", "devolve")
         }
+
     }
 
     public struct Event: Sendable, Hashable {
@@ -198,11 +210,11 @@ public enum Workbench {
         return tokens
     }
 
-    public static func run(_ source: String, options: Options = Options()) -> Run {
+    public static func run(_ source: String, options: Options) -> Run {
         let clock = ContinuousClock()
         let start = clock.now
         let tokens = lex(source)
-        let rec = Recorder(tokens: tokens)
+        let rec = Recorder(tokens: tokens, language: options.language)
         do {
             switch options.technique {
             case .descent:
@@ -236,6 +248,7 @@ public enum Workbench {
 
 private final class Recorder {
     let tokens: [Workbench.Token]
+    let language: AppLanguage
     var pos = 0
     var nodes: [Workbench.Node] = []
     var events: [Workbench.Event] = []
@@ -244,7 +257,10 @@ private final class Recorder {
     var root: Int?
     var failure: Workbench.Failure?
 
-    init(tokens: [Workbench.Token]) { self.tokens = tokens }
+    init(tokens: [Workbench.Token], language: AppLanguage) {
+        self.tokens = tokens
+        self.language = language
+    }
 
     var peek: Workbench.Token { tokens[pos] }
 
@@ -281,20 +297,30 @@ private final class Recorder {
         ))
     }
 
-    func expected(_ what: String) -> Workbench.Failure {
+    func expected(_ en: String, _ pt: String) -> Workbench.Failure {
         let t = peek
-        let found = t.kind == .end ? "o fim da entrada" : "“\(t.text)”"
-        return Workbench.Failure(message: "esperava \(what) e encontrou \(found)", at: t.start)
+        let found = t.kind == .end ? language.pick("end of input", "o fim da entrada") : "“\(t.text)”"
+        let what = language.pick(en, pt)
+        return Workbench.Failure(
+            message: language.pick("expected \(what) and found \(found)", "esperava \(what) e encontrou \(found)"),
+            at: t.start
+        )
     }
 
     func finish(_ root: Int) {
         guard peek.kind == .end else {
-            fail(Workbench.Failure(message: "sobrou “\(peek.text)” depois do fim da expressão", at: peek.start))
+            fail(Workbench.Failure(
+                message: language.pick(
+                    "leftover “\(peek.text)” after end of expression",
+                    "sobrou “\(peek.text)” depois do fim da expressão"
+                ),
+                at: peek.start
+            ))
             return
         }
         self.root = root
         stack = []
-        log("Entrada consumida: a árvore está completa.", completes: true)
+        log(language.pick("Input consumed: the tree is complete.", "Entrada consumida: a árvore está completa."), completes: true)
     }
 
     func fail(_ error: Workbench.Failure) {
@@ -307,9 +333,17 @@ private final class Recorder {
         for depth in 1...6 {
             stack.append("expr()")
             // Cada chamada olha o mesmo token: conta como passo por token, sem avançar.
-            log(depth == 1 ? "expr() começa chamando expr(), como manda a regra" : "expr() chama expr() de novo sem consumir nenhum token", token: true)
+            log(
+                depth == 1
+                    ? language.pick("expr() starts by calling expr(), as the rule requires", "expr() começa chamando expr(), como manda a regra")
+                    : language.pick("expr() calls expr() again without consuming any token", "expr() chama expr() de novo sem consumir nenhum token"),
+                token: true
+            )
         }
-        throw Workbench.Failure(message: "a pilha estoura: recursão à esquerda em expr", at: peek.start)
+        throw Workbench.Failure(
+            message: language.pick("stack overflow: left recursion in expr", "a pilha estoura: recursão à esquerda em expr"),
+            at: peek.start
+        )
     }
 }
 
@@ -333,10 +367,22 @@ private struct Descent {
             while rec.isOp(ops) {
                 let op = rec.next()
                 let node = rec.node(op.text, children: [left], arity: 2)
-                rec.log("\(name)() vê <code>\(op.text)</code> no laço, consome e cria o nó antes do lado direito", token: true)
+                rec.log(
+                    options.language.pick(
+                        "\(name)() sees <code>\(op.text)</code> in the loop, consumes it, and creates the node before the right side",
+                        "\(name)() vê <code>\(op.text)</code> no laço, consome e cria o nó antes do lado direito"
+                    ),
+                    token: true
+                )
                 let right = try operand()
                 rec.attach(right, to: node)
-                rec.log("\(name)() completa o nó <code>\(rec.nodes[node].label)</code>", completes: true)
+                rec.log(
+                    options.language.pick(
+                        "\(name)() completes node <code>\(rec.nodes[node].label)</code>",
+                        "\(name)() completa o nó <code>\(rec.nodes[node].label)</code>"
+                    ),
+                    completes: true
+                )
                 left = node
             }
             return left
@@ -347,44 +393,82 @@ private struct Descent {
     private func term() throws -> Int { try binary("term", ops: "*/", operand: power) }
 
     private func power() throws -> Int {
-        if !options.powerAssociatesRight { return try binary("potencia", ops: "^", operand: factor) }
-        return try frame("potencia") {
+        let fn = options.language.pick("power", "potencia")
+        if !options.powerAssociatesRight { return try binary(fn, ops: "^", operand: factor) }
+        return try frame(fn) {
             let base = try factor()
             guard rec.isOp("^") else { return base }
             let op = rec.next()
             let node = rec.node(op.text, children: [base], arity: 2)
-            rec.log("potencia() vê <code>^</code> e chama potencia() de novo para o expoente: associa à direita", token: true)
+            rec.log(
+                options.language.pick(
+                    "\(fn)() sees <code>^</code> and calls \(fn)() again for the exponent: right-associative",
+                    "\(fn)() vê <code>^</code> e chama \(fn)() de novo para o expoente: associa à direita"
+                ),
+                token: true
+            )
             rec.attach(try power(), to: node)
-            rec.log("potencia() completa o nó <code>^</code>", completes: true)
+            rec.log(
+                options.language.pick("\(fn)() completes node <code>^</code>", "\(fn)() completa o nó <code>^</code>"),
+                completes: true
+            )
             return node
         }
     }
 
     private func factor() throws -> Int {
-        try frame("fator") {
+        let fn = options.language.pick("factor", "fator")
+        return try frame(fn) {
             let t = rec.peek
             switch t.kind {
             case .number:
                 let id = rec.leaf(rec.next())
-                rec.log("fator() consome <code>\(t.text)</code> e cria uma folha", token: true, completes: true)
+                rec.log(
+                    options.language.pick(
+                        "\(fn)() consumes <code>\(t.text)</code> and creates a leaf",
+                        "\(fn)() consome <code>\(t.text)</code> e cria uma folha"
+                    ),
+                    token: true, completes: true
+                )
                 return id
             case .open:
                 _ = rec.next()
-                rec.log("fator() consome <code>(</code> e analisa a expressão de dentro", token: true)
+                rec.log(
+                    options.language.pick(
+                        "\(fn)() consumes <code>(</code> and parses the inner expression",
+                        "\(fn)() consome <code>(</code> e analisa a expressão de dentro"
+                    ),
+                    token: true
+                )
                 let inner = try expr()
-                guard rec.peek.kind == .close else { throw rec.expected("“)”") }
+                guard rec.peek.kind == .close else { throw rec.expected("“)”", "“)”") }
                 _ = rec.next()
-                rec.log("fator() consome <code>)</code>: o parêntese não vira nó", token: true)
+                rec.log(
+                    options.language.pick(
+                        "\(fn)() consumes <code>)</code>: parentheses do not become a node",
+                        "\(fn)() consome <code>)</code>: o parêntese não vira nó"
+                    ),
+                    token: true
+                )
                 return inner
             case .op where t.text == "-":
                 _ = rec.next()
                 let node = rec.node("-", children: [], arity: 1)
-                rec.log("fator() vê <code>-</code> prefixo e cria o nó do menos unário", token: true)
+                rec.log(
+                    options.language.pick(
+                        "\(fn)() sees prefix <code>-</code> and creates the unary minus node",
+                        "\(fn)() vê <code>-</code> prefixo e cria o nó do menos unário"
+                    ),
+                    token: true
+                )
                 rec.attach(try power(), to: node)
-                rec.log("fator() completa o menos unário", completes: true)
+                rec.log(
+                    options.language.pick("\(fn)() completes the unary minus", "\(fn)() completa o menos unário"),
+                    completes: true
+                )
                 return node
             default:
-                throw rec.expected("um número, “(” ou “-”")
+                throw rec.expected("a number, “(”, or “-”", "um número, “(” ou “-”")
             }
         }
     }
@@ -400,47 +484,78 @@ private struct Pratt {
         rec.stack.append("expr(\(minPower))")
         defer { rec.stack.removeLast() }
 
+        let lang = options.language
         var lhs: Int
         let t = rec.peek
         switch t.kind {
         case .number:
             lhs = rec.leaf(rec.next())
-            rec.log("expr(\(minPower)) lê o operando <code>\(t.text)</code>", token: true, completes: true)
+            rec.log(
+                lang.pick("expr(\(minPower)) reads operand <code>\(t.text)</code>", "expr(\(minPower)) lê o operando <code>\(t.text)</code>"),
+                token: true, completes: true
+            )
         case .open:
             _ = rec.next()
-            rec.log("<code>(</code> recomeça com força 0", token: true)
+            rec.log(lang.pick("<code>(</code> restarts at power 0", "<code>(</code> recomeça com força 0"), token: true)
             lhs = try expr(0)
-            guard rec.peek.kind == .close else { throw rec.expected("“)”") }
+            guard rec.peek.kind == .close else { throw rec.expected("“)”", "“)”") }
             _ = rec.next()
-            rec.log("<code>)</code> fecha o grupo", token: true)
+            rec.log(lang.pick("<code>)</code> closes the group", "<code>)</code> fecha o grupo"), token: true)
         case .op where t.text == "-":
             _ = rec.next()
             lhs = rec.node("-", children: [], arity: 1)
-            rec.log("<code>-</code> prefixo: o operando é expr(\(Workbench.prefixPower))", token: true)
+            rec.log(
+                lang.pick(
+                    "prefix <code>-</code>: operand is expr(\(Workbench.prefixPower))",
+                    "<code>-</code> prefixo: o operando é expr(\(Workbench.prefixPower))"
+                ),
+                token: true
+            )
             rec.attach(try expr(Workbench.prefixPower), to: lhs)
-            rec.log("o menos unário está completo", completes: true)
+            rec.log(lang.pick("the unary minus is complete", "o menos unário está completo"), completes: true)
         default:
-            throw rec.expected("um número, “(” ou “-”")
+            throw rec.expected("a number, “(”, or “-”", "um número, “(” ou “-”")
         }
 
         while true {
             let op = rec.peek
             guard op.kind == .op, let bp = options.bindingPower(op.text) else {
-                if op.kind == .op || op.kind == .invalid { throw rec.expected("um operador conhecido") }
-                let seen = op.kind == .end ? "o fim" : "<code>\(op.text)</code>"
-                rec.log("expr(\(minPower)) vê \(seen): não é operador, devolve o que tem")
+                if op.kind == .op || op.kind == .invalid { throw rec.expected("a known operator", "um operador conhecido") }
+                let seen = op.kind == .end ? lang.pick("the end", "o fim") : "<code>\(op.text)</code>"
+                rec.log(lang.pick(
+                    "expr(\(minPower)) sees \(seen): not an operator, returns what it has",
+                    "expr(\(minPower)) vê \(seen): não é operador, devolve o que tem"
+                ))
                 break
             }
             let decision = Workbench.Decision(op: op.text, leftPower: bp.left, minPower: minPower, rightPower: bp.right)
             guard decision.descends else {
-                rec.log("vê <code>\(op.text)</code> com força \(bp.left) < \(minPower): devolve o que tem", decision: decision)
+                rec.log(
+                    lang.pick(
+                        "sees <code>\(op.text)</code> with power \(bp.left) < \(minPower): returns what it has",
+                        "vê <code>\(op.text)</code> com força \(bp.left) < \(minPower): devolve o que tem"
+                    ),
+                    decision: decision
+                )
                 break
             }
             _ = rec.next()
             let node = rec.node(op.text, children: [lhs], arity: 2)
-            rec.log("vê <code>\(op.text)</code> com força \(bp.left) ≥ \(minPower): consome e desce com \(bp.right)", token: true, decision: decision)
+            rec.log(
+                lang.pick(
+                    "sees <code>\(op.text)</code> with power \(bp.left) ≥ \(minPower): consumes and descends with \(bp.right)",
+                    "vê <code>\(op.text)</code> com força \(bp.left) ≥ \(minPower): consome e desce com \(bp.right)"
+                ),
+                token: true, decision: decision
+            )
             rec.attach(try expr(bp.right), to: node)
-            rec.log("o nó <code>\(rec.nodes[node].label)</code> recebe o lado direito", completes: true)
+            rec.log(
+                lang.pick(
+                    "node <code>\(rec.nodes[node].label)</code> receives its right side",
+                    "o nó <code>\(rec.nodes[node].label)</code> recebe o lado direito"
+                ),
+                completes: true
+            )
             lhs = node
         }
         return lhs
@@ -482,20 +597,27 @@ private struct ShiftReduce {
             if topLevel != nextLevel { return topLevel > nextLevel }
             return !(top == "^" && options.powerAssociatesRight)
         }
+        let lang = options.language
         func reduce() {
             guard case .node(let right) = stack.removeLast(), case .op(let op, let unary) = stack.removeLast() else { return }
             if unary {
                 let id = rec.node("-", children: [right], arity: 1)
                 stack.append(.node(id))
                 sync()
-                rec.log("reduz <code>- E</code> para o menos unário", completes: true)
+                rec.log(lang.pick("reduces <code>- E</code> to unary minus", "reduz <code>- E</code> para o menos unário"), completes: true)
                 return
             }
             guard case .node(let left) = stack.removeLast() else { return }
             let id = rec.node(op, children: [left, right], arity: 2)
             stack.append(.node(id))
             sync()
-            rec.log("reduz <code>E \(op) E</code>: o nó nasce depois dos dois lados", completes: true)
+            rec.log(
+                lang.pick(
+                    "reduces <code>E \(op) E</code>: the node is built after both sides",
+                    "reduz <code>E \(op) E</code>: o nó nasce depois dos dois lados"
+                ),
+                completes: true
+            )
         }
 
         while true {
@@ -503,42 +625,56 @@ private struct ShiftReduce {
             while shouldReduce(before: t) { reduce() }
             switch t.kind {
             case .number:
-                if case .node? = stack.last { throw rec.expected("um operador") }
+                if case .node? = stack.last { throw rec.expected("an operator", "um operador") }
                 let id = rec.leaf(rec.next())
                 stack.append(.node(id))
                 sync()
-                rec.log("empilha <code>\(t.text)</code> e reduz a folha", token: true, completes: true)
+                rec.log(
+                    lang.pick("shifts <code>\(t.text)</code> and reduces the leaf", "empilha <code>\(t.text)</code> e reduz a folha"),
+                    token: true, completes: true
+                )
             case .op:
                 let afterOperand: Bool = if case .node? = stack.last { true } else { false }
-                if !afterOperand && t.text != "-" { throw rec.expected("um número, “(” ou “-”") }
-                guard options.bindingPower(t.text) != nil else { throw rec.expected("um operador conhecido") }
+                if !afterOperand && t.text != "-" { throw rec.expected("a number, “(”, or “-”", "um número, “(” ou “-”") }
+                guard options.bindingPower(t.text) != nil else { throw rec.expected("a known operator", "um operador conhecido") }
                 _ = rec.next()
                 stack.append(.op(t.text, unary: !afterOperand))
                 sync()
-                rec.log(afterOperand ? "empilha <code>\(t.text)</code>: ainda falta o lado direito" : "empilha <code>-</code> prefixo", token: true)
+                rec.log(
+                    afterOperand
+                        ? lang.pick("shifts <code>\(t.text)</code>: right side still missing", "empilha <code>\(t.text)</code>: ainda falta o lado direito")
+                        : lang.pick("shifts prefix <code>-</code>", "empilha <code>-</code> prefixo"),
+                    token: true
+                )
             case .open:
-                if case .node? = stack.last { throw rec.expected("um operador") }
+                if case .node? = stack.last { throw rec.expected("an operator", "um operador") }
                 _ = rec.next()
                 stack.append(.open)
                 sync()
-                rec.log("empilha <code>(</code>", token: true)
+                rec.log(lang.pick("shifts <code>(</code>", "empilha <code>(</code>"), token: true)
             case .close:
                 guard stack.count >= 2, case .node(let inner) = stack[stack.count - 1], case .open = stack[stack.count - 2] else {
-                    throw rec.expected("um operando")
+                    throw rec.expected("an operand", "um operando")
                 }
                 _ = rec.next()
                 stack.removeLast(2)
                 stack.append(.node(inner))
                 sync()
-                rec.log("<code>)</code> fecha o grupo: tira os parênteses da pilha", token: true)
+                rec.log(
+                    lang.pick(
+                        "<code>)</code> closes the group: removes parentheses from the stack",
+                        "<code>)</code> fecha o grupo: tira os parênteses da pilha"
+                    ),
+                    token: true
+                )
             case .end:
                 guard stack.count == 1, case .node(let root) = stack[0] else {
-                    if stack.contains(where: { if case .open = $0 { true } else { false } }) { throw rec.expected("“)”") }
-                    throw rec.expected("um operando")
+                    if stack.contains(where: { if case .open = $0 { true } else { false } }) { throw rec.expected("“)”", "“)”") }
+                    throw rec.expected("an operand", "um operando")
                 }
                 return root
             case .invalid:
-                throw rec.expected("um número ou operador")
+                throw rec.expected("a number or operator", "um número ou operador")
             }
         }
     }

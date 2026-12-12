@@ -63,8 +63,10 @@ public struct LibrarySource: Sendable {
     public let text: String
     public let items: [Item]
 
-    public init(text: String) {
+    public init(text: String, language: AppLanguage) {
         self.text = text
+        let typesGroup = language.pick("Types", "Tipos")
+        let helpersGroup = language.pick("Helpers", "Auxiliares")
         let lines = text.components(separatedBy: "\n")
         func docStart(_ k: Int) -> Int {
             var j = k - 1
@@ -87,13 +89,13 @@ public struct LibrarySource: Sendable {
                 items.append(Item(key: cls, label: cls, group: cls, lines: docStart(k)...blockEnd(k, indent: ""), isHeader: true))
             } else if let type = name(line, #"^interface\s+\w+"#) {
                 owner = nil
-                items.append(Item(key: type, label: type, group: "Tipos", lines: docStart(k)...blockEnd(k, indent: ""), isHeader: false))
+                items.append(Item(key: type, label: type, group: typesGroup, lines: docStart(k)...blockEnd(k, indent: ""), isHeader: false))
             } else if let type = name(line, #"^type\s+\w+"#) {
                 owner = nil
-                items.append(Item(key: type, label: type, group: "Tipos", lines: docStart(k)...(k + 1), isHeader: false))
+                items.append(Item(key: type, label: type, group: typesGroup, lines: docStart(k)...(k + 1), isHeader: false))
             } else if let fn = name(line, #"^function\s+\w+"#) {
                 owner = nil
-                items.append(Item(key: fn, label: fn + "()", group: "Auxiliares", lines: docStart(k)...blockEnd(k, indent: ""), isHeader: false))
+                items.append(Item(key: fn, label: fn + "()", group: helpersGroup, lines: docStart(k)...blockEnd(k, indent: ""), isHeader: false))
             } else if let cls = owner, let method = name(line, #"^ {2}#?\w+(?=\()"#), !method.hasPrefix("__") {
                 let label = method == "constructor" ? method : method + "()"
                 items.append(Item(key: cls + "." + method, label: label, group: cls, lines: docStart(k)...blockEnd(k, indent: "  "), isHeader: false))
@@ -135,14 +137,16 @@ public struct CursorLab: Sendable {
     }
 
     public var source: String { didSet { reset() } }
+    public var language: AppLanguage
     public private(set) var pos = 0
     /// Faixa em caracteres que o último check/match/expect casou.
     public private(set) var highlight: (range: Range<Int>, kind: Highlight)?
     public private(set) var log: [Entry] = []
     private var nextID = 0
 
-    public init(source: String = "-42, x") {
+    public init(source: String = "-42, x", language: AppLanguage) {
         self.source = source
+        self.language = language
     }
 
     public mutating func reset() {
@@ -156,7 +160,7 @@ public struct CursorLab: Sendable {
         let before = pos
         let pattern = Pattern(text)
         if op.needsPattern, pattern == nil || text.isEmpty {
-            record("s.\(op.rawValue)(…)", "padrão inválido", error: true, from: before)
+            record("s.\(op.rawValue)(…)", language.pick("invalid pattern", "padrão inválido"), error: true, from: before)
             return
         }
         let call = "s.\(op.rawValue)(\(op.needsPattern ? pattern!.display : ""))"
@@ -171,7 +175,7 @@ public struct CursorLab: Sendable {
         case .next:
             if pos >= chars.count {
                 error = true
-                result = "ParseError: fim inesperado da entrada"
+                result = language.pick("ParseError: unexpected end of input", "ParseError: fim inesperado da entrada")
             } else {
                 result = quoted(current)
                 pos += 1
@@ -189,7 +193,10 @@ public struct CursorLab: Sendable {
                 }
             } else if op == .expect {
                 error = true
-                result = "ParseError na posição \(pos): esperava \(pattern!.display), encontrou \(describe(current))"
+                result = language.pick(
+                    "ParseError at position \(pos): expected \(pattern!.display), got \(describe(current))",
+                    "ParseError na posição \(pos): esperava \(pattern!.display), encontrou \(describe(current))"
+                )
             } else {
                 result = "null"
             }
@@ -198,7 +205,10 @@ public struct CursorLab: Sendable {
         case .expectEnd:
             if pos < chars.count {
                 error = true
-                result = "ParseError na posição \(pos): esperava fim da entrada, encontrou \(describe(current))"
+                result = language.pick(
+                    "ParseError at position \(pos): expected end of input, got \(describe(current))",
+                    "ParseError na posição \(pos): esperava fim da entrada, encontrou \(describe(current))"
+                )
             }
         }
         highlight = error ? nil : mark.map { (range: $0.0, kind: $0.1) }
@@ -215,7 +225,7 @@ public struct CursorLab: Sendable {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
-    private func describe(_ c: String) -> String { c.isEmpty ? "fim da entrada" : quoted(c) }
+    private func describe(_ c: String) -> String { c.isEmpty ? language.pick("end of input", "fim da entrada") : quoted(c) }
 
     /// Um texto literal ou um /RegExp/flags, como o campo Padrão do laboratório aceita.
     struct Pattern {

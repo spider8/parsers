@@ -4,6 +4,7 @@ import SwiftUI
 /// Roda `parse` numa entrada livre e mostra as chamadas de cada regra em faixas, sobre a
 /// entrada, com um passo a passo.
 struct TryItView: View {
+    @Environment(AppModel.self) private var app
     let session: ExerciseSession
     @Binding var focusLine: Int?
     @State private var step = 0
@@ -18,7 +19,10 @@ struct TryItView: View {
             if let trace = session.trace {
                 content(trace)
             } else {
-                Text("Escreva uma entrada e aperte Enter para ver cada regra que o seu parser chama.")
+                Text(app.l(
+                    "Type an input and press Return to see every rule your parser calls.",
+                    "Escreva uma entrada e aperte Enter para ver cada regra que o seu parser chama."
+                ))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -38,17 +42,17 @@ struct TryItView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
-            TextField("Entrada", text: Binding(get: { session.tryInput }, set: { session.tryInput = $0 }))
+            TextField(app.l("Input", "Entrada"), text: Binding(get: { session.tryInput }, set: { session.tryInput = $0 }))
                 .font(.system(size: 13, design: .monospaced))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { session.runTrace() }
-            Button { session.runTrace() } label: { Label("Experimentar", systemImage: "play") }
+            Button { session.runTrace() } label: { Label(app.l("Try it", "Experimentar"), systemImage: "play") }
                 .disabled(session.tracing)
-            Menu("Exemplos") {
+            Menu(app.l("Examples", "Exemplos")) {
                 Button(session.exercise.sample) { session.runTrace(input: session.exercise.sample) }
                 Divider()
                 ForEach(Array(session.exercise.tests.prefix(14).enumerated()), id: \.offset) { _, t in
-                    Button(visibleInput(t.input)) { session.runTrace(input: t.input) }
+                    Button(visibleInput(t.input, language: app.language)) { session.runTrace(input: t.input) }
                 }
             }
             .fixedSize()
@@ -74,7 +78,10 @@ struct TryItView: View {
                         .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
                 }
             } else if trace.compileError == nil {
-                Text("Nenhuma regra rastreada. Funções declaradas no topo do código (na coluna 0) aparecem aqui.")
+                Text(app.l(
+                    "No rules traced. Functions declared at the top level (column 0) appear here.",
+                    "Nenhuma regra rastreada. Funções declaradas no topo do código (na coluna 0) aparecem aqui."
+                ))
                     .font(.system(size: 12)).foregroundStyle(Theme.secondary).padding(14)
             }
             Spacer(minLength: 0)
@@ -92,6 +99,7 @@ struct TryItView: View {
 }
 
 private struct ResultLine: View {
+    @Environment(AppModel.self) private var app
     let trace: TraceResult
     let input: String
 
@@ -99,21 +107,26 @@ private struct ResultLine: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             if let c = trace.compileError {
                 Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Theme.fail)
-                Text(c.message + (c.line.map { " (linha \($0))" } ?? "")).font(Theme.mono).foregroundStyle(Theme.fail)
+                Text(c.message + (c.line.map { app.l(" (line \($0))", " (linha \($0))") } ?? "")).font(Theme.mono).foregroundStyle(Theme.fail)
             } else if trace.ok {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.pass)
-                Text("parse devolveu").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                Text(app.l("parse returned", "parse devolveu")).font(.system(size: 12)).foregroundStyle(Theme.secondary)
                 ValueText(text: trace.got ?? "undefined").lineLimit(3)
             } else if let e = trace.error {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.fail)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.kind == "parse" ? "ParseError na posição \(e.pos.map(String.init) ?? "?"): \(e.message)" : e.message)
+                    let pos = e.pos.map(String.init) ?? "?"
+                    Text(e.kind == "parse"
+                        ? app.l("ParseError at position \(pos): \(e.message)", "ParseError na posição \(pos): \(e.message)")
+                        : e.message)
                         .font(.system(size: 12))
                     if e.kind == "parse", let p = e.pos { CaretInput(input: input, errorPos: p, expectedPos: nil) }
                 }
             }
             Spacer()
-            if trace.truncated { Text("rastro cortado (muitas chamadas)").font(.system(size: 11)).foregroundStyle(Theme.warn) }
+            if trace.truncated {
+                Text(app.l("trace truncated (too many calls)", "rastro cortado (muitas chamadas)")).font(.system(size: 11)).foregroundStyle(Theme.warn)
+            }
             Text(String(format: "%.2f ms", trace.milliseconds)).font(Theme.mono).foregroundStyle(Theme.tertiary)
         }
         .textSelection(.enabled)
@@ -121,6 +134,7 @@ private struct ResultLine: View {
 }
 
 private struct StepControls: View {
+    @Environment(AppModel.self) private var app
     @Binding var step: Int
     @Binding var playing: Bool
     let count: Int
@@ -128,17 +142,17 @@ private struct StepControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button { step = 0 } label: { Image(systemName: "backward.end.fill") }.help("Início")
+            Button { step = 0 } label: { Image(systemName: "backward.end.fill") }.help(app.l("Start", "Início"))
             Button { step = max(0, step - 1) } label: { Image(systemName: "chevron.left") }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).help("Passo anterior (⌥⌘←)")
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option]).help(app.l("Previous step (⌥⌘←)", "Passo anterior (⌥⌘←)"))
             Button { playing.toggle() } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
             Button { step = min(count, step + 1) } label: { Image(systemName: "chevron.right") }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).help("Próximo passo (⌥⌘→)")
-            Button { step = count } label: { Image(systemName: "forward.end.fill") }.help("Fim")
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option]).help(app.l("Next step (⌥⌘→)", "Próximo passo (⌥⌘→)"))
+            Button { step = count } label: { Image(systemName: "forward.end.fill") }.help(app.l("End", "Fim"))
             Slider(value: Binding(get: { Double(step) }, set: { step = Int($0.rounded()) }), in: 0...Double(max(count, 1)))
             Text("\(step)/\(count)").font(Theme.mono).foregroundStyle(Theme.secondary).frame(width: 70, alignment: .trailing)
-            Toggle("Vazias", isOn: $showEmpty).toggleStyle(.checkbox).font(.system(size: 11))
-                .help("Mostrar chamadas que não consumiram nada")
+            Toggle(app.l("Empty", "Vazias"), isOn: $showEmpty).toggleStyle(.checkbox).font(.system(size: 11))
+                .help(app.l("Show calls that consumed nothing", "Mostrar chamadas que não consumiram nada"))
         }
         .buttonStyle(.borderless)
         .controlSize(.small)
@@ -234,6 +248,7 @@ private struct CallBox: View {
 }
 
 private struct CallInfo: View {
+    @Environment(AppModel.self) private var app
     let tree: CallTree
     let step: Int
     let selected: Int?
@@ -243,24 +258,30 @@ private struct CallInfo: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let id = selected, tree.nodes.indices.contains(id) {
                     let n = tree.nodes[id]
-                    LabelText("Chamada")
+                    LabelText(app.l("Call", "Chamada"))
                     Text("\(n.rule)(\(n.args))").font(Theme.mono).foregroundStyle(TokenPalette.nonterminal)
-                    info("Trecho", "posições \(n.start) a \(n.end)" + (n.isEmpty ? " (não consumiu nada)" : ""))
-                    if n.threw { info("Lançou", n.error ?? "exceção", color: Theme.fail) }
-                    else if let r = n.result { info("Devolveu", r) }
-                    if n.callLine > 0 { info("Chamada na linha", "\(n.callLine)") }
+                    info(
+                        app.l("Span", "Trecho"),
+                        app.l("positions \(n.start) to \(n.end)", "posições \(n.start) a \(n.end)")
+                            + (n.isEmpty ? app.l(" (consumed nothing)", " (não consumiu nada)") : "")
+                    )
+                    if n.threw { info(app.l("Threw", "Lançou"), n.error ?? app.l("exception", "exceção"), color: Theme.fail) }
+                    else if let r = n.result { info(app.l("Returned", "Devolveu"), r) }
+                    if n.callLine > 0 { info(app.l("Called at line", "Chamada na linha"), "\(n.callLine)") }
                 } else {
-                    LabelText("Pilha de chamadas")
+                    LabelText(app.l("Call stack", "Pilha de chamadas"))
                     let stack = tree.stack(at: step)
                     if stack.isEmpty {
-                        Text(step == 0 ? "Nada rodou ainda." : "Pilha vazia: parse terminou.")
+                        Text(step == 0
+                            ? app.l("Nothing has run yet.", "Nada rodou ainda.")
+                            : app.l("Empty stack: parse finished.", "Pilha vazia: parse terminou."))
                             .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     }
                     ForEach(stack.reversed(), id: \.self) { id in
                         let n = tree.nodes[id]
                         Text("\(n.rule)(\(n.args))").font(Theme.mono).foregroundStyle(Theme.text).lineLimit(1)
                     }
-                    Text("Clique numa caixa para ver a chamada.").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                    Text(app.l("Click a box to inspect the call.", "Clique numa caixa para ver a chamada.")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

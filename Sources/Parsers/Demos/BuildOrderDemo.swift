@@ -15,20 +15,20 @@ struct BuildOrderDemo: View {
             HStack {
                 Spacer()
                 Button { runs += 1 } label: {
-                    Label("Reproduzir", systemImage: "play.fill")
+                    Label(app.l("Play", "Reproduzir"), systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
             }
             if let trees {
                 DuoPanels {
-                    PanelLabel("Top-down", note: "o pai nasce antes dos filhos")
+                    PanelLabel("Top-down", note: app.l("parent is created before children", "o pai nasce antes dos filhos"))
                     TreeView(roots: [shown(trees.topDown)])
-                        .accessibilityLabel("Árvore numerada em pré-ordem")
+                        .accessibilityLabel(app.l("Tree numbered in pre-order", "Árvore numerada em pré-ordem"))
                 } trailing: {
-                    PanelLabel("Bottom-up", note: "os filhos nascem antes do pai")
+                    PanelLabel("Bottom-up", note: app.l("children are created before parent", "os filhos nascem antes do pai"))
                     TreeView(roots: [shown(trees.bottomUp)])
-                        .accessibilityLabel("Árvore numerada em pós-ordem")
+                        .accessibilityLabel(app.l("Tree numbered in post-order", "Árvore numerada em pós-ordem"))
                 }
             }
         }

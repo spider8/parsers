@@ -21,18 +21,29 @@ class __Fatal extends Error {
 function __track(c) { __rt.cur = c; return ++__rt.curId; }
 function __cursorPos() { return __rt.cur ? __rt.cur.__a() : undefined; }
 
+const __isPt = () => typeof __LANG !== 'undefined' && __LANG === 'pt';
+
 const __noJSON = {
   stringify: JSON.stringify.bind(JSON),
-  parse() { throw new Error('JSON.parse está bloqueado neste exercício: a graça é escrever o parser.'); },
+  parse() {
+    throw new Error(__isPt()
+      ? 'JSON.parse está bloqueado neste exercício: a graça é escrever o parser.'
+      : 'JSON.parse is blocked in this exercise: the whole point is writing the parser.');
+  },
 };
 
 const __console = (() => {
-  const out = (kind) => (...a) => {
+  const out = (kindFn) => (...a) => {
     if (__rt.logs.length >= 300) return;
+    const kind = typeof kindFn === 'function' ? kindFn() : kindFn;
     const s = a.map(x => (typeof x === 'string' ? x : __fmt(x, false))).join(' ');
     __rt.logs.push((kind ? kind + ': ' : '') + (s.length > 800 ? s.slice(0, 800) + '…' : s));
   };
-  return { log: out(''), info: out(''), debug: out(''), dir: out(''), table: out(''), warn: out('aviso'), error: out('erro') };
+  return {
+    log: out(''), info: out(''), debug: out(''), dir: out(''), table: out(''),
+    warn: out(() => __isPt() ? 'aviso' : 'warn'),
+    error: out(() => __isPt() ? 'erro' : 'error'),
+  };
 })();
 
 /* Texto curto de um valor para a árvore de chamadas: para de formatar ao estourar o orçamento. */
@@ -44,7 +55,7 @@ function __brief(v, max) {
     if (x === null || t === 'number' || t === 'boolean' || t === 'undefined') out += Object.is(x, -0) ? '-0' : String(x);
     else if (t === 'string') out += JSON.stringify(x.length > max ? x.slice(0, max) : x);
     else if (t === 'bigint') out += String(x) + 'n';
-    else if (t === 'function') out += 'ƒ ' + (x.name || 'anônima');
+    else if (t === 'function') out += 'ƒ ' + (x.name || (__isPt() ? 'anônima' : 'anonymous'));
     else if (t === 'symbol') out += x.toString();
     else if (x instanceof Scanner) out += 'Scanner';
     else if (x instanceof TokenStream) out += 'TokenStream';
@@ -114,10 +125,14 @@ function __wrap(name, fn) {
     const R = __rt;
     if (R.fatal) throw R.fatal;
     if (++R.calls > R.maxCalls) {
-      throw (R.fatal = new __Fatal('calls', 'Mais de ' + R.maxCalls.toLocaleString('pt-BR') + ' chamadas de função: algum laço ou recursão não está avançando na entrada.'));
+      throw (R.fatal = new __Fatal('calls', __isPt()
+        ? 'Mais de ' + R.maxCalls.toLocaleString('pt-BR') + ' chamadas de função: algum laço ou recursão não está avançando na entrada.'
+        : 'More than ' + R.maxCalls.toLocaleString('en-US') + ' function calls: a loop or recursion is not advancing through the input.'));
     }
     if (R.depth >= R.maxDepth) {
-      throw (R.fatal = new __Fatal('depth', 'Recursão com mais de ' + R.maxDepth + ' níveis (' + R.stack.slice(-4).join(' → ') + ' → …). Provavelmente infinita.'));
+      throw (R.fatal = new __Fatal('depth', __isPt()
+        ? 'Recursão com mais de ' + R.maxDepth + ' níveis (' + R.stack.slice(-4).join(' → ') + ' → …). Provavelmente infinita.'
+        : 'Recursion deeper than ' + R.maxDepth + ' levels (' + R.stack.slice(-4).join(' → ') + ' → …). Probably infinite.'));
     }
     const cur = R.cur;
     let key = null;
@@ -128,8 +143,11 @@ function __wrap(name, fn) {
         if (R.active.has(key)) {
           const at = R.keys.lastIndexOf(key);
           const path = R.stack.slice(at).concat(name).map(n => n + '()').join(' → ');
-          R.fatal = new __Fatal('leftrec', 'Recursão à esquerda: ' + path + ' na posição ' + cur.__a() +
-            ' sem consumir nada. Essa chamada nunca termina; a regra precisa consumir algo antes de chamar a si mesma (troque a recursão por um laço).');
+          R.fatal = new __Fatal('leftrec', __isPt()
+            ? 'Recursão à esquerda: ' + path + ' na posição ' + cur.__a() +
+              ' sem consumir nada. Essa chamada nunca termina; a regra precisa consumir algo antes de chamar a si mesma (troque a recursão por um laço).'
+            : 'Left recursion: ' + path + ' at position ' + cur.__a() +
+              ' without consuming anything. This call never terminates; the rule must consume something before calling itself (replace recursion with a loop).');
           R.fatal.rule = R.stack[at] || name;
           throw R.fatal;
         }
@@ -158,7 +176,7 @@ function __wrap(name, fn) {
       if (rec) R.events.push(r === undefined ? [0, endPos()] : [0, endPos(), __brief(r, 120)]);
       return r;
     } catch (e) {
-      if (rec) R.events.push([2, endPos(), e && e.name === 'ParseError' ? String(e.message).slice(0, 160) : e && e.kind ? '' : String((e && e.name) || 'erro')]);
+      if (rec) R.events.push([2, endPos(), e && e.name === 'ParseError' ? String(e.message).slice(0, 160) : e && e.kind ? '' : String((e && e.name) || (__isPt() ? 'erro' : 'error'))]);
       throw e;
     } finally {
       R.depth--; R.stack.pop(); R.keys.pop();

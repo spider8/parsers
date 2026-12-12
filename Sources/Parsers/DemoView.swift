@@ -3,10 +3,11 @@ import SwiftUI
 
 /// Os diagramas interativos do guia, escolhidos pelo id que o original dava a cada figura.
 struct DemoView: View {
+    @Environment(AppModel.self) private var app
     let demo: GuideDemo
 
     var body: some View {
-        FigureCard(title: demo.title ?? Self.name(of: demo), caption: demo.caption?.isEmpty == false ? demo.caption : nil) {
+        FigureCard(title: demo.title ?? Self.name(of: demo, language: app.language), caption: demo.caption?.isEmpty == false ? demo.caption : nil) {
             content.scrollsSideways(below: minWidth)
         }
     }
@@ -48,27 +49,27 @@ struct DemoView: View {
         }
     }
 
-    static func name(of demo: GuideDemo) -> String {
+    static func name(of demo: GuideDemo, language: AppLanguage) -> String {
         switch demo.id {
-        case "journey": "Da fila à árvore"
-        case "demo-cst": "CST e AST"
-        case "demo-deriv": "Derivações"
-        case "demo-amb": "Ambiguidade"
-        case "cls-map": "Classes de gramática"
-        case "demo-order": "Ordem de construção"
-        case "demo-rd": "Descida recursiva, passo a passo"
-        case "demo-ll": "LL(1) por tabela"
-        case "demo-pratt": "Forças de ligação"
-        case "demo-lr": "Empilhar e reduzir"
-        case "demo-conf": "Conflitos"
-        case "demo-oc": "Escolha ordenada"
+        case "journey": language.pick("From stream to tree", "Da fila à árvore")
+        case "demo-cst": language.pick("CST and AST", "CST e AST")
+        case "demo-deriv": language.pick("Derivations", "Derivações")
+        case "demo-amb": language.pick("Ambiguity", "Ambiguidade")
+        case "cls-map": language.pick("Grammar classes", "Classes de gramática")
+        case "demo-order": language.pick("Construction order", "Ordem de construção")
+        case "demo-rd": language.pick("Recursive descent, step by step", "Descida recursiva, passo a passo")
+        case "demo-ll": language.pick("Table-driven LL(1)", "LL(1) por tabela")
+        case "demo-pratt": language.pick("Binding powers", "Forças de ligação")
+        case "demo-lr": language.pick("Shift and reduce", "Empilhar e reduzir")
+        case "demo-conf": language.pick("Conflicts", "Conflitos")
+        case "demo-oc": language.pick("Ordered choice", "Escolha ordenada")
         case "demo-peg": "Packrat"
-        case "demo-comb": "Combinadores"
+        case "demo-comb": language.pick("Combinators", "Combinadores")
         case "demo-earley": "Earley"
-        case "demo-err": "Recuperação de erros"
-        case "demo-inc": "Edição incremental"
-        case "pick-chips": "Qual técnica serve"
-        case "pratt-loop": "Siga o laço"
+        case "demo-err": language.pick("Error recovery", "Recuperação de erros")
+        case "demo-inc": language.pick("Incremental editing", "Edição incremental")
+        case "pick-chips": language.pick("Which technique fits", "Qual técnica serve")
+        case "pratt-loop": language.pick("Follow the loop", "Siga o laço")
         default: demo.id
         }
     }

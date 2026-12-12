@@ -1,0 +1,5499 @@
+{
+ "chapters": [
+  {
+   "id": "conceito",
+   "eyebrow": "guide → concept",
+   "title": "What a parser does",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>Source code is a string. To the machine, <code>1 + 2 * 3</code> is nine characters in a row, and nothing in them says that multiplication happens before addition. The parser recovers that hierarchy: it takes in the flat sequence and returns a tree.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>It answers two questions at once. The first is <strong>recognition</strong>: does this text belong to the language? The second is <strong>structure</strong>: how do the parts fit together? A program that only answers the first is a recognizer. A parser hands back the tree and, when the answer is no, a message that helps you fix the text.</p>",
+     "note": false
+    },
+    {
+     "type": "figure",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 900 126\" width=\"900\" height=\"126\"><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"2\" y1=\"64\" x2=\"82\" y2=\"64\"></line><path d=\"M75.70 60.50L82.70 64.00L75.70 67.50Z\" fill=\"{ink2}\"></path><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"204\" y1=\"64\" x2=\"286\" y2=\"64\"></line><path d=\"M279.70 60.50L286.70 64.00L279.70 67.50Z\" fill=\"{ink2}\"></path><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"408\" y1=\"64\" x2=\"490\" y2=\"64\"></line><path d=\"M483.70 60.50L490.70 64.00L483.70 67.50Z\" fill=\"{ink2}\"></path><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"612\" y1=\"64\" x2=\"694\" y2=\"64\"></line><path d=\"M687.70 60.50L694.70 64.00L687.70 67.50Z\" fill=\"{ink2}\"></path><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"816\" y1=\"64\" x2=\"896\" y2=\"64\"></line><path d=\"M889.70 60.50L896.70 64.00L889.70 67.50Z\" fill=\"{ink2}\"></path><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"41\" y=\"55\" text-anchor=\"middle\">characters</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"245\" y=\"55\" text-anchor=\"middle\">tokens</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"449\" y=\"55\" text-anchor=\"middle\">AST</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"653\" y=\"55\" text-anchor=\"middle\">typed AST</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"856\" y=\"55\" text-anchor=\"middle\">output</text><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"84\" y=\"40\" width=\"120\" height=\"48\" rx=\"5\"></rect><rect fill=\"{accentFill}\" stroke=\"{accent}\" stroke-width=\"1.8\" x=\"288\" y=\"40\" width=\"120\" height=\"48\" rx=\"5\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"492\" y=\"40\" width=\"120\" height=\"48\" rx=\"5\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"696\" y=\"40\" width=\"120\" height=\"48\" rx=\"5\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"144\" y=\"69\" text-anchor=\"middle\">lexer</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"348\" y=\"69\" text-anchor=\"middle\">parser</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"552\" y=\"61\" text-anchor=\"middle\">semantic</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"552\" y=\"78\" text-anchor=\"middle\">analysis</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"756\" y=\"61\" text-anchor=\"middle\">code</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"756\" y=\"78\" text-anchor=\"middle\">generation</text><path stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\" d=\"M84 98v7h324v-7\"></path><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"246\" y=\"121\" text-anchor=\"middle\">syntax analysis: the subject of this guide</text></svg>",
+     "label": "Stages of a compiler: characters enter the lexer, which produces tokens; the parser produces the AST; semantic analysis annotates the tree; code generation produces the output.",
+     "title": null,
+     "caption": "The parser sits between the lexer and the rest of the compiler. Everything that comes next (types, optimization, code generation) works on the tree rather than raw text."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "One line, from sequence to tree",
+     "anchor": "uma-linha-da-fila-a-arvore"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Step through the stages to follow what happens to a simple JavaScript declaration.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "journey",
+     "title": "let total = price * (1 + rate);",
+     "caption": null,
+     "steps": [
+      "<h4><span>1</span>To the machine, it is a row of characters</h4> <p>The line is 31 characters long. Nothing in it marks where a name ends, nor that the parentheses group anything. A space counts just as much as a letter.</p>",
+      "<h4><span>2</span>The lexer groups characters into tokens</h4> <p>Reading left to right, the lexer recognizes simple patterns: consecutive letters form a word, consecutive digits form a number. Each group becomes a token with a type. <code>let</code> is a keyword, <code>total</code> is an identifier.</p>",
+      "<h4><span>3</span>Whitespace steps aside</h4> <p>Spaces and comments served to separate tokens and are no longer needed. The parser receives a clean list of 11 tokens. From here on, nothing looks at individual characters.</p>",
+      "<h4><span>4</span>The parser uncovers the hierarchy</h4> <p>Following the grammar, the parser discovers that the line is a declaration, that its initial value is a multiplication, and that the right-hand side is an addition. The addition sits deeper in the tree because the parentheses told it to be evaluated first.</p>",
+      "<h4><span>5</span>The tree is what moves forward</h4> <p>The parentheses, the <code>=</code>, and the semicolon do not appear as nodes. They have already done their job of determining the tree’s shape. The tree shown follows a simplified ESTree format.</p>"
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Lexer and parser: why split them",
+     "anchor": "lexer-e-parser-por-que-separar"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Almost every front end splits the job into two stages. The <strong>lexer</strong> (or scanner, or tokenizer) uses regular rules—the kind a regular expression can handle. The <strong>parser</strong> handles what regex cannot reach: nesting and recursion. In the Chomsky hierarchy, the first works with regular languages (type 3) and the second with context-free languages (type 2). Splitting them keeps the grammar smaller and makes the parser faster, because it decides by looking at whole tokens.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>There are <em>scannerless</em> parsers that work directly on characters. This is common in PEG and parser combinators, and it makes embedded languages easier to handle, such as an expression inside a template string. The cost is handling whitespace and comments inside the grammar itself.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "CST and AST",
+     "anchor": "cst-e-ast"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The tree that follows the grammar to the letter is the <strong>parse tree</strong> (or derivation tree), also called a CST (<em>concrete syntax tree</em>). It has a node for every rule applied and every token, parentheses included. The <strong>AST</strong> (<em>abstract syntax tree</em>) keeps only what later phases need. Parentheses disappear because the shape of the tree already tells you what groups with what.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-cst",
+     "title": "Same input, two trees",
+     "caption": "The CST records the path through the grammar <code>expr → term → factor</code>. The AST keeps only operators and operands. For <code>((7))</code>, the difference is 14 nodes versus 1."
+    },
+    {
+     "type": "prose",
+     "html": "<p>Compilers usually go straight to an AST. Tools that rewrite code without losing formatting, such as formatters and IDE refactorings, prefer a full concrete syntax tree with whitespace and comments preserved. We return to this topic in the section on <a href=\"parsers://chapter/producao\">production parsers</a>.</p>",
+     "note": false
+    }
+   ]
+  },
+  {
+   "id": "gramaticas",
+   "eyebrow": "guide → grammars",
+   "title": "Grammars: the parser’s contract",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>Before writing a parser, you need to state what counts as a valid program. The standard tool is a <strong>context-free grammar</strong> (CFG), almost always written in BNF or a variant of it. A grammar has four parts: <strong>terminals</strong> (the tokens), <strong>nonterminals</strong> (names of constructs, such as “expression”), <strong>productions</strong> (rules saying how a nonterminal expands), and a <strong>start symbol</strong>.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": true,
+     "segments": [
+      [
+       "E",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "E",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"+\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "T",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "T",
+       "nonterminal"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "T",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "T",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"*\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "F",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "F",
+       "nonterminal"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "F",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"(\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "E",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\")\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "num",
+       "number"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Read it like this: an expression <code>E</code> is an expression, a <code>+</code>, and a term, or just a term. Recursion (<code>E</code> appearing in its own definition) is what lets you describe unbounded nesting, and it is precisely what regular expressions lack. EBNF notation adds shortcuts like <code>*</code> for repetition and <code>?</code> for optional elements.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Derivations",
+     "anchor": "derivacoes"
+    },
+    {
+     "type": "prose",
+     "html": "<p>To derive is to start from the start symbol and replace nonterminals until only tokens remain. Always replacing the leftmost nonterminal yields the <strong>leftmost derivation</strong>. Replacing the rightmost one yields the <strong>rightmost derivation</strong>. Both reach the same tree; only the order changes. That order matters because LL parsers trace the first, while LR parsers trace the second in reverse.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-deriv",
+     "title": "Two derivations of 1 + 2 * 3",
+     "caption": "On each line, the highlighted symbol is the one replaced on the next line. The derivations were generated from the tree produced by this guide’s LR parser."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Ambiguity, precedence, and associativity",
+     "anchor": "ambiguidade-precedencia-e-associatividade"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A grammar is <strong>ambiguous</strong> when some input has more than one tree. The naive grammar <code>E → E op E | num</code> is ambiguous for any expression with two operators, and the possible trees can produce different results: <code>8 - 4 - 2</code> evaluates to 2 one way and 6 the other.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-amb",
+     "title": "One text, two readings",
+     "caption": ""
+    },
+    {
+     "type": "prose",
+     "html": "<p>There are two ways out. The first is to <strong>rewrite the grammar in layers</strong>, one per precedence level, as in the <code>E / T / F</code> grammar above. Multiplication (<code>*</code>) sits deeper in the tree than addition (<code>+</code>), so it groups first. Left recursion (<code>E → E + T</code>) produces left associativity; right recursion produces right associativity.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>The second is to <strong>keep the grammar ambiguous and declare the rules separately</strong>. That is what yacc does with <code>%left</code> and <code>%right</code>, and what a Pratt parser does with numbers.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Outside expressions, the classic case is the <em>dangling else</em>. In <code>if (a) if (b) x(); else y();</code>, the <code>else</code> could belong to either <code>if</code>. The convention, from C to JavaScript, is to bind it to the nearest <code>if</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Deciding whether an arbitrary CFG is ambiguous is an undecidable problem: no algorithm can answer it for all grammars. LL and LR generators work around this by accepting only subsets where the absence of ambiguity is guaranteed.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Grammar classes",
+     "anchor": "as-classes-de-gramatica"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The acronyms describe how the parser reads and what it builds. The first <strong>L</strong> stands for <em>left-to-right</em>: input is read from left to right. The second letter names the derivation: <strong>L</strong> for <em>leftmost</em>, <strong>R</strong> for <em>rightmost</em> in reverse. The number in parentheses is how many tokens ahead (<em>lookahead</em>) the parser inspects to make a decision.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "cls-map",
+     "title": null,
+     "caption": "Click a region to see what defines it and a grammar that only fits from there outward. Every LL(1) grammar is LR(1), but not every one is LALR(1): that is why the LL(1) band cuts across the smaller classes without fitting inside any of them. PEG does not appear on the map because it is a different formalism, not a class of CFG.",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 420\" width=\"680\" height=\"420\"><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"8\" y=\"8\" width=\"664\" height=\"404\" rx=\"10\"></rect><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"28\" y=\"46\" width=\"600\" height=\"340\" rx=\"10\"></rect><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"48\" y=\"84\" width=\"500\" height=\"278\" rx=\"10\"></rect><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"68\" y=\"122\" width=\"350\" height=\"224\" rx=\"10\"></rect><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"88\" y=\"160\" width=\"240\" height=\"170\" rx=\"10\"></rect><rect fill=\"{nt}\" fill-opacity=\"0.07\" stroke=\"{ntEdge}\" stroke-width=\"1.2\" x=\"108\" y=\"198\" width=\"130\" height=\"116\" rx=\"10\"></rect><rect fill=\"{accent}\" fill-opacity=\"0.16\" stroke=\"{accent}\" stroke-width=\"1.6\" stroke-dasharray=\"6 4\" x=\"150\" y=\"240\" width=\"372\" height=\"46\" rx=\"23\"></rect><g><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"24\" y=\"32\">All context-free grammars</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"44\" y=\"70\">Unambiguous</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"64\" y=\"108\">LR(1)</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"84\" y=\"146\">LALR(1)</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"150\" y=\"146\">yacc, Bison</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"104\" y=\"184\">SLR(1)</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"124\" y=\"222\">LR(0)</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"600\" fill=\"{accent}\" x=\"478\" y=\"267\" text-anchor=\"middle\">LL(1)</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"44\" y=\"378\">unambiguous, outside LR(1): more lookahead or generalized parser</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"24\" y=\"404\">ambiguous: only Earley, GLR, GLL, and CYK</text></g></svg>"
+    }
+   ]
+  },
+  {
+   "id": "familias",
+   "eyebrow": "guide → techniques",
+   "title": "Two families: top-down and bottom-up",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>Classical parsing techniques divide according to the direction in which they build the tree.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>A <strong>top-down</strong> parser starts at the root. It assumes it will find a program, then a declaration, then an expression, descending until it meets the tokens. It has to choose a production <em>before</em> seeing the whole span, looking only at the upcoming tokens.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>A <strong>bottom-up</strong> parser starts at the leaves. It pushes tokens onto a stack and, when the top of the stack matches the complete right-hand side of a production, replaces that span with the nonterminal. The decision comes <em>after</em> seeing the span, which is why it accepts more grammars.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-order",
+     "title": "Node creation order for 1 + 2 * 3",
+     "caption": "The final tree is the same. The numbers show the order in which each parser creates nodes: pre-order for top-down, post-order for bottom-up. Grammar used: <code>E → T \"+\" E | T</code>, <code>T → F \"*\" T | F</code>, <code>F → num</code>."
+    },
+    {
+     "type": "prose",
+     "html": "<p>There is also a third group, the <strong>generalized</strong> algorithms, which accept any context-free grammar and pay for it in runtime. The rest of this guide walks through all three groups.</p>",
+     "note": false
+    },
+    {
+     "type": "columns",
+     "items": [
+      {
+       "title": "Top-down",
+       "html": "Predict a production and descend. Easy to write by hand.",
+       "links": [
+        [
+         "Recursive descent",
+         "parsers://chapter/descida-recursiva"
+        ],
+        [
+         "Table-driven LL(1)",
+         "parsers://chapter/ll1"
+        ],
+        [
+         "Pratt (operator precedence)",
+         "parsers://chapter/pratt"
+        ],
+        [
+         "PEG and packrat",
+         "parsers://chapter/peg"
+        ],
+        [
+         "Parser combinators",
+         "parsers://chapter/combinadores"
+        ]
+       ]
+      },
+      {
+       "title": "Bottom-up",
+       "html": "Shift and reduce. Almost always generated by a tool.",
+       "links": [
+        [
+         "LR(0), SLR(1)",
+         "parsers://chapter/lr"
+        ],
+        [
+         "LALR(1): yacc, Bison",
+         "parsers://chapter/lr"
+        ],
+        [
+         "Canonical LR(1)",
+         "parsers://chapter/lr"
+        ]
+       ]
+      },
+      {
+       "title": "Generalized",
+       "html": "Track multiple hypotheses at once. Handle ambiguity.",
+       "links": [
+        [
+         "Earley",
+         "parsers://chapter/generalizados"
+        ],
+        [
+         "GLR",
+         "parsers://chapter/generalizados"
+        ],
+        [
+         "GLL and CYK",
+         "parsers://chapter/generalizados"
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "descida-recursiva",
+   "eyebrow": "technique → top-down · handwritten",
+   "title": "Recursive descent",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "top-down"
+      ],
+      [
+       "Grammars",
+       "LL(k); more with backtracking"
+      ],
+      [
+       "Time",
+       "O(n) without backtracking"
+      ],
+      [
+       "How it’s built",
+       "handwritten"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>This is the most direct technique: <strong>one function per nonterminal</strong>. The body of the function mirrors the right-hand side of the rule. Where the grammar calls for a token, the function consumes that token. Where it calls for another nonterminal, it calls that nonterminal’s function. The host language’s call stack serves as the parser’s stack.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Every parser of this kind starts from three operations over the token list:</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "// Parser state: the token list and a cursor.",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " tokens = ",
+       null
+      ],
+      [
+       "lex",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"1 + 2 * 3\"",
+       "string"
+      ],
+      [
+       ");   ",
+       null
+      ],
+      [
+       "// [\"1\", \"+\", \"2\", \"*\", \"3\"]",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " pos = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " peek = () => tokens[pos];          ",
+       null
+      ],
+      [
+       "// inspect next token without consuming",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " next = () => tokens[pos++];        ",
+       null
+      ],
+      [
+       "// consume and return",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(t) {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() !== t) ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "SyntaxError",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected ${t}, got ${peek()}`",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The grammar below is the same one as before, rewritten in EBNF. The diagram executes the three functions that come out of it. Step through and watch the call stack grow on the way down and the tree assemble on the way back up.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-rd",
+     "title": null,
+     "caption": "Each nonterminal became a function. The highlighted function is the one on top of the stack. Type an invalid input, such as <code>1 + * 2</code>, to see the exact point where the parser catches the error."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "The left-recursion problem",
+     "anchor": "o-problema-da-recursao-a-esquerda"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The original grammar read <code>E → E \"+\" T</code>. Translated literally, <code>expr()</code> would call <code>expr()</code> as its very first action without consuming a single token, and never terminate. This is the classic limitation of top-down parsers. The usual fix is to replace recursion with repetition, as in the <code>while</code> loop in the functions above: the loop consumes <code>+ term</code> as many times as needed and accumulates the result in <code>left</code>, preserving left associativity.</p>",
+     "note": false
+    },
+    {
+     "type": "figure",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 224\" width=\"680\" height=\"224\"><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"20\" y=\"18\">E → E \"+\" T, literally</text><rect fill=\"{errFill}\" stroke=\"{err}\" stroke-width=\"1.4\" x=\"20\" y=\"32\" width=\"130\" height=\"30\" rx=\"4\"></rect><rect fill=\"{errFill}\" stroke=\"{err}\" stroke-width=\"1.4\" x=\"20\" y=\"80\" width=\"130\" height=\"30\" rx=\"4\"></rect><rect fill=\"{errFill}\" stroke=\"{err}\" stroke-width=\"1.4\" x=\"20\" y=\"128\" width=\"130\" height=\"30\" rx=\"4\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"85\" y=\"52\" text-anchor=\"middle\">expr()</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"85\" y=\"100\" text-anchor=\"middle\">expr()</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"85\" y=\"148\" text-anchor=\"middle\">expr()</text><line stroke=\"{err}\" stroke-width=\"1.4\" fill=\"none\" x1=\"85\" y1=\"62\" x2=\"85\" y2=\"78\"></line><path d=\"M88.50 71.70L85.00 78.70L81.50 71.70Z\" fill=\"{err}\"></path><line stroke=\"{err}\" stroke-width=\"1.4\" fill=\"none\" x1=\"85\" y1=\"110\" x2=\"85\" y2=\"126\"></line><path d=\"M88.50 119.70L85.00 126.70L81.50 119.70Z\" fill=\"{err}\"></path><line stroke=\"{err}\" stroke-width=\"1.4\" fill=\"none\" stroke-dasharray=\"5 4\" x1=\"85\" y1=\"158\" x2=\"85\" y2=\"184\"></line><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"162\" y=\"51\">tokens consumed: 0</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"162\" y=\"99\">tokens consumed: 0</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"162\" y=\"147\">tokens consumed: 0</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{err}\" x=\"20\" y=\"206\">input never advances: stack overflows</text><line stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\" stroke-dasharray=\"5 4\" x1=\"340\" y1=\"8\" x2=\"340\" y2=\"216\"></line><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"372\" y=\"18\">expr → term (\"+\" term)*, with a loop</text><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"372\" y=\"32\" width=\"130\" height=\"30\" rx=\"4\"></rect><rect fill=\"{accentFill}\" stroke=\"{accent}\" stroke-width=\"1.8\" x=\"372\" y=\"92\" width=\"130\" height=\"30\" rx=\"4\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"372\" y=\"152\" width=\"130\" height=\"30\" rx=\"4\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"437\" y=\"52\" text-anchor=\"middle\">expr()</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"437\" y=\"112\" text-anchor=\"middle\">term()</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"437\" y=\"172\" text-anchor=\"middle\">consume \"+\"</text><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"437\" y1=\"62\" x2=\"437\" y2=\"90\"></line><path d=\"M440.50 83.70L437.00 90.70L433.50 83.70Z\" fill=\"{ink2}\"></path><line stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\" x1=\"437\" y1=\"122\" x2=\"437\" y2=\"150\"></line><path d=\"M440.50 143.70L437.00 150.70L433.50 143.70Z\" fill=\"{ink2}\"></path><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"447\" y=\"80\">calls</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"447\" y=\"140\">if \"+\" follows</text><path stroke=\"{accent}\" stroke-width=\"1.8\" fill=\"none\" d=\"M502 167h52v-60h-50\"></path><path d=\"M510.30 110.50L503.30 107.00L510.30 103.50Z\" fill=\"{accent}\"></path><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"564\" y=\"141\">repeat</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"372\" y=\"206\">each pass consumes tokens: always halts</text></svg>",
+     "label": "On the left, the rule E → E + T translated literally: expr calls expr indefinitely without consuming tokens. On the right, the loop version: expr calls term and repeats while a plus sign follows.",
+     "title": null,
+     "caption": "Left recursion calls itself before reading anything. The loop reads one operand, then pairs of operator and operand, stopping when the next token is not an operator for that rule."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Lookahead and backtracking",
+     "anchor": "lookahead-e-backtracking"
+    },
+    {
+     "type": "prose",
+     "html": "<p>To choose among alternatives, the function inspects the next token with <code>peek()</code>. When one token is not enough, you can look farther ahead or try an alternative and rewind if it fails. Handwritten parsers do this in specific places. C++ is the extreme case: distinguishing a declaration from an expression can require parsing the span tentatively, saving the position, and starting over.</p>",
+     "note": false
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "It is ordinary code: easy to read, test, and debug with breakpoints, with no generator tool or extra build step.",
+      "Full control over error messages. The function knows which construct it is parsing and can say “expected parameter type”.",
+      "Special cases and context sensitivity go in as a plain <code>if</code>.",
+      "Fast in practice: no tables, and predictable control flow for the CPU."
+     ],
+     "cons": [
+      "Left recursion has to be rewritten as a loop.",
+      "Nothing warns you about ambiguity. The code simply picks one branch, and the real grammar becomes “whatever the code does”.",
+      "One function per precedence level turns into a tall ladder. That is the problem Pratt solves.",
+      "Lots of repetitive code in large languages, and deep recursion can overflow the stack on heavily nested inputs."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it’s used",
+     "html": "GCC, Clang, V8, Go, TypeScript, rustc, Roslyn (C#), Swift, and Prism (Ruby). It is the dominant technique in production compilers."
+    }
+   ]
+  },
+  {
+   "id": "ll1",
+   "eyebrow": "technique → top-down · table-driven",
+   "title": "Table-driven LL(1)",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "top-down"
+      ],
+      [
+       "Grammars",
+       "LL(1)"
+      ],
+      [
+       "Time",
+       "O(n)"
+      ],
+      [
+       "How it’s built",
+       "generator or hand-built table"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The reasoning is the same as recursive descent, but the decisions move out of code and into a table. The parser maintains an explicit stack of symbols it still expects to see. At each step, it looks at the top of the stack and the next token. If the top is a terminal, it must match the token. If it is a nonterminal, the table tells it which production to use.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parseLL1",
+       "function"
+      ],
+      [
+       "(tokens, table, start) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " stack = [",
+       null
+      ],
+      [
+       "\"$\"",
+       "string"
+      ],
+      [
+       ", start];\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " i = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (stack.length > ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ") {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " top = stack.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " tok = tokens[i];                    ",
+       null
+      ],
+      [
+       "// 1-token lookahead",
+       "comment"
+      ],
+      [
+       "\n\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "isTerminal",
+       "function"
+      ],
+      [
+       "(top)) {\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (top !== tok.type) ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "error",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected ${top}`",
+       "string"
+      ],
+      [
+       ", tok);\n      i++;                                    ",
+       null
+      ],
+      [
+       "// matched: advance input",
+       "comment"
+      ],
+      [
+       "\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rhs = table[top][tok.type];\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!rhs) ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "error",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`unexpected token in ${top}`",
+       "string"
+      ],
+      [
+       ", tok);\n      stack.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(...rhs.",
+       null
+      ],
+      [
+       "toReversed",
+       "function"
+      ],
+      [
+       "()); ",
+       null
+      ],
+      [
+       "// push in reverse order",
+       "comment"
+      ],
+      [
+       "\n    }\n  }\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The table comes from two sets. <strong>FIRST(X)</strong> collects the terminals that can begin anything derived from X. <strong>FOLLOW(A)</strong> collects the terminals that can appear immediately after A. The production <code>A → α</code> goes into cell [A, t] for each t in FIRST(α). If α can derive the empty string, it also goes in for each t in FOLLOW(A). The grammar is LL(1) when no cell receives two productions.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "The price: the grammar must be transformed",
+     "anchor": "o-preco-a-gramatica-precisa-ser-transformada"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The <code>E / T / F</code> grammar is not LL(1) because of left recursion. It has to be rewritten like this:</p>",
+     "note": false
+    },
+    {
+     "type": "grammarPair",
+     "before": {
+      "caption": "How you think of it",
+      "code": {
+       "type": "code",
+       "grammar": true,
+       "segments": [
+        [
+         "E",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "E",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"+\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"*\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"(\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "E",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\")\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "num",
+         "number"
+        ]
+       ]
+      }
+     },
+     "after": {
+      "caption": "What LL(1) requires",
+      "code": {
+       "type": "code",
+       "grammar": true,
+       "segments": [
+        [
+         "E",
+         "nonterminal"
+        ],
+        [
+         "  ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "E'",
+         "nonterminal"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "E'",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"+\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "E'",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "ε",
+         "punctuation"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "T",
+         "nonterminal"
+        ],
+        [
+         "  ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T'",
+         "nonterminal"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "T'",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"*\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "T'",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "ε",
+         "punctuation"
+        ],
+        [
+         "\n",
+         null
+        ],
+        [
+         "F",
+         "nonterminal"
+        ],
+        [
+         "  ",
+         null
+        ],
+        [
+         "→",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\"(\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "E",
+         "nonterminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "\")\"",
+         "terminal"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "|",
+         "punctuation"
+        ],
+        [
+         " ",
+         null
+        ],
+        [
+         "num",
+         "number"
+        ]
+       ]
+      }
+     },
+     "arrow": "eliminates left recursion →"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The accepted language is identical. The grammar, however, no longer looks like arithmetic expressions, and the resulting tree needs an extra pass to restore left associativity. It was this kind of contortion that led CPython to replace its LL(1) parser with a PEG parser in 2020.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-ll",
+     "title": null,
+     "caption": "FIRST, FOLLOW, and the table are computed by the app from the transformed grammar. The highlighted cell is the one consulted at the current step: row for the top of the stack, column for the next token."
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "Linear time, no backtracking, with a small and predictable memory footprint.",
+      "The generator proves the grammar is unambiguous. Any table conflict shows up before the parser even exists.",
+      "Errors are caught at the very first invalid token, and the table row already lists what was expected."
+     ],
+     "cons": [
+      "Narrow class of grammars: no left recursion and no alternatives sharing a common prefix.",
+      "The transformed grammar is hard to read, and the parse tree does not reflect the shape you want.",
+      "With only one token of lookahead, everyday constructs require workarounds outside the grammar."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it’s used",
+     "html": "CPython up to version 3.8 (the pgen generator), Coco/R, JavaCC. ANTLR extended the idea with LL(*) and ALL(*), which use variable-length lookahead and accept much more natural grammars."
+    }
+   ]
+  },
+  {
+   "id": "pratt",
+   "eyebrow": "technique → top-down · operator precedence",
+   "title": "Pratt: precedence as data",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "top-down"
+      ],
+      [
+       "Grammars",
+       "operator expressions"
+      ],
+      [
+       "Time",
+       "O(n)"
+      ],
+      [
+       "How it’s built",
+       "handwritten"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Vaughan Pratt published this technique in 1973 under the name <em>top-down operator precedence</em>. It targets the weak spot of recursive descent: expressions. Instead of one function per precedence level, there is a single recursive function and a table giving each operator a <strong>binding power</strong>.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Think of operands as being tugged on by their neighboring operators. In <code>1 + 2 * 3</code>, the <code>2</code> sits between <code>+</code> and <code>*</code>, and goes to whichever pulls harder. Each infix operator has two binding powers, one on each side. The difference between them sets associativity: if the right side pulls slightly harder, equal operators group to the left.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " BP = {                 ",
+       null
+      ],
+      [
+       "// [left, right]",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "],\n  ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "],\n  ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "31",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "30",
+       "number"
+      ],
+      [
+       "],             ",
+       null
+      ],
+      [
+       "// right lower than left: right-associative",
+       "comment"
+      ],
+      [
+       "\n};\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "(minBP = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ") {\n  ",
+       null
+      ],
+      [
+       "// 1. Prefix: an operand, a unary \"-\", or a parenthesized group.",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "prefix",
+       "function"
+      ],
+      [
+       "();\n\n  ",
+       null
+      ],
+      [
+       "// 2. While the next operator pulls hard enough, it claims `left`.",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "true",
+       "keyword"
+      ],
+      [
+       ") {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!(op ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " BP)) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " [lbp, rbp] = BP[op];\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (lbp < minBP) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";         ",
+       null
+      ],
+      [
+       "// outer operator pulls harder: return",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " right = ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "(rbp);         ",
+       null
+      ],
+      [
+       "// right side claims anything pulling `rbp` or more",
+       "comment"
+      ],
+      [
+       "\n    left = { type: ",
+       null
+      ],
+      [
+       "\"Binary\"",
+       "string"
+      ],
+      [
+       ", op, left, right };\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "prefix",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " tok = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (tok === ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ") { ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " e = ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " e; }\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (tok === ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"Unary\"",
+       "string"
+      ],
+      [
+       ", op: ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", arg: ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       ") };\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"Num\"",
+       "string"
+      ],
+      [
+       ", value: ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(tok) };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "pratt-loop",
+     "title": "Follow the loop, one token at a time",
+     "caption": "This teaching parser gives <code>+</code> binding powers 10·11 and <code>*</code> 20·21. Step through to see when the loop stays in the same call and when it descends into a new one."
+    },
+    {
+     "type": "prose",
+     "html": "<p>The <code>minBP</code> parameter is the binding power of the operator waiting to the left. The loop keeps running as long as the next operator pulls with at least that much power. When a weaker operator appears, the function returns what it has built and leaves that operator to its caller.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-pratt",
+     "title": "Precedence lab",
+     "caption": "Change an operator’s level or associativity and the tree reshapes itself without touching the parser code. Try giving <code>+</code> a higher level than <code>*</code>."
+    },
+    {
+     "type": "prose",
+     "html": "<p>Adding an operator means adding one line to the table. Postfix operators, function calls, indexing, the ternary operator, and assignment all fit as cases in the loop, each with its own binding power. That is why the technique usually lives <em>inside</em> a recursive-descent parser: declarations and statements use ordinary functions, while expressions use Pratt.</p>",
+     "note": false
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "One function instead of ten or fifteen chained precedence levels.",
+      "Precedence and associativity are data. They can even be user-defined, as in Haskell and Swift.",
+      "Each operand takes only a few calls instead of climbing an entire ladder of levels.",
+      "Easy to extend with prefix, postfix, and mixfix operators."
+     ],
+     "cons": [
+      "Covers expressions, not an entire grammar.",
+      "The grammar stays implicit in the table and code. Nothing verifies that it matches a specification.",
+      "The mix of loop and recursion can be confusing on first reading.",
+      "Poorly chosen binding powers silently produce wrong trees without any warning."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it’s used",
+     "html": "rust-analyzer, Prism (Ruby), and the Desmos calculator. Clang, GCC, V8, and Go use the closely related variant known as <em>precedence climbing</em> for binary expressions—the same idea under another name."
+    }
+   ]
+  },
+  {
+   "id": "lr",
+   "eyebrow": "technique → bottom-up · tool-generated",
+   "title": "LR and LALR: shift and reduce",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "bottom-up"
+      ],
+      [
+       "Grammars",
+       "LR(1) and subsets"
+      ],
+      [
+       "Time",
+       "O(n)"
+      ],
+      [
+       "How it’s built",
+       "yacc, Bison, Menhir, Lemon"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Donald Knuth described LR parsers in 1965. An LR parser does not try to predict what is coming. It reads tokens and defers the decision until it has seen the entire right-hand side of a production. There are only four actions:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>shift</strong>: push the next token onto the stack and advance;</li> <li><strong>reduce</strong>: replace the symbols on top of the stack, which form a production’s right-hand side, with its nonterminal;</li> <li><strong>accept</strong>: input has ended and the stack holds the start symbol;</li> <li><strong>error</strong>: the table cell is empty.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>An automaton decides between shift and reduce. Each state represents a set of <strong>items</strong>: productions with a dot marking how far has been read so far. The item <code>E → E • \"+\" T</code> means “I have already seen an E; if a <code>+</code> comes next, I stay in this rule.” The ACTION table says what to do for each pair of state and token. The GOTO table says which state to enter after a reduction.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parseLR",
+       "function"
+      ],
+      [
+       "(tokens, ACTION, GOTO, rules) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " stack = [",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "];                         ",
+       null
+      ],
+      [
+       "// state stack",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " i = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "true",
+       "keyword"
+      ],
+      [
+       ") {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " state = stack.",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(-",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ");\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " action = ACTION[state][tokens[i].type];\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!action) ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "error",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"unexpected token\"",
+       "string"
+      ],
+      [
+       ", tokens[i]);\n\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (action.type === ",
+       null
+      ],
+      [
+       "\"shift\"",
+       "string"
+      ],
+      [
+       ") {\n      stack.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(action.state);                ",
+       null
+      ],
+      [
+       "// push and advance input",
+       "comment"
+      ],
+      [
+       "\n      i++;\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (action.type === ",
+       null
+      ],
+      [
+       "\"reduce\"",
+       "string"
+      ],
+      [
+       ") {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " { lhs, length } = rules[action.rule];\n      stack.length -= length;                ",
+       null
+      ],
+      [
+       "// pop the entire right-hand side",
+       "comment"
+      ],
+      [
+       "\n      stack.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(GOTO[stack.",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(-",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ")][lhs]);   ",
+       null
+      ],
+      [
+       "// transition via the nonterminal",
+       "comment"
+      ],
+      [
+       "\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " {\n      ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"accepted\"",
+       "string"
+      ],
+      [
+       ";\n    }\n  }\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The loop is short because all the intelligence lives in the tables. The diagram below builds the tables for the <code>E / T / F</code> grammar, left recursion and all, and runs the loop.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-lr",
+     "title": null,
+     "caption": "12-state SLR(1) table generated by the app. In ACTION, <code>s5</code> means shift to state 5 and <code>r4</code> means reduce by rule 4. Trees grow from the leaves toward the root, in the reverse order of a rightmost derivation."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "The variants",
+     "anchor": "as-variantes"
+    },
+    {
+     "type": "prose",
+     "html": "<p>They all run the exact same loop. The difference lies in how the table is built and how large it grows.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>LR(0)</strong> reduces without looking at the next token. Almost no real grammar fits.</li> <li><strong>SLR(1)</strong> reduces by <code>A → α</code> only when the next token is in FOLLOW(A). This is the table in the diagram.</li> <li><strong>LALR(1)</strong> computes more precise lookaheads for each state while keeping the same number of states as LR(0). It is the default in yacc and Bison.</li> <li><strong>Canonical LR(1)</strong> is the most powerful with one token of lookahead, at the cost of many more states. Today it is practical: Menhir generates LR(1), and Bison offers the IELR variant.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Conflicts",
+     "anchor": "conflitos"
+    },
+    {
+     "type": "prose",
+     "html": "<p>When a cell gets two actions, there is a <strong>conflict</strong>. In a <em>shift/reduce</em> conflict, the parser does not know whether to keep reading or close the rule. In a <em>reduce/reduce</em> conflict, two rules could close at the same point. The generator warns you when building the table. That is both the big advantage (your grammar is checked) and the big pain, because the warning talks about states and items rather than the language you are defining.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-conf",
+     "title": "Shift/reduce conflict in E → E \"+\" E | E \"*\" E | num",
+     "caption": "Both actions are valid under the grammar, and each leads to a different tree. In yacc, precedence declarations settle it: since <code>*</code> has higher precedence than <code>+</code>, shift wins."
+    },
+    {
+     "type": "prose",
+     "html": "<p>That is how yacc lets you use the short, ambiguous grammar, with tie-breaking rules declared in the header:</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "%left",
+       "keyword"
+      ],
+      [
+       " '+' '-'        ",
+       null
+      ],
+      [
+       "/* lowest precedence, left-associative */",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "%left",
+       "keyword"
+      ],
+      [
+       " '*' '/'\n",
+       null
+      ],
+      [
+       "%right",
+       "keyword"
+      ],
+      [
+       " '^'           ",
+       null
+      ],
+      [
+       "/* highest precedence, right-associative */",
+       "comment"
+      ],
+      [
+       "\n%%\nexpr : expr '+' expr\n     | expr '-' expr\n     | expr '*' expr\n     | expr '/' expr\n     | expr '^' expr\n     | '(' expr ')'\n     | NUM\n     ;",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>With no declarations at all, yacc resolves shift/reduce conflicts in favor of shift. By coincidence, that is the right answer for the dangling else, since shifting <code>else</code> binds it to the nearest <code>if</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "Accepts more grammars than LL, including left recursion. The grammar stays close to how you think.",
+      "Linear and deterministic. Detects errors at the first token that cannot continue any valid sentence.",
+      "The grammar is verified: ambiguities become conflicts before the parser ever runs.",
+      "The grammar file doubles as a readable specification of the language."
+     ],
+     "cons": [
+      "Resolving conflicts requires understanding the automaton, and small grammar tweaks can cause conflicts in distant places.",
+      "The default message is “syntax error”. Good diagnostics and error recovery take extra work.",
+      "Adds a build step and generated code that is hard to debug.",
+      "Actions only run on reduction, with limited context. Context-sensitive cases require hacks between lexer and parser."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it’s used",
+     "html": "PostgreSQL, MySQL, PHP, and bash (Bison or yacc), SQLite (Lemon), OCaml (Menhir), and Ruby up to version 3.3. GCC and Go also started this way before migrating to handwritten parsers."
+    }
+   ]
+  },
+  {
+   "id": "peg",
+   "eyebrow": "technique → top-down · ordered choice",
+   "title": "PEG and packrat",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "top-down"
+      ],
+      [
+       "Grammars",
+       "PEG (its own formalism)"
+      ],
+      [
+       "Time",
+       "O(n) with packrat"
+      ],
+      [
+       "How it's built",
+       "pegen, Peggy, pest, LPeg"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Bryan Ford formalized <em>parsing expression grammars</em> in 2004. A PEG looks like EBNF, but it describes a <strong>parser</strong> rather than a language: it specifies a recursive-descent parser with unlimited backtracking. The core difference lies in the choice operator. In a CFG, <code>A | B</code> are unordered alternatives. In a PEG, <code>A / B</code> is <strong>ordered choice</strong>: try A, and only if A fails, try B. The first match wins, and the remaining alternatives are never considered.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Three consequences follow from this. A PEG is never ambiguous, because every input has at most one parse tree. Lookahead is unlimited, since an alternative can read as far as it needs before failing. And there are syntactic predicates: <code>&amp;e</code> requires <code>e</code> to match without consuming input, while <code>!e</code> requires it not to match.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-oc",
+     "title": "The order of alternatives changes the language",
+     "caption": "With the shorter alternative first, <code>\"instanceof\"</code> is never reached: the rule matches <code>in</code>, considers the choice finished, and leaves the rest of the word behind. No tool warns you. In a CFG, both orders would mean the same thing."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Packrat: trading memory for time",
+     "anchor": "packrat-memoria-em-troca-de-tempo"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Naive backtracking can take exponential time, because the same rule is re-evaluated at the same position over and over. <strong>Packrat parsing</strong> caches the result of each (rule, position) pair. Since the number of pairs is bounded, runtime returns to linear—at the cost of memory proportional to the input size.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " memo = ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Map",
+       "function"
+      ],
+      [
+       "();\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "apply",
+       "function"
+      ],
+      [
+       "(rule, pos) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " key = rule.name + ",
+       null
+      ],
+      [
+       "\"@\"",
+       "string"
+      ],
+      [
+       " + pos;\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (memo.",
+       null
+      ],
+      [
+       "has",
+       "function"
+      ],
+      [
+       "(key)) ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " memo.",
+       null
+      ],
+      [
+       "get",
+       "function"
+      ],
+      [
+       "(key);    ",
+       null
+      ],
+      [
+       "// packrat: never repeats work",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " result = rule.",
+       null
+      ],
+      [
+       "body",
+       "function"
+      ],
+      [
+       "(pos);              ",
+       null
+      ],
+      [
+       "// { node, end } or null",
+       "comment"
+      ],
+      [
+       "\n  memo.",
+       null
+      ],
+      [
+       "set",
+       "function"
+      ],
+      [
+       "(key, result);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " result;\n}\n\n",
+       null
+      ],
+      [
+       "// expr ← term \"+\" expr / term \"-\" expr / term",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " expr = {\n  name: ",
+       null
+      ],
+      [
+       "\"expr\"",
+       "string"
+      ],
+      [
+       ",\n  body: (pos) =>\n    ",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(pos, term, ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ", expr) ??                ",
+       null
+      ],
+      [
+       "// ordered choice:",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(pos, term, ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", expr) ??                ",
+       null
+      ],
+      [
+       "// the first matching alternative wins",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "apply",
+       "function"
+      ],
+      [
+       "(term, pos),\n};",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "demo-peg",
+     "title": "Rule calls needed to parse ((…(1)…))",
+     "caption": "Numbers measured live by the app while running <code>expr ← term \"+\" expr / term \"-\" expr / term</code> with and without caching. Each alternative that fails after parsing <code>term</code> throws that work away, and the next starts from scratch. Without a cache, the cost triples at every nesting level. The vertical axis is logarithmic."
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "Unambiguous by construction, with a grammar that reads like the parser you would write by hand.",
+      "Unlimited lookahead and syntactic predicates express constructs that LL(1) and LALR only handle with workarounds.",
+      "Can work without a separate lexer, which helps with string interpolation and embedded languages.",
+      "Linear time with packrat memoization."
+     ],
+     "cons": [
+      "Alternative order changes the meaning, and an alternative can become unreachable without warning. Ambiguity does not disappear; it is silently resolved.",
+      "The packrat cache uses memory proportional to input length times the number of rules. Real parsers memoize only selected rules.",
+      "The original formalism does not allow left recursion. CPython's generator and a few others implement extensions for it.",
+      "When everything fails, the parser does not know which failure was the real error. The common heuristic is to report the farthest position reached."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it shows up",
+     "html": "CPython since 3.9 (PEP 617), Peggy and PEG.js (JavaScript), pest (Rust), LPeg (Lua). CPython supplements its grammar with <code>invalid_…</code> rules whose sole purpose is producing better error messages."
+    }
+   ]
+  },
+  {
+   "id": "combinadores",
+   "eyebrow": "technique → top-down · library",
+   "title": "Parser combinators",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "top-down"
+      ],
+      [
+       "Grammars",
+       "PEG-like in most libraries"
+      ],
+      [
+       "Time",
+       "O(n) to exponential"
+      ],
+      [
+       "How it's built",
+       "library in the host language"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>A combinator is a function that takes parsers and returns a new parser. You start with tiny parsers that match a single token, and build the rest using sequence, choice, and repetition operations. The result is a recursive-descent parser assembled by function composition. The grammar becomes ordinary code in the host language—no generator and no build step.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "// A parser is a function: (input, pos) => { value, pos } or null.",
+       "comment"
+      ],
+      [
+       "\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " token = (t) => (inp, pos) =>\n  inp[pos] === t ? { value: t, pos: pos + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       " } : ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ";\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " seq = (...ps) => (inp, pos) => {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " values = [];\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " p ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " ps) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " r = ",
+       null
+      ],
+      [
+       "p",
+       "function"
+      ],
+      [
+       "(inp, pos);\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!r) ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ";\n    values.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(r.value);\n    pos = r.pos;\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { value: values, pos };\n};\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " choice = (...ps) => (inp, pos) => {\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " p ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " ps) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " r = ",
+       null
+      ],
+      [
+       "p",
+       "function"
+      ],
+      [
+       "(inp, pos);\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (r) ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " r;                  ",
+       null
+      ],
+      [
+       "// ordered choice, as in PEG",
+       "comment"
+      ],
+      [
+       "\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ";\n};\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " many = (p) => (inp, pos) => {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " values = [];\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " r; (r = ",
+       null
+      ],
+      [
+       "p",
+       "function"
+      ],
+      [
+       "(inp, pos)); pos = r.pos) values.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(r.value);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { value: values, pos };\n};\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " map = (p, f) => (inp, pos) => {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " r = ",
+       null
+      ],
+      [
+       "p",
+       "function"
+      ],
+      [
+       "(inp, pos);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " r && { value: ",
+       null
+      ],
+      [
+       "f",
+       "function"
+      ],
+      [
+       "(r.value), pos: r.pos };\n};\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " lazy = (f) => (inp, pos) => ",
+       null
+      ],
+      [
+       "f",
+       "function"
+      ],
+      [
+       "()(inp, pos);   ",
+       null
+      ],
+      [
+       "// enables recursion",
+       "comment"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Half a dozen building blocks are enough to write the expression grammar. The <code>foldLeft</code> function turns the list <code>[a, [[\"+\", b], [\"+\", c]]]</code> into the tree <code>(a + b) + c</code>—the same loop trick used in recursive descent.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "// The expression grammar, assembled from the pieces above:",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " factor = ",
+       null
+      ],
+      [
+       "choice",
+       "function"
+      ],
+      [
+       "(\n  number,\n  ",
+       null
+      ],
+      [
+       "map",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "token",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       "), ",
+       null
+      ],
+      [
+       "lazy",
+       "function"
+      ],
+      [
+       "(() => expr), ",
+       null
+      ],
+      [
+       "token",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ")), ([, e]) => e),\n);\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " term = ",
+       null
+      ],
+      [
+       "map",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(factor, ",
+       null
+      ],
+      [
+       "many",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "token",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       "), factor))), foldLeft);\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " expr = ",
+       null
+      ],
+      [
+       "map",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(term, ",
+       null
+      ],
+      [
+       "many",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "seq",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "token",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       "), term))), foldLeft);",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "demo-comb",
+     "title": "The expr parser as function composition",
+     "caption": "Each node is a function that returns a parser. Leaves are single-token parsers and internal nodes are combinators. Dashed nodes reference an already-defined rule; the reference to <code>expr</code> has to be deferred with <code>lazy</code>. Calls to <code>map</code>, which only transform values, are omitted."
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "No external tooling. The grammar uses the host language's own types, modules, and tests.",
+      "Recurring patterns become reusable functions. “Comma-separated list” is just <code>sepBy(item, comma)</code>.",
+      "Great for small and medium formats: DSLs, config files, and binary protocols.",
+      "Context sensitivity is natural: the next parser can be chosen based on the value returned by the previous one."
+     ],
+     "cons": [
+      "They inherit the limits of recursive descent. Left recursion loops forever, and backtracking can get expensive.",
+      "There is no static grammar analysis. Conflicts and dead alternatives go unnoticed.",
+      "Slower than handwritten or generated parsers because of closures and allocations.",
+      "Good error messages depend on library design. Parsec became famous for solving this by limiting backtracking to points explicitly marked with <code>try</code>."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it shows up",
+     "html": "Parsec and megaparsec (Haskell), nom, winnow, and chumsky (Rust), FParsec (F#), Parsimmon and arcsecond (JavaScript)."
+    }
+   ]
+  },
+  {
+   "id": "generalizados",
+   "eyebrow": "technique → generalized",
+   "title": "Earley and GLR: any grammar",
+   "blocks": [
+    {
+     "type": "facts",
+     "items": [
+      [
+       "Direction",
+       "hybrid (Earley), bottom-up (GLR)"
+      ],
+      [
+       "Grammars",
+       "any CFG, including ambiguous ones"
+      ],
+      [
+       "Time",
+       "O(n) to O(n³)"
+      ],
+      [
+       "How it's built",
+       "library or generator"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The previous techniques require the grammar to fit into a restricted class. Generalized algorithms accept <strong>any</strong> context-free grammar and, when the input is ambiguous, return all possible trees—usually packed into a structure called a parse forest. The price is a cubic worst case.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Earley",
+     "anchor": "earley"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Jay Earley published the algorithm in 1968. The parser scans the input once and keeps a set of items for each position. An item is a production with a dot, as in LR, plus the origin position where that attempt started. Three operations fill the sets:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>predict</strong>: the dot is before a nonterminal, so add its productions starting at the current position;</li> <li><strong>scan</strong>: the dot is before a terminal matching the current token, so advance the item into the next set;</li> <li><strong>complete</strong>: the dot has reached the end, so go back to the origin set and advance every item waiting for that nonterminal.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "earley",
+       "function"
+      ],
+      [
+       "(rules, start, tokens) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " S = Array.",
+       null
+      ],
+      [
+       "from",
+       "function"
+      ],
+      [
+       "({ length: tokens.length + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       " }, () => []);   ",
+       null
+      ],
+      [
+       "// one set per position",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " add = (k, item) => { ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "contains",
+       "function"
+      ],
+      [
+       "(S[k], item)) S[k].",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(item); };\n\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rhs ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " rules[start]) ",
+       null
+      ],
+      [
+       "add",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ", { lhs: start, rhs, dot: ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ", origin: ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       " });\n\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " k = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "; k <= tokens.length; k++) {\n    ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " item ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " S[k]) {                      ",
+       null
+      ],
+      [
+       "// S[k] grows during the loop",
+       "comment"
+      ],
+      [
+       "\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " next = item.rhs[item.dot];\n\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (next === ",
+       null
+      ],
+      [
+       "undefined",
+       "keyword"
+      ],
+      [
+       ") {                     ",
+       null
+      ],
+      [
+       "// complete",
+       "comment"
+      ],
+      [
+       "\n        ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " parent ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " S[item.origin])\n          ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (parent.rhs[parent.dot] === item.lhs) ",
+       null
+      ],
+      [
+       "add",
+       "function"
+      ],
+      [
+       "(k, { ...parent, dot: parent.dot + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       " });\n      } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (next ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " rules) {                   ",
+       null
+      ],
+      [
+       "// predict",
+       "comment"
+      ],
+      [
+       "\n        ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rhs ",
+       null
+      ],
+      [
+       "of",
+       "keyword"
+      ],
+      [
+       " rules[next]) ",
+       null
+      ],
+      [
+       "add",
+       "function"
+      ],
+      [
+       "(k, { lhs: next, rhs, dot: ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ", origin: k });\n      } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (next === tokens[k]) {              ",
+       null
+      ],
+      [
+       "// scan",
+       "comment"
+      ],
+      [
+       "\n        ",
+       null
+      ],
+      [
+       "add",
+       "function"
+      ],
+      [
+       "(k + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", { ...item, dot: item.dot + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       " });\n      }\n    }\n  }\n\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " S[tokens.length].",
+       null
+      ],
+      [
+       "some",
+       "function"
+      ],
+      [
+       "(\n    (it) => it.lhs === start && it.dot === it.rhs.length && it.origin === ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ",\n  );\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "demo-earley",
+     "title": "Earley sets for S → S \"+\" S | n",
+     "caption": "Click a position to inspect its item set. The grammar is intentionally ambiguous: on <code>n + n + n</code>, the final item <code>S → S + S •</code> with origin 0 is reached along two paths, one for each tree. An LL or LR parser would reject this grammar up front."
+    },
+    {
+     "type": "prose",
+     "html": "<p>Runtime is O(n³) in the worst case, O(n²) for unambiguous grammars, and O(n) for most LR(k) grammars. An optimization by Joop Leo in 1991 makes right recursion linear as well.</p>",
+     "note": false
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "Accepts any CFG, including left recursion and ambiguity.",
+      "No table to precompute. The grammar can be loaded or changed at runtime.",
+      "Well suited for prototyping languages and for natural language."
+     ],
+     "cons": [
+      "Slower than LL and LR even when linear, due to per-token overhead.",
+      "Returns a parse forest. Choosing a single tree is left for later.",
+      "Empty rules and tree construction have subtle edge cases that trip up naive implementations."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it shows up",
+     "html": "Marpa (Perl), nearley (JavaScript), Lark (Python)."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "GLR",
+     "anchor": "glr"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Masaru Tomita introduced GLR in 1984 for natural-language parsing. It is an LR parser whose table is allowed to have conflicts. When a cell holds two actions, the parser follows both and splits its stack. To avoid duplicating work, the stacks share identical prefixes in a <strong>graph-structured stack</strong>. Branches that hit an error die off. Branches that reach the same state merge back together.</p>",
+     "note": false
+    },
+    {
+     "type": "figure",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 214\" width=\"720\" height=\"214\"><g stroke=\"{ink2}\" stroke-width=\"1.4\" fill=\"none\"><line x1=\"65\" y1=\"112\" x2=\"115\" y2=\"112\"></line><line x1=\"145\" y1=\"112\" x2=\"195\" y2=\"112\"></line><line x1=\"223\" y1=\"104\" x2=\"307\" y2=\"56\"></line><line x1=\"225\" y1=\"112\" x2=\"305\" y2=\"112\"></line><line x1=\"223\" y1=\"120\" x2=\"307\" y2=\"168\"></line><line x1=\"335\" y1=\"48\" x2=\"405\" y2=\"48\"></line><line x1=\"335\" y1=\"176\" x2=\"405\" y2=\"176\"></line><line x1=\"433\" y1=\"56\" x2=\"527\" y2=\"104\"></line><line x1=\"433\" y1=\"168\" x2=\"527\" y2=\"120\"></line><line x1=\"555\" y1=\"112\" x2=\"625\" y2=\"112\"></line></g><line stroke=\"{err}\" stroke-width=\"1.4\" fill=\"none\" stroke-dasharray=\"5 4\" x1=\"335\" y1=\"112\" x2=\"368\" y2=\"112\"></line><path stroke=\"{err}\" stroke-width=\"1.4\" fill=\"none\" d=\"M370 105l12 14M382 105l-12 14\"></path><g><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"50\" cy=\"112\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"130\" cy=\"112\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"210\" cy=\"112\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"320\" cy=\"48\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"420\" cy=\"48\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"320\" cy=\"112\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"320\" cy=\"176\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"420\" cy=\"176\" r=\"15\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"540\" cy=\"112\" r=\"15\"></circle><circle fill=\"{accent}\" stroke=\"{accent}\" stroke-width=\"1.6\" cx=\"640\" cy=\"112\" r=\"15\"></circle></g><g font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" text-anchor=\"middle\"><text x=\"50\" y=\"116.5\">0</text><text x=\"130\" y=\"116.5\">2</text><text x=\"210\" y=\"116.5\">5</text><text x=\"320\" y=\"52.5\">8</text><text x=\"420\" y=\"52.5\">11</text><text x=\"320\" y=\"116.5\">7</text><text x=\"320\" y=\"180.5\">6</text><text x=\"420\" y=\"180.5\">9</text><text x=\"540\" y=\"116.5\">14</text><text x=\"640\" y=\"116.5\" fill=\"{accentInk}\">17</text></g><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"130\" y=\"150\" text-anchor=\"middle\">deterministic stretch:</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"130\" y=\"165\" text-anchor=\"middle\">a single stack</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"160\" y=\"58\" text-anchor=\"middle\">conflict:</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"160\" y=\"73\" text-anchor=\"middle\">the stack splits</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{err}\" x=\"390\" y=\"116\">error: branch dies</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"560\" y=\"70\" text-anchor=\"middle\">same state:</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"560\" y=\"85\" text-anchor=\"middle\">branches merge</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"640\" y=\"146\" text-anchor=\"middle\">top</text></svg>",
+     "label": "Graph-structured stack: a single stack splits into three branches at a conflict; one branch dies on an error and the other two merge when they reach the same state.",
+     "title": null,
+     "caption": "Each circle is a pushed LR state. While the grammar is deterministic, there is a single path and GLR runs like an ordinary LR parser. At a conflict, three parallel attempts branch out; a few tokens later, only one survives."
+    },
+    {
+     "type": "prose",
+     "html": "<p>A benchmark published in 2026, which implemented six generalized algorithms in Rust on top of the same data structures, measured the GLR family at a median of three times the runtime of LR(1) on deterministic grammars, with low variance, and recommended it as the default choice for software engineering tools.</p>",
+     "note": false
+    },
+    {
+     "type": "proscons",
+     "pros": [
+      "Close to LR speed wherever the grammar is deterministic, which covers almost all of a program's source text.",
+      "Local conflicts resolve themselves a few tokens later. “Declaration or expression?” in C++ is the classic example.",
+      "The same branching machinery can try several error recoveries in parallel."
+     ],
+     "cons": [
+      "True ambiguity only surfaces at runtime, and something has to pick among the resulting trees.",
+      "Semantic actions with side effects do not mix well with parallel stacks.",
+      "Significantly more complex to implement than plain LR."
+     ]
+    },
+    {
+     "type": "uses",
+     "label": "Where it shows up",
+     "html": "tree-sitter, Lezer (CodeMirror's parser), Bison with <code>%glr-parser</code>, Elkhound. Tree-sitter and Lezer only allow branching at points explicitly declared by the grammar author."
+    },
+    {
+     "type": "prose",
+     "html": "<p>Two relatives appear in papers and textbooks. <strong>GLL</strong> (Scott and Johnstone, 2010) is the top-down counterpart to GLR and preserves the direct correspondence between code and grammar. <strong>CYK</strong> is the classic dynamic-programming algorithm: always O(n³), requires the grammar in Chomsky normal form, and is mainly used in theory and linguistics.</p>",
+     "note": false
+    }
+   ]
+  },
+  {
+   "id": "producao",
+   "eyebrow": "guide → beyond the algorithm",
+   "title": "Errors, editing, and context: what a production parser needs",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>Choosing the algorithm is only half the job. The other half shows up when the parser meets real code, which is almost always incomplete or broken while it is being typed.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Error recovery",
+     "anchor": "recuperacao-de-erros"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A compiler can stop at the first error. An editor cannot: it needs to highlight, autocomplete, and navigate a file that is rarely valid. There are three levels of ambition.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-err",
+     "title": "Three strategies for the same file",
+     "caption": "Struck-through tokens were discarded. Dimmed regions were never even parsed. Red nodes mark what was missing or unexpected."
+    },
+    {
+     "type": "prose",
+     "html": "<p><strong>Panic mode</strong> is straightforward to implement in a recursive-descent parser:</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "statement",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "try",
+       "keyword"
+      ],
+      [
+       " {\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "letStatement",
+       "function"
+      ],
+      [
+       "();\n  } ",
+       null
+      ],
+      [
+       "catch",
+       "keyword"
+      ],
+      [
+       " (e) {\n    errors.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(e);                      ",
+       null
+      ],
+      [
+       "// record and move on",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "// panic mode: skip tokens until a synchronization point",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() !== ",
+       null
+      ],
+      [
+       "\";\"",
+       "string"
+      ],
+      [
+       " && ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() !== ",
+       null
+      ],
+      [
+       "\"}\"",
+       "string"
+      ],
+      [
+       " && ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() !== EOF) ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() === ",
+       null
+      ],
+      [
+       "\";\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"Error\"",
+       "string"
+      ],
+      [
+       " };\n  }\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>A <strong>resilient</strong> parser goes further: it never throws and always returns a tree covering the entire file. Handwritten LL parsers have an edge here. Code is usually typed top to bottom and left to right—the exact order in which the parser descends—so an incomplete construct becomes a large node with a missing piece. Tree-sitter and Lezer achieve the same effect using GLR machinery: they try skipping the current token or inserting a missing one in parallel, keeping whichever attempt makes more progress.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Lossless trees and incremental editing",
+     "anchor": "arvores-sem-perda-e-edicao-incremental"
+    },
+    {
+     "type": "prose",
+     "html": "<p>For formatting and refactoring, the tree has to preserve everything, including whitespace and comments. C#'s Roslyn compiler popularized <strong>red-green trees</strong>. The green tree is immutable, stores the full source text, and knows neither parent pointers nor absolute positions, allowing identical subtrees to be shared. The red tree is a temporary façade layered over the green tree, adding parent pointers and positions. rust-analyzer uses the same design through the rowan library, and Swift through swift-syntax, which replaced the older libSyntax.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Reparsing the entire file on every keystroke is wasteful. An <strong>incremental</strong> parser takes the previous tree and the edit, reusing every node the edit did not touch.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "demo-inc",
+     "title": "Editing 3 to 30 inside g()",
+     "caption": "Only the nodes on the path from the edited leaf to the root are recreated (highlighted). Dashed subtrees are the exact same nodes from the previous tree, reused without reparsing. Tree-sitter applies this idea to an LR parser, building on work by Tim Wagner and Susan Graham."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Lazy parsing",
+     "anchor": "analise-preguicosa"
+    },
+    {
+     "type": "prose",
+     "html": "<p>V8 does not always parse everything up front. Most functions on a web page never run during initial load, so a <strong>preparser</strong> scans their bodies only to check syntax and record variables, without building an AST. Full parsing happens the first time a function is actually called. Fully parsing and compiling code that may never execute costs startup time and memory—the exact overhead the V8 team cites as the reason.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "When the grammar isn't enough",
+     "anchor": "quando-a-gramatica-nao-basta"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Real-world languages are rarely context-free from end to end:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li>In C, <code>a * b;</code> is either a multiplication or a pointer declaration, depending on whether <code>a</code> is a type. The lexer has to consult the symbol table—a workaround known as the <em>lexer hack</em>.</li> <li>In JavaScript, <code>/</code> either starts a regular expression or means division depending on the preceding token. Automatic semicolon insertion relies on line breaks that a lexer would normally discard.</li> <li>In Python, indentation turns into <code>INDENT</code> and <code>DEDENT</code> tokens emitted by a lexer that maintains a stack of indentation levels.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Cases like these tip the balance toward handwritten parsers, where an exception to the grammar takes only a few lines of code.</p>",
+     "note": false
+    }
+   ]
+  },
+  {
+   "id": "comparativo",
+   "eyebrow": "guide → choosing",
+   "title": "Comparison and how to choose",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>No single technique wins at everything. The table summarizes the criteria that usually decide. Pick a scenario to see which rows fit.</p>",
+     "note": false
+    },
+    {
+     "type": "demo",
+     "id": "pick-chips",
+     "title": null,
+     "caption": null,
+     "options": [
+      [
+       "lang",
+       "Full language"
+      ],
+      [
+       "dsl",
+       "DSL or small format"
+      ],
+      [
+       "expr",
+       "Expressions only"
+      ],
+      [
+       "spec",
+       "Grammar is the spec"
+      ],
+      [
+       "editor",
+       "Editor tooling"
+      ],
+      [
+       "amb",
+       "Ambiguous grammar"
+      ]
+     ],
+     "table": {
+      "id": "cmp",
+      "head": [
+       "Technique",
+       "Grammars",
+       "Time",
+       "Left recursion",
+       "Ambiguity",
+       "Error messages",
+       "How it's built"
+      ],
+      "rows": [
+       {
+        "key": "rd",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/descida-recursiva\">Recursive descent</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LL(k); more with backtracking",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> without backtracking",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">no</span>, loops forever",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "code decides silently",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">the best</span>, under manual control",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "by hand",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "ll",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/ll1\">Table-driven LL(1)</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LL(1)",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">no</span>",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "<span class=\"y\">detected</span> at generation time",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "good: knows what it expected",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "generator",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "pratt",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/pratt\">Pratt</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "operator expressions",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "not applicable",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "binding-power table decides",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "good, under manual control",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "by hand",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "lr",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/lr\">LALR(1) / LR(1)</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "LALR(1) or LR(1)",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">yes</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "<span class=\"y\">detected</span> as a conflict",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "<span class=\"m\">weak</span> by default",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "generator",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "peg",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/peg\">PEG / packrat</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "PEG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> with cache",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">no</span>, barring extensions",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "impossible: order decides",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"m\">fair</span>",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "generator or library",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "comb",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/combinadores\">Combinators</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "PEG-like, in general",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> to exponential",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"n\">no</span>",
+          "header": false,
+          "tone": "bad"
+         },
+         {
+          "html": "order decides",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "depends on the library",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "library",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "earley",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/generalizados\">Earley</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "any CFG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> to <code>O(n³)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">yes</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "returns all trees",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "good: knows what it expected",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "library",
+          "header": false,
+          "tone": null
+         }
+        ]
+       },
+       {
+        "key": "glr",
+        "cells": [
+         {
+          "html": "<a href=\"parsers://chapter/generalizados\">GLR</a>",
+          "header": true,
+          "tone": null
+         },
+         {
+          "html": "any CFG",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<code>O(n)</code> to <code>O(n³)</code>",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"y\">yes</span>",
+          "header": false,
+          "tone": "good"
+         },
+         {
+          "html": "returns all trees",
+          "header": false,
+          "tone": null
+         },
+         {
+          "html": "<span class=\"m\">fair</span>; strong recovery",
+          "header": false,
+          "tone": "fair"
+         },
+         {
+          "html": "generator",
+          "header": false,
+          "tone": null
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "mundo-real",
+   "eyebrow": "guide → in practice",
+   "title": "Who uses what",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>A 2021 survey examined implementations of the ten most popular languages in the RedMonk rankings and found a handwritten parser in eight of them. The exceptions were Ruby and Python. Since then, Ruby has switched too: Prism—a handwritten recursive-descent parser in C structured as one large Pratt parser—became the default parser in Ruby 3.4.</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Implementation",
+      "Parser",
+      "History"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "GCC",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "replaced Bison with a handwritten C parser in version 4.1 (2006); the C++ parser had switched two years earlier",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "Clang",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a single parser for C, C++, and Objective-C",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "V8",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "preparser for lazily parsed functions",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "TypeScript",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the same parser powers both the compiler and the editor",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "Go",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "yacc through 1.5; switching in 1.6 made parsing 18% faster",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "rustc, rust-analyzer",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "handwritten recursive descent, Pratt for expressions",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "rust-analyzer produces a lossless syntax tree",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "CPython",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "generated PEG (pegen)",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "LL(1) through 3.8; PEG by default in 3.9; old parser removed in 3.10",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "Ruby (CRuby)",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "Prism: handwritten recursive descent",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "LALR with yacc, Bison, and later Lrama through 3.3",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "PostgreSQL, MySQL",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "LALR(1) with Bison",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the SQL grammar is the <code>.y</code> file",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "SQLite",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "LALR(1) with Lemon",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the project's own parser generator",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "tree-sitter",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "generated incremental GLR",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "highlighting and navigation in Neovim, Helix, Zed, and GitHub",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "ANTLR 4",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "generated ALL(*)",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "top-down with adaptive lookahead",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The reasons for writing parsers by hand keep repeating: error messages, recovery, context-sensitive cases, performance, and independence from external tools. Because parsing is rarely a compiler's bottleneck, a generator's theoretical edge carries little weight.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Generators still make sense when the grammar is the specification (SQL is the clearest example), when a single tool needs to support hundreds of languages (tree-sitter), or when you want a formal guarantee that the grammar is unambiguous.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Six decades on one line",
+     "anchor": "seis-decadas-em-uma-linha"
+    },
+    {
+     "type": "figure",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1000 206\" width=\"1000\" height=\"206\"><path stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\" d=\"M135 30v-6h135v6\"></path><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"202\" y=\"16\" text-anchor=\"middle\">the classic algorithms</text><path stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\" d=\"M635 30v-6h298v6\"></path><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"784\" y=\"16\" text-anchor=\"middle\">PEG, generalized, and editors</text><line stroke=\"{ink2}\" stroke-width=\"1.4\" x1=\"40\" y1=\"118\" x2=\"975\" y2=\"118\"></line><g stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\"><line x1=\"67\" y1=\"118\" x2=\"67\" y2=\"124\"></line><line x1=\"202\" y1=\"118\" x2=\"202\" y2=\"124\"></line><line x1=\"338\" y1=\"118\" x2=\"338\" y2=\"124\"></line><line x1=\"473\" y1=\"118\" x2=\"473\" y2=\"124\"></line><line x1=\"608\" y1=\"118\" x2=\"608\" y2=\"124\"></line><line x1=\"744\" y1=\"118\" x2=\"744\" y2=\"124\"></line><line x1=\"879\" y1=\"118\" x2=\"879\" y2=\"124\"></line></g><g font-family=\"Menlo\" font-size=\"10\" fill=\"{muted}\"><text x=\"71\" y=\"134\">1960</text><text x=\"206\" y=\"134\">1970</text><text x=\"342\" y=\"134\">1980</text><text x=\"477\" y=\"134\">1990</text><text x=\"612\" y=\"134\">2000</text><text x=\"748\" y=\"134\">2010</text><text x=\"883\" y=\"134\">2020</text></g><g stroke=\"{ruleStrong}\" stroke-width=\"1.2\" fill=\"none\"><line x1=\"67\" y1=\"113\" x2=\"67\" y2=\"92\"></line><line x1=\"175\" y1=\"113\" x2=\"175\" y2=\"62\"></line><line x1=\"243\" y1=\"113\" x2=\"243\" y2=\"92\"></line><line x1=\"392\" y1=\"113\" x2=\"392\" y2=\"92\"></line><line x1=\"744\" y1=\"113\" x2=\"744\" y2=\"92\"></line><line x1=\"852\" y1=\"113\" x2=\"852\" y2=\"92\"></line><line x1=\"933\" y1=\"113\" x2=\"933\" y2=\"62\"></line><line x1=\"135\" y1=\"123\" x2=\"135\" y2=\"148\"></line><line x1=\"189\" y1=\"123\" x2=\"189\" y2=\"178\"></line><line x1=\"270\" y1=\"123\" x2=\"270\" y2=\"148\"></line><line x1=\"649\" y1=\"123\" x2=\"649\" y2=\"148\"></line><line x1=\"777\" y1=\"123\" x2=\"777\" y2=\"178\"></line><line x1=\"879\" y1=\"137\" x2=\"879\" y2=\"148\"></line></g><g font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\"><text x=\"160\" y=\"87\" text-anchor=\"end\">1960 · BNF (ALGOL 60)</text><text x=\"175\" y=\"57\" text-anchor=\"middle\">1968 · Earley · LL(k)</text><text x=\"243\" y=\"87\" text-anchor=\"middle\">1973 · Pratt</text><text x=\"392\" y=\"87\" text-anchor=\"middle\">1984 · GLR (Tomita)</text><text x=\"744\" y=\"87\" text-anchor=\"middle\">2010 · GLL</text><text x=\"852\" y=\"87\" text-anchor=\"middle\">2018 · tree-sitter</text><text x=\"990\" y=\"57\" text-anchor=\"end\">2024 · Ruby adopts Prism</text><text x=\"150\" y=\"162\" text-anchor=\"end\">1965 · LR (Knuth)</text><text x=\"189\" y=\"192\" text-anchor=\"middle\">1969 · LALR (DeRemer)</text><text x=\"270\" y=\"162\" text-anchor=\"middle\">1975 · yacc</text><text x=\"649\" y=\"162\" text-anchor=\"middle\">2002–04 · packrat and PEG (Ford)</text><text x=\"777\" y=\"192\" text-anchor=\"middle\">2011–14 · LL(*) and ALL(*) (ANTLR)</text><text x=\"990\" y=\"162\" text-anchor=\"end\">2020 · CPython adopts PEG</text></g><g><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"67\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"135\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"175\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"189\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"243\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"270\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"392\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"649\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"744\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"777\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"852\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"879\" cy=\"118\" r=\"4.5\"></circle><circle fill=\"{surface}\" stroke=\"{ink2}\" stroke-width=\"1.6\" cx=\"933\" cy=\"118\" r=\"4.5\"></circle></g></svg>",
+     "label": "Timeline: BNF in 1960; LR in 1965; Earley and LL(k) in 1968; LALR in 1969; Pratt in 1973; yacc in 1975; GLR in 1984; packrat and PEG from 2002 to 2004; GLL in 2010; LL(*) and ALL(*) from 2011 to 2014; tree-sitter in 2018; CPython adopts PEG in 2020; Ruby adopts Prism in 2024.",
+     "title": null,
+     "caption": "Drawn to scale. Almost all of the classic theory emerged in a single decade, between 1965 and 1975. The second wave, starting in 2002, came from different needs: more natural grammars, editors that reparse on every keystroke, and parsers that tolerate errors."
+    }
+   ]
+  },
+  {
+   "id": "glossario",
+   "eyebrow": "guide → terms",
+   "title": "Glossary",
+   "blocks": [
+    {
+     "type": "glossary",
+     "items": [
+      [
+       "token",
+       "A lexical unit produced by the lexer: a number, an identifier, an operator."
+      ],
+      [
+       "terminal",
+       "A grammar symbol that corresponds to a token. It cannot be expanded further."
+      ],
+      [
+       "nonterminal",
+       "The name of a language construct, defined by productions. <code>expr</code>, <code>statement</code>."
+      ],
+      [
+       "production",
+       "A rule <code>A → α</code> stating how a nonterminal can be expanded."
+      ],
+      [
+       "lookahead",
+       "Upcoming tokens that the parser inspects without consuming to decide what to do."
+      ],
+      [
+       "derivation",
+       "A sequence of replacements leading from the start symbol to the input text."
+      ],
+      [
+       "CST / AST",
+       "Concrete syntax tree, faithful to the grammar, and abstract syntax tree, keeping only the essentials."
+      ],
+      [
+       "shift / reduce",
+       "The two actions of an LR parser: push a token onto the stack, or complete a production."
+      ],
+      [
+       "item",
+       "A production with a dot marking progress: <code>E → E • \"+\" T</code>."
+      ],
+      [
+       "FIRST / FOLLOW",
+       "Terminals that can begin a symbol and terminals that can appear right after it."
+      ],
+      [
+       "backtracking",
+       "Trying an alternative and, if it fails, rewinding the position to try another."
+      ],
+      [
+       "memoization (packrat)",
+       "Caching the result of each rule at each position so it is never recomputed."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fontes",
+   "eyebrow": "guide → references",
+   "title": "Sources and further reading",
+   "blocks": [
+    {
+     "type": "prose",
+     "html": "<p>This guide combines general background in the field with the sources below, consulted in November 2026.</p>",
+     "note": false
+    },
+    {
+     "type": "refs",
+     "items": [
+      {
+       "title": "Crafting Interpreters",
+       "url": "https://craftinginterpreters.com/parsing-expressions.html",
+       "note": "Robert Nystrom. Recursive descent and Pratt parsing from scratch."
+      },
+      {
+       "title": "Simple but Powerful Pratt Parsing",
+       "url": "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+       "note": "Alex Kladov. The formulation using binding-power pairs."
+      },
+      {
+       "title": "How Desmos uses Pratt Parsers",
+       "url": "https://engineering.desmos.com/articles/pratt-parser/",
+       "note": "Desmos Engineering."
+      },
+      {
+       "title": "Top-Down Operator Precedence Parsing",
+       "url": "https://eli.thegreenplace.net/2010/01/02/top-down-operator-precedence-parsing",
+       "note": "Eli Bendersky."
+      },
+      {
+       "title": "Resilient LL Parsing Tutorial",
+       "url": "https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html",
+       "note": "Alex Kladov. Parsers that don't stop on errors."
+      },
+      {
+       "title": "Parser generators vs. handwritten parsers",
+       "url": "https://notes.eatonphil.com/parser-generators-vs-handwritten-parsers-survey-2021.html",
+       "note": "Phil Eaton, 2021. The survey of language implementations."
+      },
+      {
+       "title": "PEP 617: New PEG parser for CPython",
+       "url": "https://peps.python.org/pep-0617/",
+       "note": "Van Rossum, Galindo, and Nikolaou."
+      },
+      {
+       "title": "Guide to the CPython parser",
+       "url": "https://devguide.python.org/internals/parser",
+       "note": "Python Developer's Guide."
+      },
+      {
+       "title": "Replacing CPython's parser",
+       "url": "https://pyfound.blogspot.com/2020/04/replacing-cpythons-parser-python.html",
+       "note": "Python Language Summit 2020."
+      },
+      {
+       "title": "Prism in 2024",
+       "url": "https://railsatscale.com/2024-04-16-prism-in-2024/",
+       "note": "Rails at Scale. The story of Ruby's parser."
+      },
+      {
+       "title": "Switch default parser to Prism",
+       "url": "https://bugs.ruby-lang.org/issues/20564",
+       "note": "Ruby issue tracker, Feature #20564."
+      },
+      {
+       "title": "Blazingly fast parsing, part 2: lazy parsing",
+       "url": "https://v8.dev/blog/preparser",
+       "note": "V8 blog."
+      },
+      {
+       "title": "How Tree-sitter Works",
+       "url": "https://cocoindex.io/blogs/how-tree-sitter-works/",
+       "note": "CocoIndex, 2026."
+      },
+      {
+       "title": "Lezer System Guide",
+       "url": "https://lezer.codemirror.net/docs/guide/",
+       "note": "GLR, error recovery, and incremental parsing."
+      },
+      {
+       "title": "Syntax in rust-analyzer",
+       "url": "https://github.com/rust-lang/rust-analyzer/blob/master/docs/book/src/contributing/syntax.md",
+       "note": "Red-green trees and the rowan library."
+      },
+      {
+       "title": "Persistence, façades and Roslyn's red-green trees",
+       "url": "https://ericlippert.com/2012/06/08/red-green-trees/",
+       "note": "Eric Lippert."
+      },
+      {
+       "title": "An Empirical Comparison of General Context-Free Parsers",
+       "url": "https://arxiv.org/abs/2606.08465",
+       "note": "Vo et al., 2026. The generalized parsers benchmark."
+      },
+      {
+       "title": "An overview of parsing algorithms",
+       "url": "https://stereobooster.netlify.app/posts/an-overview-of-parsing-algorithms",
+       "note": "stereobooster. Timeline and classification."
+      },
+      {
+       "title": "Earley parser",
+       "url": "https://en.wikipedia.org/wiki/Earley_parser",
+       "note": "Wikipedia. Pseudocode and complexity."
+      },
+      {
+       "title": "Implementing a Parser",
+       "url": "https://www.cs.columbia.edu/~aho/cs4115/lectures/14-03-03.htm",
+       "note": "Alfred Aho, COMS W4115. Conflicts in yacc."
+      },
+      {
+       "title": "Parsec: Direct Style Monadic Parser Combinators",
+       "url": "https://www.cs.tufts.edu/~nr/cs257/archive/daan-leijen/parsec.pdf",
+       "note": "Leijen and Meijer."
+      },
+      {
+       "title": "Dangling else",
+       "url": "https://en.wikipedia.org/wiki/Dangling_else",
+       "note": "Wikipedia."
+      }
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>To go deeper into the theory: <em>Parsing Techniques: A Practical Guide</em> by Grune and Jacobs, and the syntax analysis chapters of the “Dragon Book” (Aho, Lam, Sethi, and Ullman).</p>",
+     "note": true
+    },
+    {
+     "type": "prose",
+     "html": "<p>The JavaScript snippets are readable sketches: they show the shape of each technique and omit lexing, error handling, and edge cases. The interactive diagrams run real implementations live inside the app.</p>",
+     "note": true
+    }
+   ]
+  }
+ ],
+ "rdCode": {
+  "expr": [
+   [
+    "// expr → term ((\"+\" | \"-\") term)*",
+    "comment"
+   ],
+   [
+    "\n",
+    null
+   ],
+   [
+    "function",
+    "keyword"
+   ],
+   [
+    " ",
+    null
+   ],
+   [
+    "expr",
+    "function"
+   ],
+   [
+    "() {\n  ",
+    null
+   ],
+   [
+    "let",
+    "keyword"
+   ],
+   [
+    " left = ",
+    null
+   ],
+   [
+    "term",
+    "function"
+   ],
+   [
+    "();\n  ",
+    null
+   ],
+   [
+    "while",
+    "keyword"
+   ],
+   [
+    " (",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "() === ",
+    null
+   ],
+   [
+    "\"+\"",
+    "string"
+   ],
+   [
+    " || ",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "() === ",
+    null
+   ],
+   [
+    "\"-\"",
+    "string"
+   ],
+   [
+    ") {\n    ",
+    null
+   ],
+   [
+    "const",
+    "keyword"
+   ],
+   [
+    " op = ",
+    null
+   ],
+   [
+    "next",
+    "function"
+   ],
+   [
+    "();\n    ",
+    null
+   ],
+   [
+    "const",
+    "keyword"
+   ],
+   [
+    " right = ",
+    null
+   ],
+   [
+    "term",
+    "function"
+   ],
+   [
+    "();\n    left = { type: ",
+    null
+   ],
+   [
+    "\"Binary\"",
+    "string"
+   ],
+   [
+    ", op, left, right };\n  }\n  ",
+    null
+   ],
+   [
+    "return",
+    "keyword"
+   ],
+   [
+    " left;\n}",
+    null
+   ]
+  ],
+  "term": [
+   [
+    "// term → factor ((\"*\" | \"/\") factor)*",
+    "comment"
+   ],
+   [
+    "\n",
+    null
+   ],
+   [
+    "function",
+    "keyword"
+   ],
+   [
+    " ",
+    null
+   ],
+   [
+    "term",
+    "function"
+   ],
+   [
+    "() {\n  ",
+    null
+   ],
+   [
+    "let",
+    "keyword"
+   ],
+   [
+    " left = ",
+    null
+   ],
+   [
+    "factor",
+    "function"
+   ],
+   [
+    "();\n  ",
+    null
+   ],
+   [
+    "while",
+    "keyword"
+   ],
+   [
+    " (",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "() === ",
+    null
+   ],
+   [
+    "\"*\"",
+    "string"
+   ],
+   [
+    " || ",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "() === ",
+    null
+   ],
+   [
+    "\"/\"",
+    "string"
+   ],
+   [
+    ") {\n    ",
+    null
+   ],
+   [
+    "const",
+    "keyword"
+   ],
+   [
+    " op = ",
+    null
+   ],
+   [
+    "next",
+    "function"
+   ],
+   [
+    "();\n    ",
+    null
+   ],
+   [
+    "const",
+    "keyword"
+   ],
+   [
+    " right = ",
+    null
+   ],
+   [
+    "factor",
+    "function"
+   ],
+   [
+    "();\n    left = { type: ",
+    null
+   ],
+   [
+    "\"Binary\"",
+    "string"
+   ],
+   [
+    ", op, left, right };\n  }\n  ",
+    null
+   ],
+   [
+    "return",
+    "keyword"
+   ],
+   [
+    " left;\n}",
+    null
+   ]
+  ],
+  "factor": [
+   [
+    "// factor → NUM | \"(\" expr \")\"",
+    "comment"
+   ],
+   [
+    "\n",
+    null
+   ],
+   [
+    "function",
+    "keyword"
+   ],
+   [
+    " ",
+    null
+   ],
+   [
+    "factor",
+    "function"
+   ],
+   [
+    "() {\n  ",
+    null
+   ],
+   [
+    "if",
+    "keyword"
+   ],
+   [
+    " (",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "() === ",
+    null
+   ],
+   [
+    "\"(\"",
+    "string"
+   ],
+   [
+    ") {\n    ",
+    null
+   ],
+   [
+    "next",
+    "function"
+   ],
+   [
+    "();\n    ",
+    null
+   ],
+   [
+    "const",
+    "keyword"
+   ],
+   [
+    " inner = ",
+    null
+   ],
+   [
+    "expr",
+    "function"
+   ],
+   [
+    "();\n    ",
+    null
+   ],
+   [
+    "expect",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "\")\"",
+    "string"
+   ],
+   [
+    ");\n    ",
+    null
+   ],
+   [
+    "return",
+    "keyword"
+   ],
+   [
+    " inner;\n  }\n  ",
+    null
+   ],
+   [
+    "if",
+    "keyword"
+   ],
+   [
+    " (!",
+    null
+   ],
+   [
+    "isNumber",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "peek",
+    "function"
+   ],
+   [
+    "()))\n    ",
+    null
+   ],
+   [
+    "throw new",
+    "keyword"
+   ],
+   [
+    " ",
+    null
+   ],
+   [
+    "SyntaxError",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "\"expected a number or (\"",
+    "string"
+   ],
+   [
+    ");\n  ",
+    null
+   ],
+   [
+    "return",
+    "keyword"
+   ],
+   [
+    " { type: ",
+    null
+   ],
+   [
+    "\"Num\"",
+    "string"
+   ],
+   [
+    ", value: ",
+    null
+   ],
+   [
+    "Number",
+    "function"
+   ],
+   [
+    "(",
+    null
+   ],
+   [
+    "next",
+    "function"
+   ],
+   [
+    "()) };\n}",
+    null
+   ]
+  ]
+ }
+}

@@ -35,12 +35,12 @@ struct ContentView: View {
         .toolbar {
             if !welcome {
                 ToolbarItemGroup(placement: .navigation) {
-                    Button { nav.goBack() } label: { Label("Voltar", systemImage: "chevron.left") }
+                    Button { nav.goBack() } label: { Label(app.l("Back", "Voltar"), systemImage: "chevron.left") }
                         .disabled(!nav.canGoBack)
-                        .help("Voltar (⌘[)")
-                    Button { nav.goForward() } label: { Label("Avançar", systemImage: "chevron.right") }
+                        .help(app.l("Back (⌘[)", "Voltar (⌘[)"))
+                    Button { nav.goForward() } label: { Label(app.l("Forward", "Avançar"), systemImage: "chevron.right") }
                         .disabled(!nav.canGoForward)
-                        .help("Avançar (⌘])")
+                        .help(app.l("Forward (⌘])", "Avançar (⌘])"))
                 }
                 ToolbarItem(placement: .navigation) {
                     Breadcrumb(route: nav.route)
@@ -48,13 +48,16 @@ struct ContentView: View {
                 .sharedBackgroundVisibility(.hidden)
             }
         }
-        .confirmationDialog("Zerar o progresso?", isPresented: Bindable(app).confirmingReset) {
-            Button("Zerar", role: .destructive) {
+        .confirmationDialog(app.l("Reset progress?", "Zerar o progresso?"), isPresented: Bindable(app).confirmingReset) {
+            Button(app.l("Reset", "Zerar"), role: .destructive) {
                 nav.go(.welcome)
                 app.resetProgress()
             }
         } message: {
-            Text("Apaga o código que você escreveu nos exercícios, os testes passados, as dicas vistas, os capítulos lidos, as telas recentes e o calc.gram editado. Não dá para desfazer.")
+            Text(app.l(
+                "Clears your progress in English: the code you wrote in exercises, passed tests, revealed hints, read chapters, recent screens, and your edited calc.gram. Progress in Portuguese stays. This cannot be undone.",
+                "Apaga o progresso em português: o código que você escreveu nos exercícios, os testes passados, as dicas vistas, os capítulos lidos, as telas recentes e o calc.gram editado. O progresso em inglês fica. Não dá para desfazer."
+            ))
         }
         // Sem `.toolbarBackgroundVisibility(.hidden)`: ele também desliga o efeito de borda da
         // rolagem, e o texto passava nítido por baixo do caminho na barra. O painel segue de
@@ -63,12 +66,20 @@ struct ContentView: View {
 
     private var inspectorToggle: some View {
         Button { showInspector.toggle() } label: {
-            Label(showInspector ? "Esconder o painel de leitura" : "Mostrar o painel de leitura", systemImage: "book.pages")
+            Label(
+                showInspector
+                    ? app.l("Hide reading panel", "Esconder o painel de leitura")
+                    : app.l("Show reading panel", "Mostrar o painel de leitura"),
+                systemImage: "book.pages"
+            )
                 .symbolVariant(showInspector ? .fill : .none)
                 .foregroundStyle(showInspector ? Color.accentColor : .primary)
         }
         .labelStyle(.iconOnly)
-        .help(showInspector ? "Esconder o painel de leitura (⌥⌘0)" : "Mostrar o painel de leitura (⌥⌘0)")
+        .help(showInspector
+            ? app.l("Hide reading panel (⌥⌘0)", "Esconder o painel de leitura (⌥⌘0)")
+            : app.l("Show reading panel (⌥⌘0)", "Mostrar o painel de leitura (⌥⌘0)")
+        )
     }
 }
 
@@ -92,15 +103,19 @@ private struct Breadcrumb: View {
         .padding(.horizontal, 6)
     }
 
-    /// "7 de 15": onde a página está na trilha de capítulos ou de exercícios.
+    /// "7 of 15": where the page sits in the chapter or exercise track.
     private var position: String? {
         switch route {
         case .chapter:
-            let chapters = Catalog.chapters
-            return chapters.firstIndex { $0.route == route }.map { "\($0 + 1) de \(chapters.count)" }
+            let chapters = Catalog.chapters(for: app.language)
+            return chapters.firstIndex { $0.route == route }.map {
+                app.l("\($0 + 1) of \(chapters.count)", "\($0 + 1) de \(chapters.count)")
+            }
         case .exercise(let id):
             let all = app.book.exercises
-            return all.firstIndex { $0.id == id }.map { "\($0 + 1) de \(all.count)" }
+            return all.firstIndex { $0.id == id }.map {
+                app.l("\($0 + 1) of \(all.count)", "\($0 + 1) de \(all.count)")
+            }
         default:
             return nil
         }
@@ -118,11 +133,11 @@ struct DetailView: View {
         switch route {
         case .exercise(let id):
             if let ex = app.book.exercise(id: id) {
-                ExerciseView(session: app.session(for: ex)).id(id)
+                ExerciseView(session: app.session(for: ex)).id("\(id)-\(app.language.rawValue)")
             }
         case .chapter(let id):
             if let chapter = app.guide.chapter(id: id) {
-                ChapterView(chapter: chapter).id(id)
+                ChapterView(chapter: chapter).id("\(id)-\(app.language.rawValue)")
             }
         case .bench:
             BenchView()
@@ -143,9 +158,9 @@ struct InspectorView: View {
     var body: some View {
         switch route {
         case .exercise(let id):
-            if let ex = app.book.exercise(id: id) { ExerciseInspector(session: app.session(for: ex)).id(id) }
+            if let ex = app.book.exercise(id: id) { ExerciseInspector(session: app.session(for: ex)).id("\(id)-\(app.language.rawValue)") }
         case .chapter(let id):
-            if let chapter = app.guide.chapter(id: id) { ChapterInspector(chapter: chapter).id(id) }
+            if let chapter = app.guide.chapter(id: id) { ChapterInspector(chapter: chapter).id("\(id)-\(app.language.rawValue)") }
         case .bench:
             BenchInspector()
         case .library:

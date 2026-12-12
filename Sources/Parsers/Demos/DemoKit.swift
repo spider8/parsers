@@ -59,30 +59,38 @@ struct PanelLabel: View {
 struct TokenChip: View {
     enum State { case normal, done, current }
 
+    @Environment(AppModel.self) private var app
     let text: String
-    let caption: String
+    let token: GuideToken?
+    let customCaption: String?
     let color: Color
     var state: State = .normal
 
     init(_ token: GuideToken, caption: String? = nil, state: State = .normal) {
         text = token.display
-        self.caption = caption ?? token.kindLabel
+        self.token = token
+        self.customCaption = caption
         color = KindColor.of(token)
         self.state = state
     }
 
     init(text: String, caption: String, color: Color, state: State = .normal) {
         self.text = text
-        self.caption = caption
+        self.token = nil
+        self.customCaption = caption
         self.color = color
         self.state = state
+    }
+
+    private var resolvedCaption: String {
+        customCaption ?? token?.kindLabel(for: app.language) ?? ""
     }
 
     var body: some View {
         VStack(spacing: 1) {
             Text(text)
                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
-            Text(caption)
+            Text(resolvedCaption)
                 .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                 .opacity(0.85)
         }
@@ -169,9 +177,10 @@ struct FlowLayout: Layout {
 
 /// Uma floresta desenhada como no guia: caixas coloridas pelo tipo do nó, ligadas por arestas.
 struct TreeView: View {
+    @Environment(AppModel.self) private var app
     let roots: [GuideTree]
     var fresh: Set<Int> = []
-    var empty = "nenhum nó ainda"
+    var empty: String?
     var minHeight: CGFloat = 60
 
     var body: some View {
@@ -179,7 +188,7 @@ struct TreeView: View {
         let pad: CGFloat = 11
         Group {
             if roots.isEmpty {
-                Text(empty)
+                Text(empty ?? app.l("no nodes yet", "nenhum nó ainda"))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.tertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,6 +274,7 @@ private struct TreeNodeBox: View {
 /// Os botões de passo do guia: início, anterior, reproduzir, próximo, régua e contagem, com a
 /// mensagem do passo embaixo.
 struct StepperBar: View {
+    @Environment(AppModel.self) private var app
     @Binding var index: Int
     let count: Int
     let message: String
@@ -276,22 +286,25 @@ struct StepperBar: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Button { togglePlay() } label: {
-                    Label(playing ? "Pausar" : "Reproduzir", systemImage: playing ? "pause.fill" : "play.fill")
+                    Label(
+                        playing ? app.l("Pause", "Pausar") : app.l("Play", "Reproduzir"),
+                        systemImage: playing ? "pause.fill" : "play.fill"
+                    )
                         .frame(minWidth: 82)
                 }
                 .buttonStyle(.borderedProminent)
                 ControlGroup {
                     Button { go(0) } label: { Image(systemName: "backward.end.fill") }
-                        .help("Voltar ao início")
-                        .accessibilityLabel("Voltar ao início")
+                        .help(app.l("Back to start", "Voltar ao início"))
+                        .accessibilityLabel(app.l("Back to start", "Voltar ao início"))
                         .disabled(index == 0)
                     Button { go(index - 1) } label: { Image(systemName: "backward.frame.fill") }
-                        .help("Passo anterior")
-                        .accessibilityLabel("Passo anterior")
+                        .help(app.l("Previous step", "Passo anterior"))
+                        .accessibilityLabel(app.l("Previous step", "Passo anterior"))
                         .disabled(index == 0)
                     Button { go(index + 1) } label: { Image(systemName: "forward.frame.fill") }
-                        .help("Próximo passo")
-                        .accessibilityLabel("Próximo passo")
+                        .help(app.l("Next step", "Próximo passo"))
+                        .accessibilityLabel(app.l("Next step", "Próximo passo"))
                         .disabled(index >= count - 1)
                 }
                 .fixedSize()
@@ -343,22 +356,24 @@ struct StepperBar: View {
 
 /// Campo de entrada dos diagramas, monoespaçado, com exemplos prontos ao lado.
 struct DemoInput: View {
+    @Environment(AppModel.self) private var app
     @Binding var text: String
     var presets: [String] = []
-    var label = "Entrada"
+    var label: String?
 
     var body: some View {
+        let resolvedLabel = label ?? app.l("Input", "Entrada")
         VStack(alignment: .leading, spacing: 8) {
             if !presets.isEmpty {
                 HStack(spacing: 6) {
-                    LabelText("entrada")
+                    LabelText(app.l("input", "entrada"))
                     ForEach(presets, id: \.self) { preset in
                         Button(preset) { text = preset }
                             .buttonStyle(ChipStyle(selected: preset == text))
                     }
                 }
             }
-            TextField(label, text: $text)
+            TextField(resolvedLabel, text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(size: 15, design: .monospaced))
                 .foregroundStyle(Theme.text)
@@ -367,7 +382,7 @@ struct DemoInput: View {
                 .inset()
                 .overlay(RoundedRectangle(cornerRadius: Theme.insetRadius).strokeBorder(Theme.hairline))
                 .autocorrectionDisabled()
-                .accessibilityLabel(label)
+                .accessibilityLabel(resolvedLabel)
         }
     }
 }

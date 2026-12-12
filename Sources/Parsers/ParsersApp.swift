@@ -1,3 +1,4 @@
+import ParsersCore
 import SwiftUI
 
 @main
@@ -46,6 +47,7 @@ struct ParsersApp: App {
             ContentView()
                 .environment(navigator)
                 .environment(app)
+                .environment(\.locale, app.language.locale)
                 // Só a altura: a largura mínima sai das três colunas. Um mínimo declarado menor que o do
                 // conteúdo faz a janela inteira ser centralizada e cortada dos dois lados.
                 .frame(minHeight: 680)
@@ -56,51 +58,61 @@ struct ParsersApp: App {
         .commands {
             SidebarCommands()
             CommandGroup(after: .appInfo) {
-                Button("Zerar o progresso…") { app.confirmingReset = true }
+                Button(app.l("Reset Progress…", "Zerar o progresso…")) { app.confirmingReset = true }
             }
             CommandGroup(after: .sidebar) {
-                Button(showInspector ? "Esconder o painel de leitura" : "Mostrar o painel de leitura") { showInspector.toggle() }
+                Button(showInspector
+                    ? app.l("Hide Reading Panel", "Esconder o painel de leitura")
+                    : app.l("Show Reading Panel", "Mostrar o painel de leitura")
+                ) { showInspector.toggle() }
                     .keyboardShortcut("0", modifiers: [.command, .option])
                     .disabled(navigator.route == .welcome)
             }
-            CommandMenu("Navegar") {
-                Button("Voltar") { navigator.goBack() }
+            CommandMenu(app.l("Navigate", "Navegar")) {
+                Button(app.l("Back", "Voltar")) { navigator.goBack() }
                     .keyboardShortcut("[", modifiers: .command)
                     .disabled(!navigator.canGoBack)
-                Button("Avançar") { navigator.goForward() }
+                Button(app.l("Forward", "Avançar")) { navigator.goForward() }
                     .keyboardShortcut("]", modifiers: .command)
                     .disabled(!navigator.canGoForward)
                 Divider()
-                Button("Boas-vindas") { navigator.go(.welcome) }
+                Button(app.l("Welcome", "Boas-vindas")) { navigator.go(.welcome) }
                     .keyboardShortcut("1", modifiers: .command)
-                Button("Gramática") { navigator.go(.grammar) }
+                Button(app.l("Grammar", "Gramática")) { navigator.go(.grammar) }
                     .keyboardShortcut("2", modifiers: .command)
-                Button("Bancada de parsing") { navigator.go(.bench) }
+                Button(app.l("Parsing Bench", "Bancada de parsing")) { navigator.go(.bench) }
                     .keyboardShortcut("3", modifiers: .command)
-                Button("Biblioteca do Scanner") { navigator.go(.library) }
+                Button(app.l("Scanner Library", "Biblioteca do Scanner")) { navigator.go(.library) }
                     .keyboardShortcut("4", modifiers: .command)
             }
-            // Fora de um exercício os itens ficam desligados, e item desligado deixa o atalho
-            // passar: ⌘↩ na Bancada continua sendo o Analisar.
-            CommandMenu("Exercício") {
+            // Outside an exercise these items are disabled so ⌘↩ passes through to Bench's Parse button.
+            CommandMenu(app.l("Exercise", "Exercício")) {
                 let session = currentSession
                 Group {
-                    Button("Rodar os testes") { session?.runTests() }
+                    Button(app.l("Run Tests", "Rodar os testes")) { session?.runTests() }
                         .keyboardShortcut(.return, modifiers: .command)
                     Divider()
-                    Button("Mostrar uma dica") { session?.showNextHint() }
+                    Button(app.l("Show a Hint", "Mostrar uma dica")) { session?.showNextHint() }
                         .disabled(session.map { $0.hintsShown >= $0.exercise.hints.count } ?? true)
-                    Button("Ver a solução…") { session?.requestSolution() }
+                    Button(app.l("View Solution…", "Ver a solução…")) { session?.requestSolution() }
                     Divider()
-                    Button("Recomeçar do código inicial") { session?.resetToStarter() }
+                    Button(app.l("Reset to Starter Code", "Recomeçar do código inicial")) { session?.resetToStarter() }
                         .disabled(session.map { $0.code == $0.exercise.starter } ?? true)
                 }
                 .disabled(session == nil)
             }
             CommandGroup(replacing: .help) {
-                Button("Boas-vindas") { navigator.go(.welcome) }
-                Button("Primeiro capítulo: \(Catalog.chapters[0].title)") { navigator.go(Catalog.chapters[0].route) }
-                Button("Glossário") { navigator.go(.chapter("glossario")) }
+                let firstChapter = Catalog.chapters(for: app.language)[0]
+                Button(app.l("Welcome", "Boas-vindas")) { navigator.go(.welcome) }
+                Button(app.l("First Chapter: \(firstChapter.title)", "Primeiro capítulo: \(firstChapter.title)")) { navigator.go(firstChapter.route) }
+                Button(app.l("Glossary", "Glossário")) { navigator.go(.chapter("glossario")) }
+            }
+            CommandMenu(app.l("Language", "Idioma")) {
+                Picker(app.l("Language", "Idioma"), selection: Binding(get: { app.language }, set: { app.setLanguage($0) })) {
+                    ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
         }
     }

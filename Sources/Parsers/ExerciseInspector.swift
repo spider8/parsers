@@ -3,6 +3,7 @@ import SwiftUI
 
 /// O painel da direita de um exercício: enunciado, gramática, o que devolver, teoria e dicas.
 struct ExerciseInspector: View {
+    @Environment(AppModel.self) private var app
     let session: ExerciseSession
 
     var body: some View {
@@ -11,30 +12,30 @@ struct ExerciseInspector: View {
             VStack(alignment: .leading, spacing: 22) {
                 RichTextView(html: ex.summary, size: 15)
 
-                section("Gramática") {
+                section(app.l("Grammar", "Gramática")) {
                     GrammarPanel(grammar: ex.grammar)
                 }
 
-                section("O que parse devolve") {
+                section(app.l("What parse returns", "O que parse devolve")) {
                     RichTextView(html: ex.returns, size: 14)
                 }
 
-                section("Dicas") {
+                section(app.l("Hints", "Dicas")) {
                     HintsView(session: session)
                 }
 
-                section("A ideia") {
+                section(app.l("The idea", "A ideia")) {
                     RichTextView(html: ex.theory, size: 15)
                 }
 
                 if let world = ex.world {
-                    section("No mundo real") {
+                    section(app.l("In the real world", "No mundo real")) {
                         RichTextView(html: world, size: 14, color: Theme.secondary)
                     }
                 }
 
                 if !ex.links.isEmpty {
-                    section("Para ler mais") {
+                    section(app.l("Further reading", "Para ler mais")) {
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(ex.links, id: \.url) { link in
                                 VStack(alignment: .leading, spacing: 2) {
@@ -61,6 +62,7 @@ struct ExerciseInspector: View {
 }
 
 private struct HintsView: View {
+    @Environment(AppModel.self) private var app
     let session: ExerciseSession
 
     var body: some View {
@@ -81,13 +83,16 @@ private struct HintsView: View {
                     Button {
                         session.showNextHint()
                     } label: {
-                        Label(shown == 0 ? "Mostrar uma dica" : "Mais uma dica", systemImage: "lightbulb")
+                        Label(
+                            shown == 0 ? app.l("Show a hint", "Mostrar uma dica") : app.l("Another hint", "Mais uma dica"),
+                            systemImage: "lightbulb"
+                        )
                     }
-                    Text("\(shown) de \(hints.count)").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                    Text(app.l("\(shown) of \(hints.count)", "\(shown) de \(hints.count)")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
                 }
                 Spacer()
                 if shown > 0 {
-                    Button("Esconder") { session.hideHints() }.buttonStyle(.link)
+                    Button(app.l("Hide", "Esconder")) { session.hideHints() }.buttonStyle(.link)
                 }
             }
             .controlSize(.small)

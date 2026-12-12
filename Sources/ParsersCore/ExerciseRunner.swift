@@ -12,19 +12,21 @@ public struct RuntimeSources: Sendable {
     public let scannerTypeScript: String
     public let declarations: String
 
-    public static func load(from resources: URL) throws -> RuntimeSources {
-        let js = resources.appendingPathComponent("js")
-        func read(_ name: String) throws -> String {
-            try String(contentsOf: js.appendingPathComponent(name), encoding: .utf8)
+    /// O runtime é o mesmo nos dois idiomas; a biblioteca em TypeScript, com os comentários, é traduzida.
+    public static func load(for language: AppLanguage) throws -> RuntimeSources {
+        func read(_ dir: URL, _ name: String) throws -> String {
+            try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
         }
+        let js = ResourceLocator.jsDirectory
+        let localized = ResourceLocator.directory(for: language)
         return RuntimeSources(
-            shared: try read("shared.js"),
-            runtime: try read("runtime.js"),
-            scanner: try read("scanner.js"),
-            harness: try read("harness.js"),
-            sucrase: try read("sucrase.js"),
-            scannerTypeScript: try read("scanner.ts"),
-            declarations: try read("scanner.d.ts")
+            shared: try read(js, "shared.js"),
+            runtime: try read(js, "runtime.js"),
+            scanner: try read(js, "scanner.js"),
+            harness: try read(js, "harness.js"),
+            sucrase: try read(js, "sucrase.js"),
+            scannerTypeScript: try read(localized, "scanner.ts"),
+            declarations: try read(localized, "scanner.d.ts")
         )
     }
 }
@@ -47,18 +49,24 @@ public struct RunError: Decodable, Hashable, Sendable {
     public let line: Int?
     public let name: String?
 
-    static func timeout() -> RunError {
+    static func timeout(language: AppLanguage) -> RunError {
         RunError(
             kind: "fatal", fatal: "timeout",
-            message: "Tempo esgotado (2,5 s): provável laço infinito. Confira se cada volta do while consome alguma coisa da entrada.",
+            message: language.pick(
+                "Timed out (2.5 s): likely an infinite loop. Check that every iteration of your while loop consumes something from the input.",
+                "Tempo esgotado (2,5 s): provável laço infinito. Confira se cada volta do while consome alguma coisa da entrada."
+            ),
             rule: nil, pos: nil, line: nil, name: nil
         )
     }
 
-    static func skipped() -> RunError {
+    static func skipped(language: AppLanguage) -> RunError {
         RunError(
             kind: "fatal", fatal: "skipped",
-            message: "Não rodou: outros testes desta rodada esgotaram o tempo. Corrija o laço infinito e rode de novo.",
+            message: language.pick(
+                "Skipped: earlier tests in this run timed out. Fix the infinite loop and run again.",
+                "Não rodou: outros testes desta rodada esgotaram o tempo. Corrija o laço infinito e rode de novo."
+            ),
             rule: nil, pos: nil, line: nil, name: nil
         )
     }
@@ -117,17 +125,19 @@ public final class ExerciseRunner: @unchecked Sendable {
     static let maxTimeouts = 3
 
     private let sources: RuntimeSources
+    private let language: AppLanguage
     private let usesWatchdog: Bool
     private let queue = DispatchQueue(label: "parsers.runner", qos: .userInitiated)
     private var compiler: JSContext?
 
-    public convenience init(sources: RuntimeSources) {
-        self.init(sources: sources, usesWatchdog: true)
+    public convenience init(sources: RuntimeSources, language: AppLanguage) {
+        self.init(sources: sources, language: language, usesWatchdog: true)
     }
 
     /// Sem o watchdog, só o prazo do Swift interrompe a espera. Existe para os testes.
-    init(sources: RuntimeSources, usesWatchdog: Bool) {
+    init(sources: RuntimeSources, language: AppLanguage, usesWatchdog: Bool) {
         self.sources = sources
+        self.language = language
         self.usesWatchdog = usesWatchdog
     }
 
@@ -193,7 +203,7 @@ public final class ExerciseRunner: @unchecked Sendable {
         else {
             let e = ctx.exception
             ctx.exception = nil
-            let raw = e?.objectForKeyedSubscript("message")?.toString() ?? "erro de sintaxe"
+            let raw = e?.objectForKeyedSubscript("message")?.toString() ?? language.pick("syntax error", "erro de sintaxe")
             let message = raw.replacingOccurrences(of: #"\s*\(\d+:\d+\)\s*$"#, with: "", options: .regularExpression)
             let line = e?.objectForKeyedSubscript("loc")?.objectForKeyedSubscript("line")
             return .failure(CompileError(
@@ -262,7 +272,7 @@ public final class ExerciseRunner: @unchecked Sendable {
         private let watchdog: Watchdog?
         private let worker: DispatchQueue
 
-        init(program: Program, usesWatchdog: Bool, compileError: inout CompileError?) {
+        init(program: Program, language: AppLanguage, usesWatchdog: Bool, compileError: inout CompileError?) {
             let worker = DispatchQueue(label: "parsers.sandbox", qos: .userInitiated)
             let (context, error) = worker.sync {
                 autoreleasepool { () -> (JSContext, CompileError?) in
@@ -272,11 +282,11 @@ public final class ExerciseRunner: @unchecked Sendable {
                         Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
                     }
                     context.setObject(now, forKeyedSubscript: "__nowMs" as NSString)
-                    context.evaluateScript(ExerciseRunner.shim)
+                    context.evaluateScript("var __LANG = '\(language.rawValue)';\n" + ExerciseRunner.shim)
                     context.evaluateScript(program.source, withSourceURL: ExerciseRunner.sourceURL)
                     guard let e = context.exception else { return (context, nil) }
                     context.exception = nil
-                    return (context, Self.compileError(e, program: program))
+                    return (context, Self.compileError(e, program: program, language: language))
                 }
             }
             self.worker = worker
@@ -285,15 +295,18 @@ public final class ExerciseRunner: @unchecked Sendable {
             compileError = error
         }
 
-        static func compileError(_ e: JSValue, program: Program) -> CompileError {
+        static func compileError(_ e: JSValue, program: Program, language: AppLanguage) -> CompileError {
             var line: Int?
             if let l = e.objectForKeyedSubscript("line"), l.isNumber { line = Int(l.toInt32()) - program.offset }
             var tail = false
             if let l = line, l > program.userLines { line = program.userLines; tail = true }
             if let l = line, l < 1 { line = nil }
             let name = e.objectForKeyedSubscript("name")?.toString() ?? "Error"
-            let message = e.objectForKeyedSubscript("message")?.toString() ?? "erro de sintaxe"
-            let suffix = tail ? " (no fim do código: falta fechar alguma chave ou parêntese?)" : ""
+            let message = e.objectForKeyedSubscript("message")?.toString() ?? language.pick("syntax error", "erro de sintaxe")
+            let suffix = tail ? language.pick(
+                " (at end of code: missing a closing brace or parenthesis?)",
+                " (no fim do código: falta fechar alguma chave ou parêntese?)"
+            ) : ""
             return CompileError(message: "\(name): \(message)\(suffix)", line: line)
         }
 
@@ -348,7 +361,10 @@ public final class ExerciseRunner: @unchecked Sendable {
             let data = try JSONEncoder().encode(tests)
             encodedTests = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
         } catch {
-            emit(.compileFailed(CompileError(message: "Não consegui preparar os testes: \(error)", line: nil)))
+            emit(.compileFailed(CompileError(
+                message: language.pick("Could not prepare tests: \(error)", "Não consegui preparar os testes: \(error)"),
+                line: nil
+            )))
             return
         }
 
@@ -363,7 +379,7 @@ public final class ExerciseRunner: @unchecked Sendable {
             if cancel.isSet { return }
             if sandbox == nil {
                 var error: CompileError?
-                sandbox = Sandbox(program: program, usesWatchdog: usesWatchdog, compileError: &error)
+                sandbox = Sandbox(program: program, language: language, usesWatchdog: usesWatchdog, compileError: &error)
                 if let error { emit(.compileFailed(error)); return }
             }
             let message: [String: Any] = ["type": "suite", "tests": [test], "from": i]
@@ -375,7 +391,7 @@ public final class ExerciseRunner: @unchecked Sendable {
                 continue
             }
             if cancel.isSet { return }
-            fail(i, .timeout(), milliseconds: Self.timeLimit * 1000)
+            fail(i, .timeout(language: language), milliseconds: Self.timeLimit * 1000)
             sandbox = nil
             timeouts += 1
             // Preso, cada teste a mais deixaria outra thread girando; e três esgotados já
@@ -383,7 +399,7 @@ public final class ExerciseRunner: @unchecked Sendable {
             var stuck = false
             if case .stuck = reply { stuck = true }
             if stuck || timeouts == Self.maxTimeouts {
-                for rest in encodedTests.indices.dropFirst(i + 1) { fail(rest, .skipped(), milliseconds: 0) }
+                for rest in encodedTests.indices.dropFirst(i + 1) { fail(rest, .skipped(language: language), milliseconds: 0) }
                 return
             }
         }
@@ -396,11 +412,11 @@ public final class ExerciseRunner: @unchecked Sendable {
         case .success(let p): program = p
         }
         var compileError: CompileError?
-        let sandbox = Sandbox(program: program, usesWatchdog: usesWatchdog, compileError: &compileError)
+        let sandbox = Sandbox(program: program, language: language, usesWatchdog: usesWatchdog, compileError: &compileError)
         if let compileError { return .failure(compile: compileError) }
         guard case .messages(let replies) = sandbox.send(["type": "run", "input": input], marksField: exercise.marksField),
               let reply = replies.first
-        else { return .failure(run: .timeout()) }
+        else { return .failure(run: .timeout(language: language)) }
 
         let events: [[JSONValue]] = (reply["events"] as? [[Any]] ?? []).map { $0.map(Self.json) }
         return TraceResult(

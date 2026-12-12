@@ -18,12 +18,12 @@ struct LL1Demo: View {
         let trace = app.engine.ll1Trace(source)
         let current = trace.steps.indices.contains(step) ? trace.steps[step] : trace.steps.last
         return VStack(alignment: .leading, spacing: 14) {
-            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "1 + )"], label: "Entrada do parser LL(1)")
+            DemoInput(text: $source, presets: ["1 + 2 * 3", "(1 + 2) * 3", "1 + )"], label: app.l("LL(1) parser input", "Entrada do parser LL(1)"))
             if let current {
                 StepperBar(index: $step, count: trace.steps.count, message: current.msg, kind: current.type)
                 HStack(alignment: .top, spacing: 14) {
                     DemoPanel {
-                        PanelLabel("Pilha", note: "o topo fica à direita")
+                        PanelLabel(app.l("Stack", "Pilha"), note: app.l("top is on the right", "o topo fica à direita"))
                         FlowLayout(spacing: 4) {
                             ForEach(Array(current.stack.enumerated()), id: \.offset) { i, symbol in
                                 StackSymbolChip(
@@ -34,11 +34,11 @@ struct LL1Demo: View {
                             }
                         }
                         .frame(minHeight: 40, alignment: .topLeading)
-                        PanelLabel("Entrada")
+                        PanelLabel(app.l("Input", "Entrada"))
                         TokenStrip(tokens: trace.tokens, position: current.pos, finished: current.type == .accept)
                     }
                     DemoPanel {
-                        PanelLabel("Produções aplicadas", note: "derivação mais à esquerda")
+                        PanelLabel(app.l("Applied productions", "Produções aplicadas"), note: app.l("leftmost derivation", "derivação mais à esquerda"))
                         AppliedRules(rules: current.out.map { ll.rules[$0].text })
                     }
                 }
@@ -61,7 +61,7 @@ struct LL1Demo: View {
     private func tablePanel(_ ll: LL1Grammar, cell: ParseTableCell<String>?, scrolls: Bool) -> some View {
         let table = LL1TableGrid(grammar: ll, cell: cell)
         DemoPanel {
-            PanelLabel("Tabela de análise", note: "linha: topo da pilha · coluna: próximo token")
+            PanelLabel(app.l("Parsing table", "Tabela de análise"), note: app.l("row: top of stack · column: next token", "linha: topo da pilha · coluna: próximo token"))
             if scrolls { table.scrollingTable() } else { table.padding(1) }
         }
         .fixedSize(horizontal: !scrolls, vertical: false)
@@ -69,7 +69,7 @@ struct LL1Demo: View {
 
     private func firstFollowPanel(_ ll: LL1Grammar) -> some View {
         DemoPanel {
-            PanelLabel("FIRST e FOLLOW")
+            PanelLabel(app.l("FIRST and FOLLOW", "FIRST e FOLLOW"))
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     ParseTableCellView(text: "", tone: .header)
@@ -126,12 +126,13 @@ private struct LL1TableGrid: View {
 
 /// As regras já aplicadas, em linha; a mais recente em destaque.
 private struct AppliedRules: View {
+    @Environment(AppModel.self) private var app
     let rules: [String]
 
     var body: some View {
         Group {
             if rules.isEmpty {
-                Text("nenhuma ainda")
+                Text(app.l("none yet", "nenhuma ainda"))
                     .foregroundStyle(Theme.secondary)
             } else {
                 FlowLayout(spacing: 14) {

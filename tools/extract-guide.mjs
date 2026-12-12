@@ -1,7 +1,8 @@
 // Extrai do artefato "Guia de Parsers" o texto de cada capítulo em blocos que o app desenha
 // de forma nativa.
 //   node tools/extract-guide.mjs
-// Lê tools/sources/guia-de-parsers.html e grava Resources/guide.json.
+// Lê tools/sources/guia-de-parsers.html e grava Resources/pt/guide.json. O Resources/en/guide.json
+// é a tradução desse arquivo, mantida à mão: o que mudar aqui muda lá também.
 //
 // Texto corrido continua como HTML simples (o app já lê esse subconjunto com RichText). Código
 // vira segmentos com a classe de realce do original. As figuras estáticas em SVG saem quase
@@ -10,6 +11,7 @@
 // pela cor do tema na aparência atual (FigureColor, em ParsersCore/Guide.swift).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { writeJs } from './write-js.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -423,13 +425,13 @@ for (const extra of EXTRA_DEMOS) {
 const template = find(doc, (n) => n.tag === 'template' && n.attrs.id === 'tpl-rd-code');
 const rdCode = Object.fromEntries(findAll(template, (n) => n.tag === 'pre').map((pre) => [pre.attrs['data-fn'], codeSegments(find(pre, (n) => n.tag === 'code'))]));
 
-writeFileSync(join(root, 'Resources/guide.json'), JSON.stringify({ chapters, rdCode }, null, 1));
+writeFileSync(join(root, 'Resources/pt/guide.json'), JSON.stringify({ chapters, rdCode }, null, 1));
 
 // O motor dos diagramas (lexer, parsers e rastros) não toca no DOM: roda como está no
 // JavaScriptCore.
 const engine = /<script>\s*(\/\* Motor do guia[\s\S]*?)<\/script>/.exec(html);
 if (!engine) throw new Error('script do motor não encontrado');
-writeFileSync(join(root, 'Resources/js/guide-engine.js'), engine[1]);
+writeJs('guide-engine.js', engine[1]);
 
 const kinds = {};
 for (const ch of chapters) for (const b of ch.blocks) kinds[b.type] = (kinds[b.type] ?? 0) + 1;

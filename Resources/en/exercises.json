@@ -1,0 +1,4966 @@
+{
+ "modules": [
+  "First steps",
+  "Recursion and structure",
+  "Expressions",
+  "Real languages",
+  "Production techniques"
+ ],
+ "reference": [
+  [
+   "Sequence",
+   "A B",
+   "A(); B();",
+   "Each rule consumes its own part."
+  ],
+  [
+   "Alternative",
+   "A | B",
+   "if (s.check(startOfA)) A();\nelse B();",
+   "check only peeks; A() or B() does the consuming."
+  ],
+  [
+   "Optional",
+   "[ A ]",
+   "if (s.check(startOfA)) A();",
+   "check: A() consumes."
+  ],
+  [
+   "Repetition",
+   "{ A }",
+   "while (s.check(startOfA)) A();",
+   "check: A() consumes; the loop only decides whether to continue."
+  ],
+  [
+   "Terminal",
+   "\"x\"",
+   "s.expect('x');",
+   "expect: you consume it, and it is required."
+  ],
+  [
+   "Optional terminal",
+   "[ \"x\" ]",
+   "if (s.match('x')) …",
+   "match: you consume it, and it may be absent."
+  ],
+  [
+   "Separator",
+   "A { \",\" A }",
+   "A();\nwhile (s.match(',')) A();",
+   "match on the comma, which you consume; A() consumes the rest."
+  ],
+  [
+   "Repeated operator",
+   "A { ( \"+\" | \"-\" ) A }",
+   "let op;\nA();\nwhile ((op = s.match(/[-+]/))) A();",
+   "match returns whichever operator appeared, or null to exit the loop."
+  ],
+  [
+   "Range",
+   "\"a\"..\"z\"",
+   "s.expect(/[a-z]/);",
+   "expect with a RegExp."
+  ]
+ ],
+ "exercises": [
+  {
+   "id": "hora",
+   "mod": 0,
+   "title": "Sequence",
+   "concept": "sequence and end of input",
+   "tags": [
+    "sequence",
+    "end of input"
+   ],
+   "summary": "Your first parser. A rule that is just a sequence becomes a function that consumes each symbol in order. Recognize times in the format <code>HH:MM</code>: exactly two digits, a colon, and two more digits.",
+   "grammar": "(* a sequence: each symbol, in order *)\ntime  = digit digit \":\" digit digit ;\ndigit = \"0\"..\"9\" ;",
+   "returns": "Any value (for example <code>true</code>) if the input is valid. For invalid inputs, throw <code>ParseError</code>; <code>s.expect()</code> already does that for you. The grammar only checks the shape: <code>99:99</code> is accepted.",
+   "theory": "<p>In recursive descent, <b>every grammar rule becomes a function</b>. A sequence <code>A B C</code> becomes three calls, one after another: <code>A(); B(); C();</code>. A terminal like <code>\":\"</code> becomes <code>s.expect(':')</code>, which consumes the text or throws an error pointing to the position.</p><p>One detail that catches everyone: after recognizing <code>time</code>, the input must have <b>ended</b>. Without <code>s.expectEnd()</code>, the input <code>12:300</code> would be accepted because the parser read <code>12:30</code> and simply stopped.</p><p>The code is TypeScript: the type after the parentheses says what the function returns. <code>parse(src: string): boolean</code> returns a boolean; <code>time(): void</code> returns nothing, it just consumes input. Types are documentation only: the app strips them before running and does not type-check them.</p><p>Curious how <code>s.expect</code> works under the hood? The <b>Scanner Library</b> screen, in the Reference section of the sidebar, explains each method and shows the full source code.</p>",
+   "hints": [
+    "<code>digit</code> is a character range: <code>s.expect(/[0-9]/, 'a digit')</code> matches a RegExp at the current position.",
+    "<code>time()</code> only needs to call <code>digit()</code> twice, <code>s.expect(':')</code>, and <code>digit()</code> twice more.",
+    "If <code>12:300</code> is passing as valid, check that <code>parse</code> calls <code>s.expectEnd()</code> at the end."
+   ],
+   "sample": "12:30",
+   "starter": "// Rule → function. Terminal → s.expect(...).\n// The type after the parentheses says what the function returns: void = nothing.\n// parse(src) must accept exactly: digit digit \":\" digit digit\n\nlet s: Scanner; // the Scanner for the current input\n\nfunction parse(src: string): boolean {\n  s = new Scanner(src);\n  time();\n  // TODO: ensure the entire input was consumed\n  return true;\n}\n\nfunction time(): void {\n  digit();\n  // TODO: complete the sequence\n}\n\nfunction digit(): void {\n  s.expect(/[0-9]/, 'a digit');\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): boolean {\n  s = new Scanner(src);\n  time();\n  s.expectEnd();\n  return true;\n}\n\nfunction time(): void {\n  digit(); digit();\n  s.expect(':');\n  digit(); digit();\n}\n\nfunction digit(): void {\n  s.expect(/[0-9]/, 'a digit');\n}\n",
+   "tests": [
+    {
+     "in": "12:30"
+    },
+    {
+     "in": "00:00"
+    },
+    {
+     "in": "23:59"
+    },
+    {
+     "in": "99:99"
+    },
+    {
+     "in": "1:30",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "12:3",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "12:300",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "12-30",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "ab:cd",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": " 12:30",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1230",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "12:30 ",
+     "reject": true,
+     "pos": 5
+    }
+   ],
+   "nivel": 1,
+   "mundo": "Every parser finishes by checking for the end of input. That's why <code>JSON.parse('1 2')</code> fails: the first value was parsed without issue, and leftover text remained after it."
+  },
+  {
+   "id": "literais",
+   "mod": 0,
+   "title": "Alternatives",
+   "concept": "choosing by the next character",
+   "tags": [
+    "alternative",
+    "lookahead"
+   ],
+   "summary": "An alternative <code>A | B | C</code> means following <b>one</b> of the paths. The parser decides by looking at the next character without consuming it: that's <i>lookahead</i>.",
+   "grammar": "(* pick a branch by looking at the next character *)\nliteral = \"true\" | \"false\" | \"null\" ;",
+   "returns": "The corresponding JavaScript value: <code>true</code>, <code>false</code>, or <code>null</code>.",
+   "theory": "<p>Each alternative starts with a different character: <code>t</code>, <code>f</code>, or <code>n</code>. The set of characters that can start an alternative is called <b>FIRST</b>. When the FIRST sets of the alternatives do not overlap, peeking at <code>s.peek()</code> is enough to know which branch to take, with no trial and error.</p><p>If no branch matches, the input is invalid: throw an error saying what was expected. A good error message lists the FIRST set: “expected true, false, or null”.</p>",
+   "hints": [
+    "<code>switch (s.peek())</code> with cases <code>'t'</code>, <code>'f'</code>, and <code>'n'</code> is the direct translation of the rule.",
+    "Inside each case, <code>s.expect('true')</code> consumes the whole word. In <code>default</code>, use <code>s.error('expected true, false, or null')</code>.",
+    "<code>truex</code> is not a literal: <code>expectEnd()</code> is what rejects it."
+   ],
+   "sample": "false",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): boolean | null {\n  s = new Scanner(src);\n  const v = literal();\n  s.expectEnd();\n  return v;\n}\n\nfunction literal(): boolean | null {\n  // Peek at the next character with s.peek() and choose the branch.\n  if (s.peek() === 't') {\n    s.expect('true');\n    return true;\n  }\n  // TODO: \"false\" and \"null\"\n  s.error('expected true, false, or null');\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): boolean | null {\n  s = new Scanner(src);\n  const v = literal();\n  s.expectEnd();\n  return v;\n}\n\nfunction literal(): boolean | null {\n  switch (s.peek()) {\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:  s.error('expected true, false, or null');\n  }\n}\n",
+   "tests": [
+    {
+     "in": "true",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "false",
+     "out": false,
+     "outShort": "false",
+     "outPretty": "false"
+    },
+    {
+     "in": "null",
+     "out": null,
+     "outShort": "null",
+     "outPretty": "null"
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "tru",
+     "reject": true
+    },
+    {
+     "in": "truex",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "TRUE",
+     "reject": true
+    },
+    {
+     "in": "nil",
+     "reject": true
+    },
+    {
+     "in": "falsy",
+     "reject": true
+    },
+    {
+     "in": " true",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "truefalse",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "null ",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 1,
+   "mundo": "Deciding from the next symbol, without backtracking, is what defines an <b>LL(1)</b> parser: one symbol of lookahead. Every JSON parser starts each value with a <code>switch</code> just like this."
+  },
+  {
+   "id": "binario",
+   "mod": 0,
+   "title": "Repetition",
+   "concept": "{ } becomes a while",
+   "tags": [
+    "{ } → while",
+    "semantic value"
+   ],
+   "summary": "Braces <code>{ ... }</code> mean “zero or more times”; in code, a <code>while</code> loop. Recognize binary numbers and return their decimal value.",
+   "grammar": "(* { x } repeats x zero or more times *)\nbinary = bit { bit } ;\nbit    = \"0\" | \"1\" ;",
+   "returns": "The value in decimal, as a <code>number</code>. <code>\"101\"</code> → <code>5</code>.",
+   "theory": "<p><code>bit { bit }</code> is “one bit, then zero or more bits” — that is, <b>one or more</b>. Repetition becomes a loop whose condition is the FIRST set of what repeats: <code>while (s.check(/[01]/))</code>.</p><p>This is the first exercise with a <b>semantic value</b>: besides recognizing input, each function returns something. <code>bit()</code> returns 0 or 1; <code>binary()</code> accumulates <code>v = v * 2 + bit()</code>. This is how parsers build results: each rule hands a value back to its caller.</p>",
+   "hints": [
+    "Have <code>bit()</code> return a number: <code>s.expect(/[01]/, 'a bit') === '1' ? 1 : 0</code>.",
+    "In <code>binary()</code>, read the first bit outside the loop (it is required) and the rest inside the <code>while</code>.",
+    "<code>s.check(p)</code> tests without consuming: it returns the matched text or <code>null</code>."
+   ],
+   "sample": "1011",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = binary();\n  s.expectEnd();\n  return v;\n}\n\nfunction binary(): number {\n  let v = bit();\n  // TODO: while the next character is a bit, accumulate v = v * 2 + bit()\n  return v;\n}\n\nfunction bit(): number {\n  // TODO: consume \"0\" or \"1\" and return 0 or 1\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = binary();\n  s.expectEnd();\n  return v;\n}\n\nfunction binary(): number {\n  let v = bit();\n  while (s.check(/[01]/)) {\n    v = v * 2 + bit();\n  }\n  return v;\n}\n\nfunction bit(): number {\n  return s.expect(/[01]/, 'a bit (0 or 1)') === '1' ? 1 : 0;\n}\n",
+   "tests": [
+    {
+     "in": "0",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "1",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "101",
+     "out": 5,
+     "outShort": "5",
+     "outPretty": "5"
+    },
+    {
+     "in": "0010",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "00",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "11111111",
+     "out": 255,
+     "outShort": "255",
+     "outPretty": "255"
+    },
+    {
+     "in": "1000000000",
+     "out": 512,
+     "outShort": "512",
+     "outPretty": "512"
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "102",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 0",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "b101",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "12",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 1,
+   "mundo": "This is how a lexer turns the digits of a number into a value: the same loop, with <code>v * 10</code> instead of <code>v * 2</code>."
+  },
+  {
+   "id": "numero",
+   "mod": 0,
+   "title": "Optional",
+   "concept": "[ ] becomes an if",
+   "tags": [
+    "[ ] → if",
+    "ranges"
+   ],
+   "summary": "Brackets <code>[ ... ]</code> mean “maybe”: zero or one time; in code, an <code>if</code>. Recognize decimal numbers with an optional sign and fractional part, without leading zeros.",
+   "grammar": "(* [ x ] is optional: appears zero or one time *)\nnumber  = [ \"-\" ] integer [ \".\" digits ] ;\ninteger = \"0\" | nonzero { digit } ;\ndigits  = digit { digit } ;\nnonzero = \"1\"..\"9\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The value as a <code>number</code>. <code>\"-3.14\"</code> → <code>-3.14</code>.",
+   "theory": "<p>An optional becomes an <code>if</code> using the same lookahead idea: <code>s.match('-')</code> consumes the sign only if it is there, and returns <code>null</code> otherwise.</p><p>Notice the <code>integer</code> rule: it forbids leading zeros. If the first digit is <code>0</code>, the integer <b>ends right there</b>. So <code>007</code> stops at the first zero, leaves <code>07</code> behind, and <code>expectEnd()</code> rejects it. The grammar decides; the code just obeys.</p><p>For the value, save the starting position and at the end convert the consumed slice: <code>Number(s.src.slice(start, s.pos))</code>.</p>",
+   "hints": [
+    "<code>s.match(str)</code> consumes and returns the string if it is at the current position; otherwise it returns <code>null</code>. Ideal for optionals.",
+    "In <code>integer()</code>: <code>if (s.match('0')) return;</code>. Otherwise, a <code>nonzero</code> followed by a loop of digits.",
+    "<code>1.</code> is invalid because the dot is followed by <code>digits</code>, which requires at least one digit."
+   ],
+   "sample": "-12.75",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const start = s.pos;\n  number();\n  s.expectEnd();\n  return Number(s.src.slice(start, s.pos));\n}\n\nfunction number(): void {\n  // TODO: [ \"-\" ]\n  integer();\n  // TODO: [ \".\" digits ]\n}\n\nfunction integer(): void {\n  // TODO: \"0\" | nonzero { digit }\n}\n\nfunction digits(): void {\n  s.expect(/[0-9]/, 'a digit');\n  while (s.check(/[0-9]/)) s.next();\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const start = s.pos;\n  number();\n  s.expectEnd();\n  return Number(s.src.slice(start, s.pos));\n}\n\nfunction number(): void {\n  s.match('-');                   // [ \"-\" ]\n  integer();\n  if (s.match('.')) digits();     // [ \".\" digits ]\n}\n\nfunction integer(): void {\n  if (s.match('0')) return;       // \"0\"\n  s.expect(/[1-9]/, 'a digit');   // nonzero\n  while (s.check(/[0-9]/)) s.next();\n}\n\nfunction digits(): void {\n  s.expect(/[0-9]/, 'a digit');\n  while (s.check(/[0-9]/)) s.next();\n}\n",
+   "tests": [
+    {
+     "in": "0",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "42",
+     "out": 42,
+     "outShort": "42",
+     "outPretty": "42"
+    },
+    {
+     "in": "-7",
+     "out": -7,
+     "outShort": "-7",
+     "outPretty": "-7"
+    },
+    {
+     "in": "3.14",
+     "out": 3.14,
+     "outShort": "3.14",
+     "outPretty": "3.14"
+    },
+    {
+     "in": "-0.5",
+     "out": -0.5,
+     "outShort": "-0.5",
+     "outPretty": "-0.5"
+    },
+    {
+     "in": "10.05",
+     "out": 10.05,
+     "outShort": "10.05",
+     "outPretty": "10.05"
+    },
+    {
+     "in": "1200",
+     "out": 1200,
+     "outShort": "1200",
+     "outPretty": "1200"
+    },
+    {
+     "in": "0.0",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "100.001",
+     "out": 100.001,
+     "outShort": "100.001",
+     "outPretty": "100.001"
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "007",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ".5",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "--1",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1.2.3",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "+1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "-01",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "00",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1e5",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "The rule that forbids <code>007</code> comes from JSON (RFC 8259). It is why <code>JSON.parse('007')</code> throws an error, while <code>JSON.parse('0.7')</code> works."
+  },
+  {
+   "id": "parenteses",
+   "mod": 1,
+   "title": "Recursion",
+   "concept": "a rule that calls itself",
+   "tags": [
+    "recursion",
+    "call stack"
+   ],
+   "summary": "Now a rule that refers to itself. Recognize balanced parentheses sequences and return the maximum nesting depth.",
+   "grammar": "(* a rule can call itself *)\nseq   = { group } ;\ngroup = \"(\" seq \")\" ;",
+   "returns": "The maximum depth, as a <code>number</code>. Empty → <code>0</code>; <code>\"(())()\"</code> → <code>2</code>.",
+   "theory": "<p>Here the name “recursive descent” explains itself: <code>group</code> calls <code>seq</code>, which calls <code>group</code>, and so on. JavaScript's <b>call stack</b> plays the role of a pushdown automaton's stack: each open <code>(</code> is a call that hasn't returned yet.</p><p>Also notice <i>when</i> the loop in <code>seq</code> stops: as soon as the next character is not <code>(</code>. Who decides whether a <code>)</code> is welcome is the caller: <code>group</code>, which expects to close, or the top-level <code>expectEnd()</code>, which expects nothing.</p>",
+   "hints": [
+    "<code>seq()</code> returns the largest value among the groups it read (or 0). <code>group()</code> returns <code>1 + seq()</code>.",
+    "The loop condition in <code>seq</code> is <code>s.check('(')</code>.",
+    "Open the Try It tab with <code>(()(()))</code> and watch the call tree: each level of parentheses is a level of the stack."
+   ],
+   "sample": "(()(()))",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const depth = seq();\n  s.expectEnd();\n  return depth;\n}\n\nfunction seq(): number {\n  let max = 0;\n  // TODO: while there is a group, read it and update max\n  return max;\n}\n\nfunction group(): number {\n  s.expect('(');\n  // TODO: the contents and \")\"; return the depth of this group\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const depth = seq();\n  s.expectEnd();\n  return depth;\n}\n\nfunction seq(): number {\n  let max = 0;\n  while (s.check('(')) {\n    max = Math.max(max, group());\n  }\n  return max;\n}\n\nfunction group(): number {\n  s.expect('(');\n  const inner = seq();\n  s.expect(')');\n  return 1 + inner;\n}\n",
+   "tests": [
+    {
+     "in": "",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "()",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "()()()",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "(())",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "(()(()))",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "(((((((((((((((((((((((((((((())))))))))))))))))))))))))))))",
+     "out": 30,
+     "outShort": "30",
+     "outPretty": "30"
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(()",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "())",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")(",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "( )",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "The depth of the call stack mirrors the nesting of the input. That's why production parsers enforce a limit: without one, a file with thousands of consecutive <code>(</code> crashes the process with a stack overflow."
+  },
+  {
+   "id": "listas",
+   "mod": 1,
+   "title": "Lists and precise errors",
+   "concept": "separators and error position",
+   "tags": [
+    "separators",
+    "error position"
+   ],
+   "summary": "Nested comma-separated lists: the <code>x { \",\" x }</code> pattern that shows up in every language. Here the tests also check the <b>position</b> of each error.",
+   "grammar": "list     = \"[\" [ elements ] \"]\" ;\nelements = element { \",\" element } ;\nelement  = integer | list ;\ninteger  = [ \"-\" ] digit { digit } ;\ndigit    = \"0\"..\"9\" ;",
+   "returns": "The corresponding array: <code>\"[1,[2,[]],-3]\"</code> → <code>[1, [2, []], -3]</code>. On error, the <code>ParseError</code>'s <code>pos</code> must point to the first character that doesn't fit.",
+   "theory": "<p>Two new ideas. The first is the <b>separated list</b> idiom: read one element and then <code>while (s.match(','))</code> read another. This forbids a trailing comma at the end without any extra code.</p><p>The second is deciding the optional <code>[ elements ]</code>. Either by the FIRST set of <code>element</code> (a digit, <code>-</code>, or <code>[</code>), or the other way around: if the next character is <code>]</code>, the list is empty.</p><p>A good parser points to <b>where</b> it failed: the position of the first character no rule accepts. The Scanner methods already do this, as long as you call them at the right time.</p>",
+   "hints": [
+    "In <code>list()</code>: after <code>[</code>, <code>if (!s.check(']'))</code> read the elements; finally, <code>s.expect(']')</code>.",
+    "<code>element()</code> chooses by the next character: <code>[</code> leads to <code>list()</code>; <code>-</code> or a digit leads to <code>integer()</code>; anything else is an error right there.",
+    "In <code>[1,,2]</code> the error is at position 3 (the second comma), where <code>element</code> expected an integer or a list."
+   ],
+   "sample": "[1,[2,[]],-3]",
+   "starter": "let s: Scanner;\n\n// a list holds numbers or other lists\ntype List = (number | List)[];\n\nfunction parse(src: string): List {\n  s = new Scanner(src);\n  const v = list();\n  s.expectEnd();\n  return v;\n}\n\nfunction list(): List {\n  s.expect('[');\n  const items: List = [];\n  // TODO: [ elements ]\n  s.expect(']');\n  return items;\n}\n\nfunction element(): number | List {\n  // TODO: integer | list\n}\n\nfunction integer(): number {\n  const start = s.pos;\n  s.match('-');\n  s.expect(/[0-9]/, 'a digit');\n  while (s.check(/[0-9]/)) s.next();\n  return Number(s.src.slice(start, s.pos));\n}\n",
+   "solution": "let s: Scanner;\n\n// a list holds numbers or other lists\ntype List = (number | List)[];\n\nfunction parse(src: string): List {\n  s = new Scanner(src);\n  const v = list();\n  s.expectEnd();\n  return v;\n}\n\nfunction list(): List {\n  s.expect('[');\n  const items: List = [];\n  if (!s.check(']')) {\n    items.push(element());\n    while (s.match(',')) items.push(element());\n  }\n  s.expect(']');\n  return items;\n}\n\nfunction element(): number | List {\n  if (s.check('[')) return list();\n  if (s.check(/[-0-9]/)) return integer();\n  s.error('expected an integer or a list');\n}\n\nfunction integer(): number {\n  const start = s.pos;\n  s.match('-');\n  s.expect(/[0-9]/, 'a digit');\n  while (s.check(/[0-9]/)) s.next();\n  return Number(s.src.slice(start, s.pos));\n}\n",
+   "tests": [
+    {
+     "in": "[]",
+     "out": [],
+     "outShort": "[]",
+     "outPretty": "[]"
+    },
+    {
+     "in": "[7]",
+     "out": [
+      7
+     ],
+     "outShort": "[7]",
+     "outPretty": "[7]"
+    },
+    {
+     "in": "[1,2,3]",
+     "out": [
+      1,
+      2,
+      3
+     ],
+     "outShort": "[1, 2, 3]",
+     "outPretty": "[1, 2, 3]"
+    },
+    {
+     "in": "[12,-345]",
+     "out": [
+      12,
+      -345
+     ],
+     "outShort": "[12, -345]",
+     "outPretty": "[12, -345]"
+    },
+    {
+     "in": "[1,[2,[3,[]]],-4]",
+     "out": [
+      1,
+      [
+       2,
+       [
+        3,
+        []
+       ]
+      ],
+      -4
+     ],
+     "outShort": "[1, [2, [3, []]], -4]",
+     "outPretty": "[1, [2, [3, []]], -4]"
+    },
+    {
+     "in": "[[],[[]]]",
+     "out": [
+      [],
+      [
+       []
+      ]
+     ],
+     "outShort": "[[], [[]]]",
+     "outPretty": "[[], [[]]]"
+    },
+    {
+     "in": "[[[[]]]]",
+     "out": [
+      [
+       [
+        []
+       ]
+      ]
+     ],
+     "outShort": "[[[[]]]]",
+     "outPretty": "[[[[]]]]"
+    },
+    {
+     "in": "[1,2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "[1,,2]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[1,]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[,1]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[1 2]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[1]]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[-]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[[1]",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "[1[2]]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[1-2]",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Trailing commas are a design decision for each language: JSON forbids them; JavaScript, Go, and Rust allow them. In the grammar, the difference between the two choices is a single line."
+  },
+  {
+   "id": "comandos",
+   "mod": 1,
+   "title": "Left factoring",
+   "concept": "alternatives with the same prefix",
+   "tags": [
+    "left factoring",
+    "LL(1)"
+   ],
+   "summary": "Three alternatives that start the same way. Looking one character ahead isn't enough to choose; the way out is to <b>factor out</b> the common prefix.",
+   "grammar": "command = name \"=\" integer\n        | name \"(\" [ integer { \",\" integer } ] \")\"\n        | name ;\nname    = letter { letter | digit } ;\ninteger = digit { digit } ;\nletter  = \"a\"..\"z\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "An object describing the command:<br><code>x=10</code> → <code>{ kind: \"assign\", name: \"x\", value: 10 }</code><br><code>f(1,2)</code> → <code>{ kind: \"call\", name: \"f\", args: [1, 2] }</code><br><code>x</code> → <code>{ kind: \"ref\", name: \"x\" }</code>",
+   "theory": "<p>All three alternatives of <code>command</code> start with <code>name</code>. Their FIRST sets collide: peeking at the next character (a letter) doesn't tell you which path to take. Written this way, the grammar is <b>not LL(1)</b>.</p><p>The classic technique is <b>left factoring</b>: recognize the common prefix once, and only then decide based on what comes next.</p><pre class=\"ebnf\">command = name ( \"=\" integer\n               | \"(\" [ args ] \")\"\n               | (* nothing *) ) ;</pre><p>The language is the same; only the shape of the grammar changed. The empty alternative (ε) is chosen when the next character is neither <code>=</code> nor <code>(</code>.</p>",
+   "hints": [
+    "Read the name first: <code>const n = name()</code>. Then decide with <code>s.match('=')</code>, <code>s.match('(')</code>, or neither.",
+    "For the arguments, use the same idiom as lists: <code>if (!s.check(')'))</code> read an integer and then <code>while (s.match(','))</code>.",
+    "In <code>f(1)x</code>, it is <code>expectEnd()</code> that rejects it, at position 4."
+   ],
+   "sample": "sum(1,2,3)",
+   "starter": "let s: Scanner;\n\ntype Command =\n  | { kind: 'assign'; name: string; value: number }\n  | { kind: 'call'; name: string; args: number[] }\n  | { kind: 'ref'; name: string };\n\nfunction parse(src: string): Command {\n  s = new Scanner(src);\n  const c = command();\n  s.expectEnd();\n  return c;\n}\n\nfunction command(): Command {\n  const n = name();\n  // TODO: decide based on what comes after the name\n  return { kind: 'ref', name: n };\n}\n\nfunction name(): string {\n  return s.expect(/[a-z][a-z0-9]*/, 'a name');\n}\n\nfunction integer(): number {\n  return Number(s.expect(/[0-9]+/, 'an integer'));\n}\n",
+   "solution": "let s: Scanner;\n\ntype Command =\n  | { kind: 'assign'; name: string; value: number }\n  | { kind: 'call'; name: string; args: number[] }\n  | { kind: 'ref'; name: string };\n\nfunction parse(src: string): Command {\n  s = new Scanner(src);\n  const c = command();\n  s.expectEnd();\n  return c;\n}\n\nfunction command(): Command {\n  const n = name();                       // common prefix, read once\n  if (s.match('=')) {\n    return { kind: 'assign', name: n, value: integer() };\n  }\n  if (s.match('(')) {\n    const args: number[] = [];\n    if (!s.check(')')) {\n      args.push(integer());\n      while (s.match(',')) args.push(integer());\n    }\n    s.expect(')');\n    return { kind: 'call', name: n, args };\n  }\n  return { kind: 'ref', name: n };        // the empty alternative\n}\n\nfunction name(): string {\n  return s.expect(/[a-z][a-z0-9]*/, 'a name');\n}\n\nfunction integer(): number {\n  return Number(s.expect(/[0-9]+/, 'an integer'));\n}\n",
+   "tests": [
+    {
+     "in": "x=10",
+     "out": {
+      "kind": "assign",
+      "name": "x",
+      "value": 10
+     },
+     "outShort": "{ kind: \"assign\", name: \"x\", value: 10 }",
+     "outPretty": "{ kind: \"assign\", name: \"x\", value: 10 }"
+    },
+    {
+     "in": "total=0",
+     "out": {
+      "kind": "assign",
+      "name": "total",
+      "value": 0
+     },
+     "outShort": "{ kind: \"assign\", name: \"total\", value: 0 }",
+     "outPretty": "{ kind: \"assign\", name: \"total\", value: 0 }"
+    },
+    {
+     "in": "sum(1,2)",
+     "out": {
+      "kind": "call",
+      "name": "sum",
+      "args": [
+       1,
+       2
+      ]
+     },
+     "outShort": "{ kind: \"call\", name: \"sum\", args: [1, 2] }",
+     "outPretty": "{ kind: \"call\", name: \"sum\", args: [1, 2] }"
+    },
+    {
+     "in": "f()",
+     "out": {
+      "kind": "call",
+      "name": "f",
+      "args": []
+     },
+     "outShort": "{ kind: \"call\", name: \"f\", args: [] }",
+     "outPretty": "{ kind: \"call\", name: \"f\", args: [] }"
+    },
+    {
+     "in": "ab1(7)",
+     "out": {
+      "kind": "call",
+      "name": "ab1",
+      "args": [
+       7
+      ]
+     },
+     "outShort": "{ kind: \"call\", name: \"ab1\", args: [7] }",
+     "outPretty": "{ kind: \"call\", name: \"ab1\", args: [7] }"
+    },
+    {
+     "in": "y",
+     "out": {
+      "kind": "ref",
+      "name": "y"
+     },
+     "outShort": "{ kind: \"ref\", name: \"y\" }",
+     "outPretty": "{ kind: \"ref\", name: \"y\" }"
+    },
+    {
+     "in": "v2",
+     "out": {
+      "kind": "ref",
+      "name": "v2"
+     },
+     "outShort": "{ kind: \"ref\", name: \"v2\" }",
+     "outPretty": "{ kind: \"ref\", name: \"v2\" }"
+    },
+    {
+     "in": "x=",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "=1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "f(1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x==1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(1)x",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "X=1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "f(,)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,2",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "f(a)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "x=y",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f()()",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x=1=2",
+     "reject": true,
+     "pos": 3
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Statements that begin with a name are the classic case. In C, Go, or JavaScript, only after reading <code>x</code> does the parser discover whether an assignment, a call, or just an expression follows."
+  },
+  {
+   "id": "subtracao",
+   "mod": 2,
+   "title": "Left recursion",
+   "concept": "replacing recursion with a loop",
+   "tags": [
+    "left recursion",
+    "associativity"
+   ],
+   "summary": "This grammar is valid, but it cannot be translated literally: <code>expr</code> starts by calling <code>expr</code>. Rewrite it without losing left-associativity.",
+   "grammar": "(* watch out: left-recursive! *)\nexpr  = expr \"-\" num\n      | expr \"+\" num\n      | num ;\nnum   = digit { digit } ;\ndigit = \"0\"..\"9\" ;",
+   "returns": "The value of the expression. Subtraction is left-associative: <code>10-3-2</code> is <code>(10-3)-2</code> = <code>5</code>, not <code>9</code>.",
+   "theory": "<p>Translating <code>expr = expr \"-\" num</code> literally gives a function whose very first action is calling itself without consuming anything: infinite recursion. The starter code does exactly that. Run the tests and watch the app's detector point out the problem.</p><p>Read the grammar another way: it describes <i>a num followed by zero or more operator-num pairs</i>.</p><pre class=\"ebnf\">expr = num { ( \"+\" | \"-\" ) num } ;</pre><p>In code, a loop that <b>accumulates from left to right</b>, which guarantees <code>(10-3)-2</code>.</p><p>Watch out for the tempting rewrite <code>expr = num \"-\" expr</code>. It doesn't loop forever, but it associates to the <b>right</b> and computes <code>10-(3-2) = 9</code>.</p>",
+   "hints": [
+    "Start with <code>let v = num();</code> and then <code>while</code> the next character is <code>+</code> or <code>-</code>.",
+    "Inside the loop: <code>const op = s.next(); const right = num(); v = op === '+' ? v + right : v - right;</code>",
+    "If a test gives 9 instead of 5, your version is associating to the right."
+   ],
+   "sample": "10-3-2",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\n// Literal translation of the grammar. Run the tests (Ctrl or ⌘ + Enter)\n// to see what happens, then rewrite expr().\nfunction expr(): number {\n  const left = expr();           // expr \"-\" num | expr \"+\" num\n  const op = s.expect(/[-+]/, 'an operator');\n  const right = num();\n  return op === '+' ? left + right : left - right;\n}\n\nfunction num(): number {\n  return Number(s.expect(/[0-9]+/, 'a number'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\n// expr = num { (\"+\" | \"-\") num }\nfunction expr(): number {\n  let v = num();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const right = num();\n    v = op === '+' ? v + right : v - right;\n  }\n  return v;\n}\n\nfunction num(): number {\n  return Number(s.expect(/[0-9]+/, 'a number'));\n}\n",
+   "tests": [
+    {
+     "in": "7",
+     "out": 7,
+     "outShort": "7",
+     "outPretty": "7"
+    },
+    {
+     "in": "10-3",
+     "out": 7,
+     "outShort": "7",
+     "outPretty": "7"
+    },
+    {
+     "in": "10-3-2",
+     "out": 5,
+     "outShort": "5",
+     "outPretty": "5"
+    },
+    {
+     "in": "1+2-3+4",
+     "out": 4,
+     "outShort": "4",
+     "outPretty": "4"
+    },
+    {
+     "in": "100-1-1-1",
+     "out": 97,
+     "outShort": "97",
+     "outPretty": "97"
+    },
+    {
+     "in": "8-4-2-1",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "5-10",
+     "out": -5,
+     "outShort": "-5",
+     "outPretty": "-5"
+    },
+    {
+     "in": "0-5-5",
+     "out": -10,
+     "outShort": "-10",
+     "outPretty": "-10"
+    },
+    {
+     "in": "1-",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1+",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "-1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1--2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1+-2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 - 2",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 2,
+   "mundo": "LR-family parser generators, like Yacc and Bison, handle left recursion with no trouble — and even prefer it. For top-down parsers it is fatal. It is one of the practical differences between the two families.",
+   "links": [
+    [
+     "Crafting Interpreters: Parsing Expressions",
+     "https://craftinginterpreters.com/parsing-expressions.html",
+     "Bob Nystrom builds this same ladder of rules, step by step."
+    ]
+   ]
+  },
+  {
+   "id": "precedencia",
+   "mod": 2,
+   "title": "Precedence",
+   "concept": "one level per rule",
+   "tags": [
+    "precedence",
+    "levels"
+   ],
+   "summary": "Multiplication before addition. In recursive descent, each precedence level gets its own rule; the lower down in the grammar, the tighter the operator binds.",
+   "grammar": "expr   = term { ( \"+\" | \"-\" ) term } ;\nterm   = factor { ( \"*\" | \"/\" ) factor } ;\nfactor = number | \"(\" expr \")\" ;\nnumber = digit { digit } ;\ndigit  = \"0\"..\"9\" ;",
+   "returns": "The value of the expression, as a <code>number</code>. <code>2+3*4</code> → <code>14</code>; <code>(2+3)*4</code> → <code>20</code>.",
+   "theory": "<p>Why does <code>2+3*4</code> evaluate to 14? Because <code>expr</code> only sees <i>terms</i>, and all of <code>3*4</code> is a single term: by the time <code>expr</code> gets control back, the multiplication has already been evaluated down below. Precedence lives <b>in the shape of the grammar</b>, not in a table.</p><p>Parentheses close the cycle: <code>factor</code> can be a whole <code>expr</code>, so recursion goes back to the top. That is indirect recursion, and it is safe because <code>(</code> is consumed before recursing.</p>",
+   "hints": [
+    "<code>term()</code> has the same shape as <code>expr()</code>, just with <code>*</code> and <code>/</code>, calling <code>factor()</code>.",
+    "<code>factor()</code>: <code>if (s.match('('))</code> read <code>expr()</code> and then <code>s.expect(')')</code>; otherwise, <code>number()</code>.",
+    "In the Try It tab, compare the tree of <code>2+3*4</code> with that of <code>2*3+4</code>."
+   ],
+   "sample": "1+2*(3-1)/4",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\nfunction expr(): number {\n  let v = term();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const r = term();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  // TODO: factor { (\"*\" | \"/\") factor }\n  return factor();\n}\n\nfunction factor(): number {\n  // TODO: number | \"(\" expr \")\"\n  return number();\n}\n\nfunction number(): number {\n  return Number(s.expect(/[0-9]+/, 'a number'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.expectEnd();\n  return v;\n}\n\nfunction expr(): number {\n  let v = term();\n  while (s.check(/[-+]/)) {\n    const op = s.next();\n    const r = term();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  let v = factor();\n  while (s.check(/[*\\/]/)) {\n    const op = s.next();\n    const r = factor();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction factor(): number {\n  if (s.match('(')) {\n    const v = expr();\n    s.expect(')');\n    return v;\n  }\n  return number();\n}\n\nfunction number(): number {\n  return Number(s.expect(/[0-9]+/, 'a number'));\n}\n",
+   "tests": [
+    {
+     "in": "42",
+     "out": 42,
+     "outShort": "42",
+     "outPretty": "42"
+    },
+    {
+     "in": "2+3*4",
+     "out": 14,
+     "outShort": "14",
+     "outPretty": "14"
+    },
+    {
+     "in": "(2+3)*4",
+     "out": 20,
+     "outShort": "20",
+     "outPretty": "20"
+    },
+    {
+     "in": "8/4/2",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "2*3+4*5",
+     "out": 26,
+     "outShort": "26",
+     "outPretty": "26"
+    },
+    {
+     "in": "((7))",
+     "out": 7,
+     "outShort": "7",
+     "outPretty": "7"
+    },
+    {
+     "in": "10-2*3-1",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "1+2*(3-1)/4",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "7/2",
+     "out": 3.5,
+     "outShort": "3.5",
+     "outPretty": "3.5"
+    },
+    {
+     "in": "2*(3+(4-1))*2",
+     "out": 24,
+     "outShort": "24",
+     "outPretty": "24"
+    },
+    {
+     "in": "2*3*4",
+     "out": 24,
+     "outShort": "24",
+     "outPretty": "24"
+    },
+    {
+     "in": "(1+2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1+*2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2(3)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1+2)",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "*",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1/",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1+2)(3)",
+     "reject": true,
+     "pos": 5
+    }
+   ],
+   "nivel": 2,
+   "mundo": "The official C grammar is written this way, one rule per level, with more than ten levels. It works, but every number passes through every function on the ladder before being recognized. The Pratt parser exercise shows the alternative."
+  },
+  {
+   "id": "potencia",
+   "mod": 2,
+   "title": "Right-associativity",
+   "concept": "exponentiation, unary minus, and whitespace",
+   "tags": [
+    "right-associativity",
+    "whitespace"
+   ],
+   "summary": "Exponentiation is right-associative (<code>2^3^2</code> = <code>2^9</code>), unary minus binds looser than <code>^</code>, and whitespace may now appear between symbols.",
+   "grammar": "(* whitespace may appear between any symbols *)\nexpr    = term { ( \"+\" | \"-\" ) term } ;\nterm    = unary { ( \"*\" | \"/\" ) unary } ;\nunary   = \"-\" unary | power ;\npower   = primary [ \"^\" unary ] ;\nprimary = number | \"(\" expr \")\" ;\nnumber  = digit { digit } [ \".\" digit { digit } ] ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The value, as a <code>number</code>. <code>2^3^2</code> → <code>512</code>; <code>-2^2</code> → <code>-4</code>; <code>2^-1</code> → <code>0.5</code>.",
+   "theory": "<p>Left-associativity became a loop; <b>right-associativity</b> becomes recursion. In <code>power = primary [ \"^\" unary ]</code>, the right-hand side returns to the chain that leads to <code>power</code>, so <code>2^3^2</code> nests as <code>2^(3^2)</code>.</p><p>The exponent is a <code>unary</code>, not a <code>primary</code>: that allows <code>2^-1</code>. And because <code>unary</code> sits <i>above</i> <code>power</code>, <code>-2^2</code> is <code>-(2^2)</code>, just like in math.</p><p>About whitespace: the cleanest technique is a <b>token</b> helper that skips spaces before matching each symbol, instead of scattering <code>skipWs()</code> throughout the code. Whitespace <i>inside</i> a number (<code>1 2</code>) remains forbidden.</p>",
+   "hints": [
+    "The starter code already has <code>tok(p)</code>: it skips whitespace and tries to match <code>p</code>. Use it instead of <code>s.match()</code>.",
+    "<code>unary()</code>: <code>if (tok('-')) return -unary();</code> otherwise <code>return power();</code>.",
+    "<code>power()</code>: read the base; <code>if (tok('^')) return base ** unary();</code>. Recursion takes care of right-associativity."
+   ],
+   "sample": "-2^3^2 + (1.5 * 4)",
+   "starter": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// Skips whitespace and tries to match p. Use instead of s.match().\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\nfunction expr(): number {\n  let v = term(), op;\n  while ((op = tok(/[-+]/))) {\n    const r = term();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  let v = unary(), op;\n  while ((op = tok(/[*\\/]/))) {\n    const r = unary();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unary(): number {\n  // TODO: \"-\" unary | power\n  return power();\n}\n\nfunction power(): number {\n  // TODO: primary [ \"^\" unary ]\n  return primary();\n}\n\nfunction primary(): number {\n  if (tok('(')) {\n    const v = expr();\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  s.skipWs();\n  return Number(s.expect(/[0-9]+(\\.[0-9]+)?/, 'a number'));\n}\n",
+   "solution": "let s: Scanner;\n\nfunction parse(src: string): number {\n  s = new Scanner(src);\n  const v = expr();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\nfunction expr(): number {\n  let v = term(), op;\n  while ((op = tok(/[-+]/))) {\n    const r = term();\n    v = op === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  let v = unary(), op;\n  while ((op = tok(/[*\\/]/))) {\n    const r = unary();\n    v = op === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unary(): number {\n  if (tok('-')) return -unary();\n  return power();\n}\n\nfunction power(): number {\n  const base = primary();\n  if (tok('^')) return base ** unary();   // recursion: right-associative\n  return base;\n}\n\nfunction primary(): number {\n  if (tok('(')) {\n    const v = expr();\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  s.skipWs();\n  return Number(s.expect(/[0-9]+(\\.[0-9]+)?/, 'a number'));\n}\n",
+   "tests": [
+    {
+     "in": "2^3^2",
+     "out": 512,
+     "outShort": "512",
+     "outPretty": "512"
+    },
+    {
+     "in": "-2^2",
+     "out": -4,
+     "outShort": "-4",
+     "outPretty": "-4"
+    },
+    {
+     "in": "(-2)^2",
+     "out": 4,
+     "outShort": "4",
+     "outPretty": "4"
+    },
+    {
+     "in": "2^-1",
+     "out": 0.5,
+     "outShort": "0.5",
+     "outPretty": "0.5"
+    },
+    {
+     "in": "--3",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": " 1 + 2 * 3 ",
+     "out": 7,
+     "outShort": "7",
+     "outPretty": "7"
+    },
+    {
+     "in": "2 ^ 3 ^ 0",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "-(1+2)*3",
+     "out": -9,
+     "outShort": "-9",
+     "outPretty": "-9"
+    },
+    {
+     "in": "4^0.5",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "1.5 * 2",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "2*-3",
+     "out": -6,
+     "outShort": "-6",
+     "outPretty": "-6"
+    },
+    {
+     "in": "10 / 4",
+     "out": 2.5,
+     "outShort": "2.5",
+     "outPretty": "2.5"
+    },
+    {
+     "in": "2^3^2^0",
+     "out": 8,
+     "outShort": "8",
+     "outPretty": "8"
+    },
+    {
+     "in": "(2^3)^2",
+     "out": 64,
+     "outShort": "64",
+     "outPretty": "64"
+    },
+    {
+     "in": "-2^-2",
+     "out": -0.25,
+     "outShort": "-0.25",
+     "outPretty": "-0.25"
+    },
+    {
+     "in": "8 - 2 - 1",
+     "out": 5,
+     "outShort": "5",
+     "outPretty": "5"
+    },
+    {
+     "in": "2^",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "2^^3",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "- ",
+     "reject": true
+    },
+    {
+     "in": "1.+2",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "( 1 + 2",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "2 ^",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 +* 2",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "In Python, <code>-2 ** 2</code> is <code>-4</code>, thanks to the same grammar construction as this exercise. JavaScript chose to forbid it: <code>-2 ** 2</code> is a syntax error, and you have to write the parentheses."
+  },
+  {
+   "id": "operadores",
+   "mod": 2,
+   "title": "Precedence table",
+   "concept": "Pratt parser",
+   "tags": [
+    "Pratt",
+    "non-associative"
+   ],
+   "summary": "Seven levels of precedence, two-character operators, a right-associative ternary, and <b>non-associative</b> comparisons. One function per level works, but there is a more compact way.",
+   "grammar": "(* spaces may appear between any symbols *)\nexpr       = or [ \"?\" expr \":\" expr ] ;\nor         = and { \"||\" and } ;\nand        = equality { \"&&\" equality } ;\nequality   = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison = sum [ ( \"<=\" | \">=\" | \"<\" | \">\" ) sum ] ;\nsum        = product { ( \"+\" | \"-\" ) product } ;\nproduct    = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary      = ( \"!\" | \"-\" ) unary | primary ;\nprimary    = number | \"true\" | \"false\" | \"(\" expr \")\" ;\nnumber     = digit { digit } ;\ndigit      = \"0\"..\"9\" ;",
+   "returns": "The value (<code>number</code> or <code>boolean</code>) with JavaScript semantics, except that <code>==</code> behaves like <code>===</code> and <code>!=</code> like <code>!==</code>. <code>1 &lt; 2 &lt; 3</code> must be <b>rejected</b>: the <code>comparison</code> rule accepts at most one operator.",
+   "theory": "<p>One function per level produces seven nearly identical functions. A <b>Pratt parser</b> (or <i>precedence climbing</i>) replaces all of them with a single function driven by a <i>binding power</i> table:</p><pre class=\"src\">function expr(minBp: number): Value {\n  let left = prefix();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const right = expr(BP[op] + 1);   // +1: left-associative\n    left = apply(op, left, right);\n  }\n  return left;\n}</pre><p>Right-associativity means calling <code>expr(BP[op])</code> without the <code>+1</code>. And non-associative comparisons? After applying a comparison, if the next operator in the same loop is also a comparison, report an error.</p><p>When matching operators, try two-character ones first (<code>&lt;=</code> before <code>&lt;</code>): that is the <b>longest match</b> rule.</p>",
+   "hints": [
+    "The <code>OP</code> RegExp in the starter code already lists the longer operators first. <code>s.check(OP)</code> returns the operator without consuming it.",
+    "The ternary is a special infix operator: when you see <code>?</code>, read <code>expr(0)</code>, expect <code>:</code>, and read the final branch with <code>expr(BP['?'])</code>, without <code>+1</code>.",
+    "Prefixes: <code>!</code> and <code>-</code> read their operand with <code>expr(8)</code>, which binds tighter than every infix operator and therefore doesn't swallow any of them."
+   ],
+   "sample": "1 + 2 * 3 == 7 ? -4 : 0",
+   "starter": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power of each infix operator: higher = binds tighter\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // the operator, without consuming (or null)\n}\n\nfunction expr(minBp: number): Value {\n  let left = prefix();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternary \"?\" (read expr(0), expect \":\", read the final branch)\n    // TODO: non-associative comparison\n    const right = expr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction prefix(): Value {\n  s.skipWs();\n  // TODO: unary \"!\" and \"-\", \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "solution": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction expr(minBp: number): Value {\n  let left = prefix();\n  let lastWasCmp = false;\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const yes = expr(0);\n      s.skipWs();\n      s.expect(':');\n      const no = expr(BP['?']);          // no +1: right-associative\n      left = left ? yes : no;\n      continue;\n    }\n    if (CMP.has(op) && lastWasCmp) s.error('comparisons are non-associative: use parentheses', pos);\n    lastWasCmp = CMP.has(op);\n    const right = expr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction prefix(): Value {\n  s.skipWs();\n  if (s.match('!')) return !expr(8);\n  if (s.match('-')) return -expr(8);\n  if (s.match('(')) {\n    const v = expr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2 * 3 == 7",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "1 < 2 && 2 < 3",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "true || true && false",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "10 % 4 * 2",
+     "out": 4,
+     "outShort": "4",
+     "outPretty": "4"
+    },
+    {
+     "in": "3 - 1 - 1",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "-(3 - 5) >= 2",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "!true || 1 > 0",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "!!false",
+     "out": false,
+     "outShort": "false",
+     "outPretty": "false"
+    },
+    {
+     "in": "1 == 1 == true",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "1 <= 1 && !(2 >= 3)",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "2 > 1 ? 10 : 20",
+     "out": 10,
+     "outShort": "10",
+     "outPretty": "10"
+    },
+    {
+     "in": "false ? 1 : false ? 2 : 3",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "true ? false ? 1 : 2 : 3",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "1 != 2",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "(1 + 2) * 3 % 5",
+     "out": 4,
+     "outShort": "4",
+     "outPretty": "4"
+    },
+    {
+     "in": "8 / 2 / 2",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "true ? 1 : false ? 2 : 3",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "1 < 2 == true",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "2 == 2 > 1",
+     "out": false,
+     "outShort": "false",
+     "outPretty": "false"
+    },
+    {
+     "in": "1 == true",
+     "out": false,
+     "outShort": "false",
+     "outPretty": "false"
+    },
+    {
+     "in": "0 != false",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "(1 < 2) < 3",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "7 % 4 % 2",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "2 - -2",
+     "out": 4,
+     "outShort": "4",
+     "outPretty": "4"
+    },
+    {
+     "in": "!(1 > 2) && !false",
+     "out": true,
+     "outShort": "true",
+     "outPretty": "true"
+    },
+    {
+     "in": "1 < 2 < 3",
+     "reject": true
+    },
+    {
+     "in": "1 >= 2 > 3",
+     "reject": true
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "? 1 : 2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "true ? 1",
+     "reject": true,
+     "pos": 8
+    },
+    {
+     "in": "true ? 1 2",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "1 = 1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 <> 2",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "&& true",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "This is the technique hand-written parsers use for binary expressions. Clang, the Go compiler, and the TypeScript compiler all have a loop like this, driven by a precedence table.",
+   "links": [
+    [
+     "Pratt Parsers: Expression Parsing Made Easy",
+     "https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/",
+     "Bob Nystrom's post that popularized the technique."
+    ],
+    [
+     "Simple but Powerful Pratt Parsing",
+     "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+     "Alex Kladov (rust-analyzer) explains binding power on both sides of an operator."
+    ]
+   ]
+  },
+  {
+   "id": "posfixo",
+   "mod": 2,
+   "title": "Postfix chains",
+   "concept": "access, index, and call in a loop",
+   "tags": [
+    "postfix",
+    "left-associative"
+   ],
+   "summary": "A value can be followed by <code>.name</code>, <code>[index]</code>, and <code>(arguments)</code>, in any order and as many times as needed: <code>a.b[0](x).c</code>. Build the tree for this chain, nesting to the left.",
+   "grammar": "(* the natural form would be left-recursive: postfix = postfix \".\" name | ... *)\nexpr    = unary ;\nunary   = ( \"-\" | \"!\" ) unary | postfix ;\npostfix = primary { \".\" name | \"[\" expr \"]\" | \"(\" [ args ] \")\" } ;\nargs    = expr { \",\" expr } ;\nprimary = name | number | \"(\" expr \")\" ;\nname    = letter { letter | digit } ;\nnumber  = digit { digit } ;\nletter  = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "A tree where each node is a small object:<pre class=\"src\">a        → { id: \"a\" }\n42       → { num: 42 }\na.b      → { member: \"b\", of: A }\na[i]     → { index: I, of: A }\nf(x, y)  → { call: F, args: [X, Y] }\n-a, !a   → { op: \"-\", arg: A }</pre>The <code>of</code> (or <code>call</code>) field holds whatever came <b>before</b> the suffix. Thus, <code>a.b.c</code> is <code>{ member: \"c\", of: { member: \"b\", of: { id: \"a\" } } }</code>.",
+   "theory": "<p>You have seen this problem before. The most natural grammar for <code>a.b.c</code> says a postfix expression is <i>a postfix expression</i> followed by <code>.name</code>: left recursion, just like subtraction. The cure is the same: read the first <code>primary</code> and then run a <b>loop</b> that, on each iteration, wraps what has been read so far in a new node.</p><pre class=\"src\">let node = primary();\nfor (;;) {\n  if (s.match('.')) node = { member: name(), of: node };\n  else if (/* \"[\" or \"(\" */) { /* ... */ }\n  else return node;\n}</pre><p>The accumulated node becomes a <b>child</b> of the new one. That is what makes <code>a.b.c</code> mean <code>(a.b).c</code>: left-associativity comes for free from the loop.</p><p>Notice the precedence too. <code>unary</code> calls <code>postfix</code>, so suffixes bind tighter than prefixes: <code>-a.b</code> is <code>-(a.b)</code>, and <code>!f(x)</code> negates the result of the call. For the opposite, use parentheses: <code>(-a).b</code>.</p><p>Inside <code>[ ]</code> and <code>( )</code> the grammar goes back to <code>expr</code> at the top. That is indirect recursion, and it is safe because the <code>[</code> or <code>(</code> has already been consumed.</p>",
+   "hints": [
+    "A <code>for (;;)</code> with an <code>if</code> for each suffix and an <code>else return node</code> at the end: the loop only stops when the next character doesn't start any suffix.",
+    "On each iteration, the old node goes inside the new one: <code>node = { index: i, of: node }</code> and <code>node = { call: node, args }</code>.",
+    "Arguments are a separated list: <code>if (!s.check(')'))</code> read one <code>expr()</code> and then <code>while (s.match(','))</code>. In <code>a[]</code>, it's <code>expr()</code> itself that rejects, at position 2."
+   ],
+   "sample": "users[0].name(x,-y).length",
+   "starter": "let s: Scanner;\n\n// each node in the tree is one of these objects\ntype Node =\n  | { id: string }\n  | { num: number }\n  | { member: string; of: Node }\n  | { index: Node; of: Node }\n  | { call: Node; args: Node[] }\n  | { op: string; arg: Node };\n\nfunction parse(src: string): Node {\n  s = new Scanner(src);\n  const e = expr();\n  s.expectEnd();\n  return e;\n}\n\nfunction expr(): Node {\n  return unary();\n}\n\nfunction unary(): Node {\n  const op = s.match(/[-!]/);\n  if (op) return { op, arg: unary() };\n  return postfix();\n}\n\nfunction postfix(): Node {\n  let node = primary();\n  // For now only the first \".name\" is read.\n  // TODO: turn into a loop and add \"[\" expr \"]\" and \"(\" [ args ] \")\".\n  if (s.match('.')) node = { member: name(), of: node };\n  return node;\n}\n\nfunction primary(): Node {\n  if (s.match('(')) {\n    const e = expr();\n    s.expect(')');\n    return e;\n  }\n  if (s.check(/[0-9]/)) return { num: Number(s.expect(/[0-9]+/, 'a number')) };\n  return { id: name() };\n}\n\nfunction name(): string {\n  return s.expect(/[A-Za-z_][A-Za-z0-9_]*/, 'a name');\n}\n",
+   "solution": "let s: Scanner;\n\n// each node in the tree is one of these objects\ntype Node =\n  | { id: string }\n  | { num: number }\n  | { member: string; of: Node }\n  | { index: Node; of: Node }\n  | { call: Node; args: Node[] }\n  | { op: string; arg: Node };\n\nfunction parse(src: string): Node {\n  s = new Scanner(src);\n  const e = expr();\n  s.expectEnd();\n  return e;\n}\n\nfunction expr(): Node {\n  return unary();\n}\n\nfunction unary(): Node {\n  const op = s.match(/[-!]/);\n  if (op) return { op, arg: unary() };\n  return postfix();\n}\n\n// postfix = primary { \".\" name | \"[\" expr \"]\" | \"(\" [ args ] \")\" }\nfunction postfix(): Node {\n  let node = primary();\n  for (;;) {\n    if (s.match('.')) {\n      node = { member: name(), of: node };          // the old node becomes a child of the new one\n    } else if (s.match('[')) {\n      const i = expr();\n      s.expect(']');\n      node = { index: i, of: node };\n    } else if (s.match('(')) {\n      const args: Node[] = [];\n      if (!s.check(')')) {\n        args.push(expr());\n        while (s.match(',')) args.push(expr());\n      }\n      s.expect(')');\n      node = { call: node, args };\n    } else {\n      return node;                                  // no suffix: the chain is over\n    }\n  }\n}\n\nfunction primary(): Node {\n  if (s.match('(')) {\n    const e = expr();\n    s.expect(')');\n    return e;\n  }\n  if (s.check(/[0-9]/)) return { num: Number(s.expect(/[0-9]+/, 'a number')) };\n  return { id: name() };\n}\n\nfunction name(): string {\n  return s.expect(/[A-Za-z_][A-Za-z0-9_]*/, 'a name');\n}\n",
+   "tests": [
+    {
+     "in": "a",
+     "out": {
+      "id": "a"
+     },
+     "outShort": "{ id: \"a\" }",
+     "outPretty": "{ id: \"a\" }"
+    },
+    {
+     "in": "42",
+     "out": {
+      "num": 42
+     },
+     "outShort": "{ num: 42 }",
+     "outPretty": "{ num: 42 }"
+    },
+    {
+     "in": "a.b",
+     "out": {
+      "member": "b",
+      "of": {
+       "id": "a"
+      }
+     },
+     "outShort": "{ member: \"b\", of: { id: \"a\" } }",
+     "outPretty": "{ member: \"b\", of: { id: \"a\" } }"
+    },
+    {
+     "in": "-a.b",
+     "out": {
+      "op": "-",
+      "arg": {
+       "member": "b",
+       "of": {
+        "id": "a"
+       }
+      }
+     },
+     "outShort": "{ op: \"-\", arg: { member: \"b\", of: { id: \"a\" } } }",
+     "outPretty": "{ op: \"-\", arg: { member: \"b\", of: { id: \"a\" } } }"
+    },
+    {
+     "in": "a.b.c",
+     "out": {
+      "member": "c",
+      "of": {
+       "member": "b",
+       "of": {
+        "id": "a"
+       }
+      }
+     },
+     "outShort": "{ member: \"c\", of: { member: \"b\", of: { id: \"a\" } } }",
+     "outPretty": "{ member: \"c\", of: { member: \"b\", of: { id: \"a\" } } }"
+    },
+    {
+     "in": "m[0]",
+     "out": {
+      "index": {
+       "num": 0
+      },
+      "of": {
+       "id": "m"
+      }
+     },
+     "outShort": "{ index: { num: 0 }, of: { id: \"m\" } }",
+     "outPretty": "{ index: { num: 0 }, of: { id: \"m\" } }"
+    },
+    {
+     "in": "m[0][1]",
+     "out": {
+      "index": {
+       "num": 1
+      },
+      "of": {
+       "index": {
+        "num": 0
+       },
+       "of": {
+        "id": "m"
+       }
+      }
+     },
+     "outShort": "{ index: { num: 1 }, of: { index: { num: 0 }, of: { id: \"m\" } } }",
+     "outPretty": "{\n  index: { num: 1 },\n  of: { index: { num: 0 }, of: { id: \"m\" } }\n}"
+    },
+    {
+     "in": "f()",
+     "out": {
+      "call": {
+       "id": "f"
+      },
+      "args": []
+     },
+     "outShort": "{ call: { id: \"f\" }, args: [] }",
+     "outPretty": "{ call: { id: \"f\" }, args: [] }"
+    },
+    {
+     "in": "f(1,x)",
+     "out": {
+      "call": {
+       "id": "f"
+      },
+      "args": [
+       {
+        "num": 1
+       },
+       {
+        "id": "x"
+       }
+      ]
+     },
+     "outShort": "{ call: { id: \"f\" }, args: [{ num: 1 }, { id: \"x\" }] }",
+     "outPretty": "{ call: { id: \"f\" }, args: [{ num: 1 }, { id: \"x\" }] }"
+    },
+    {
+     "in": "f(1)(2)",
+     "out": {
+      "call": {
+       "call": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "num": 1
+        }
+       ]
+      },
+      "args": [
+       {
+        "num": 2
+       }
+      ]
+     },
+     "outShort": "{ call: { call: { id: \"f\" }, args: [{ num: 1 }] }, args: [{ num: 2 }] }",
+     "outPretty": "{\n  call: { call: { id: \"f\" }, args: [{ num: 1 }] },\n  args: [{ num: 2 }]\n}"
+    },
+    {
+     "in": "a.b(c)[d].e",
+     "out": {
+      "member": "e",
+      "of": {
+       "index": {
+        "id": "d"
+       },
+       "of": {
+        "call": {
+         "member": "b",
+         "of": {
+          "id": "a"
+         }
+        },
+        "args": [
+         {
+          "id": "c"
+         }
+        ]
+       }
+      }
+     },
+     "outShort": "{ member: \"e\", of: { index: { id: \"d\" }, of: { call: { member: \"b\", of: { id: \"a\" } }, args: [{ id: \"c\" }] } } }",
+     "outPretty": "{\n  member: \"e\",\n  of: {\n    index: { id: \"d\" },\n    of: { call: { member: \"b\", of: { id: \"a\" } }, args: [{ id: \"c\" }] }\n  }\n}"
+    },
+    {
+     "in": "(-a).b",
+     "out": {
+      "member": "b",
+      "of": {
+       "op": "-",
+       "arg": {
+        "id": "a"
+       }
+      }
+     },
+     "outShort": "{ member: \"b\", of: { op: \"-\", arg: { id: \"a\" } } }",
+     "outPretty": "{ member: \"b\", of: { op: \"-\", arg: { id: \"a\" } } }"
+    },
+    {
+     "in": "!f(x)",
+     "out": {
+      "op": "!",
+      "arg": {
+       "call": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "id": "x"
+        }
+       ]
+      }
+     },
+     "outShort": "{ op: \"!\", arg: { call: { id: \"f\" }, args: [{ id: \"x\" }] } }",
+     "outPretty": "{ op: \"!\", arg: { call: { id: \"f\" }, args: [{ id: \"x\" }] } }"
+    },
+    {
+     "in": "--a",
+     "out": {
+      "op": "-",
+      "arg": {
+       "op": "-",
+       "arg": {
+        "id": "a"
+       }
+      }
+     },
+     "outShort": "{ op: \"-\", arg: { op: \"-\", arg: { id: \"a\" } } }",
+     "outPretty": "{ op: \"-\", arg: { op: \"-\", arg: { id: \"a\" } } }"
+    },
+    {
+     "in": "f(g(x),h.y)",
+     "out": {
+      "call": {
+       "id": "f"
+      },
+      "args": [
+       {
+        "call": {
+         "id": "g"
+        },
+        "args": [
+         {
+          "id": "x"
+         }
+        ]
+       },
+       {
+        "member": "y",
+        "of": {
+         "id": "h"
+        }
+       }
+      ]
+     },
+     "outShort": "{ call: { id: \"f\" }, args: [{ call: { id: \"g\" }, args: [{ id: \"x\" }] }, { member: \"y\", of: { id: \"h\" } }] }",
+     "outPretty": "{\n  call: { id: \"f\" },\n  args: [\n    { call: { id: \"g\" }, args: [{ id: \"x\" }] },\n    { member: \"y\", of: { id: \"h\" } }\n  ]\n}"
+    },
+    {
+     "in": "a[b[c]]",
+     "out": {
+      "index": {
+       "index": {
+        "id": "c"
+       },
+       "of": {
+        "id": "b"
+       }
+      },
+      "of": {
+       "id": "a"
+      }
+     },
+     "outShort": "{ index: { index: { id: \"c\" }, of: { id: \"b\" } }, of: { id: \"a\" } }",
+     "outPretty": "{\n  index: { index: { id: \"c\" }, of: { id: \"b\" } },\n  of: { id: \"a\" }\n}"
+    },
+    {
+     "in": "(a)(b)",
+     "out": {
+      "call": {
+       "id": "a"
+      },
+      "args": [
+       {
+        "id": "b"
+       }
+      ]
+     },
+     "outShort": "{ call: { id: \"a\" }, args: [{ id: \"b\" }] }",
+     "outPretty": "{ call: { id: \"a\" }, args: [{ id: \"b\" }] }"
+    },
+    {
+     "in": "_x1.y_2",
+     "out": {
+      "member": "y_2",
+      "of": {
+       "id": "_x1"
+      }
+     },
+     "outShort": "{ member: \"y_2\", of: { id: \"_x1\" } }",
+     "outPretty": "{ member: \"y_2\", of: { id: \"_x1\" } }"
+    },
+    {
+     "in": "a[-1].b",
+     "out": {
+      "member": "b",
+      "of": {
+       "index": {
+        "op": "-",
+        "arg": {
+         "num": 1
+        }
+       },
+       "of": {
+        "id": "a"
+       }
+      }
+     },
+     "outShort": "{ member: \"b\", of: { index: { op: \"-\", arg: { num: 1 } }, of: { id: \"a\" } } }",
+     "outPretty": "{\n  member: \"b\",\n  of: { index: { op: \"-\", arg: { num: 1 } }, of: { id: \"a\" } }\n}"
+    },
+    {
+     "in": "f(-x)[!y]",
+     "out": {
+      "index": {
+       "op": "!",
+       "arg": {
+        "id": "y"
+       }
+      },
+      "of": {
+       "call": {
+        "id": "f"
+       },
+       "args": [
+        {
+         "op": "-",
+         "arg": {
+          "id": "x"
+         }
+        }
+       ]
+      }
+     },
+     "outShort": "{ index: { op: \"!\", arg: { id: \"y\" } }, of: { call: { id: \"f\" }, args: [{ op: \"-\", arg: { id: \"x\" } }] } }",
+     "outPretty": "{\n  index: { op: \"!\", arg: { id: \"y\" } },\n  of: { call: { id: \"f\" }, args: [{ op: \"-\", arg: { id: \"x\" } }] }\n}"
+    },
+    {
+     "in": "a.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ".a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a..b",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a[1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "f(",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(,)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "f(1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a.1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1.5",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a.(b)",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f)(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a!",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a[1]]",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a.b.",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 2,
+   "mundo": "In a Pratt parser, member access, indexing, and calls are just postfix operators with the highest precedence. In the TypeScript parser, this loop lives in <code>parseMemberExpressionRest</code> and <code>parseCallExpressionRest</code>."
+  },
+  {
+   "id": "calculadora",
+   "mod": 3,
+   "title": "Lexer and tokens",
+   "concept": "separating lexing from syntax",
+   "tags": [
+    "lexer",
+    "tokens"
+   ],
+   "summary": "Split the work into two stages: a <b>lexer</b> that turns text into tokens and a parser that only sees tokens. Variables, multi-argument functions, and errors pointing to the right position in the original text.",
+   "grammar": "(* lexing: whitespace is discarded *)\nnumber  = digit { digit } [ \".\" digit { digit } ] ;\nident   = letter { letter | digit | \"_\" } ;\nsymbol  = \"+\" | \"-\" | \"*\" | \"/\" | \"^\" | \"(\" | \")\" | \",\" ;\n\n(* syntax: over tokens *)\nexpr    = term { ( \"+\" | \"-\" ) term } ;\nterm    = unary { ( \"*\" | \"/\" ) unary } ;\nunary   = \"-\" unary | power ;\npower   = primary [ \"^\" unary ] ;\nprimary = number\n        | ident [ \"(\" [ expr { \",\" expr } ] \")\" ]\n        | \"(\" expr \")\" ;\nletter  = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The numeric value, using the global constant <code>ENV</code>: <code>ENV.vars</code> has <code>pi</code>, <code>e</code>, <code>x = 3</code>, and <code>y = 4</code>; <code>ENV.fns</code> has <code>sqrt</code>, <code>max</code>, <code>min</code>, <code>abs</code>, and <code>hypot</code>. An unknown name throws <code>ParseError</code> at the position where the name begins.",
+   "dts": "/** Calculator environment: the variables and functions available in expressions. */\ndeclare const ENV: {\n  /** pi, e, x = 3, and y = 4 */\n  readonly vars: { readonly pi: number; readonly e: number; readonly x: number; readonly y: number };\n  /** sqrt, max, min, abs, and hypot (from Math) */\n  readonly fns: { readonly sqrt: (x: number) => number; readonly max: (...v: number[]) => number; readonly min: (...v: number[]) => number; readonly abs: (x: number) => number; readonly hypot: (...v: number[]) => number };\n};",
+   "prelude": "const ENV = Object.freeze({\n  vars: { pi: Math.PI, e: Math.E, x: 3, y: 4 },\n  fns: { sqrt: Math.sqrt, max: Math.max, min: Math.min, abs: Math.abs, hypot: Math.hypot },\n});",
+   "theory": "<p>Up to now the parser read characters directly. With whitespace, numbers, and names, it is cleaner to split the job: the <b>lexer</b> is a simple loop that produces a list of tokens <code>{ type, value, start, end }</code>; the parser consumes that list without worrying about whitespace or digits.</p><p>The library provides a <code>TokenStream</code> with the same interface as Scanner (<code>peek</code>, <code>check</code>, <code>match</code>, <code>expect</code>), except it matches by token type and value: <code>ts.match('op', '+')</code>.</p><p>Storing <code>start</code> on each token is what makes precise errors possible: <code>ts.error(msg)</code> points to the start of the current token in the original text, and <code>ts.error(msg, t)</code> points to token <code>t</code>.</p>",
+   "hints": [
+    "Lexer: skip whitespace; try a number, then <code>/[a-zA-Z][a-zA-Z0-9_]*/</code> for names, then <code>/[-+*\\/^(),]/</code> for symbols. If nothing matches, call <code>s.error('unexpected character')</code>.",
+    "<code>primary()</code> with a name: save the token; if <code>(</code> follows, read the arguments and call <code>ENV.fns[t.value](...args)</code>; otherwise, look it up in <code>ENV.vars</code> with <code>Object.hasOwn</code>.",
+    "To report an unknown name at the right position: <code>ts.error('unknown variable: ' + t.value, t)</code>."
+   ],
+   "sample": "sqrt(x*x + y*y) * max(1, 2, pi)",
+   "starter": "let ts: TokenStream;\n\nfunction parse(src: string): number {\n  ts = new TokenStream(lex(src), src);\n  const v = expr();\n  ts.expectEnd();\n  return v;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const tokens: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) {\n      tokens.push({ type: 'num', value: Number(m), start, end: s.pos });\n    }\n    // TODO: names (type 'ident') and symbols (type 'op')\n    else {\n      s.error('unexpected character');\n    }\n  }\n  return tokens;\n}\n\n// ---------- parser ----------\nfunction expr(): number {\n  let v = term(), t;\n  while ((t = ts.match('op', '+') || ts.match('op', '-'))) {\n    const r = term();\n    v = t.value === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  // TODO: unary { (\"*\" | \"/\") unary }\n  return unary();\n}\n\nfunction unary(): number {\n  // TODO: \"-\" unary | power\n  return power();\n}\n\nfunction power(): number {\n  // TODO: primary [ \"^\" unary ]\n  return primary();\n}\n\nfunction primary(): number {\n  const t = ts.peek();\n  if (t.type === 'num') return ts.next().value;\n  // TODO: name (variable or call) and \"(\" expr \")\"\n  ts.error('expected a number, name, or \"(\"');\n}\n",
+   "solution": "let ts: TokenStream;\n\nfunction parse(src: string): number {\n  ts = new TokenStream(lex(src), src);\n  const v = expr();\n  ts.expectEnd();\n  return v;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const tokens: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) {\n      tokens.push({ type: 'num', value: Number(m), start, end: s.pos });\n    } else if ((m = s.match(/[a-zA-Z][a-zA-Z0-9_]*/))) {\n      tokens.push({ type: 'ident', value: m, start, end: s.pos });\n    } else if ((m = s.match(/[-+*\\/^(),]/))) {\n      tokens.push({ type: 'op', value: m, start, end: s.pos });\n    } else {\n      s.error('unexpected character: ' + JSON.stringify(s.peek()));\n    }\n  }\n  return tokens;\n}\n\n// ---------- parser ----------\nfunction expr(): number {\n  let v = term(), t;\n  while ((t = ts.match('op', '+') || ts.match('op', '-'))) {\n    const r = term();\n    v = t.value === '+' ? v + r : v - r;\n  }\n  return v;\n}\n\nfunction term(): number {\n  let v = unary(), t;\n  while ((t = ts.match('op', '*') || ts.match('op', '/'))) {\n    const r = unary();\n    v = t.value === '*' ? v * r : v / r;\n  }\n  return v;\n}\n\nfunction unary(): number {\n  if (ts.match('op', '-')) return -unary();\n  return power();\n}\n\nfunction power(): number {\n  const base = primary();\n  if (ts.match('op', '^')) return base ** unary();\n  return base;\n}\n\nfunction primary(): number {\n  const t = ts.peek();\n  if (t.type === 'num') return ts.next().value;\n  if (t.type === 'ident') {\n    ts.next();\n    if (ts.match('op', '(')) {\n      const args: number[] = [];\n      if (!ts.check('op', ')')) {\n        args.push(expr());\n        while (ts.match('op', ',')) args.push(expr());\n      }\n      ts.expect('op', ')');\n      if (!Object.hasOwn(ENV.fns, t.value)) ts.error('unknown function: ' + t.value, t);\n      return ENV.fns[t.value](...args);\n    }\n    if (!Object.hasOwn(ENV.vars, t.value)) ts.error('unknown variable: ' + t.value, t);\n    return ENV.vars[t.value];\n  }\n  if (ts.match('op', '(')) {\n    const v = expr();\n    ts.expect('op', ')');\n    return v;\n  }\n  ts.error('expected a number, name, or \"(\"');\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "sqrt(x*x + y*y)",
+     "out": 5,
+     "outShort": "5",
+     "outPretty": "5"
+    },
+    {
+     "in": "max(1, 2, x)",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "2 * pi",
+     "out": 6.283185307179586,
+     "outShort": "6.283185307179586",
+     "outPretty": "6.283185307179586"
+    },
+    {
+     "in": "hypot(x, y) - 5",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": "abs(-x) ^ 2",
+     "out": 9,
+     "outShort": "9",
+     "outPretty": "9"
+    },
+    {
+     "in": "-x^2",
+     "out": -9,
+     "outShort": "-9",
+     "outPretty": "-9"
+    },
+    {
+     "in": "min(max(1, 2), 10 / 4)",
+     "out": 2,
+     "outShort": "2",
+     "outPretty": "2"
+    },
+    {
+     "in": "e ^ 0",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "10 - 4 - 3",
+     "out": 3,
+     "outShort": "3",
+     "outPretty": "3"
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": 512,
+     "outShort": "512",
+     "outPretty": "512"
+    },
+    {
+     "in": "  3.5*  2 ",
+     "out": 7,
+     "outShort": "7",
+     "outPretty": "7"
+    },
+    {
+     "in": "max(sqrt(16), abs(-2) * 3)",
+     "out": 6,
+     "outShort": "6",
+     "outPretty": "6"
+    },
+    {
+     "in": "hypot() + 1",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "2 ^ -1",
+     "out": 0.5,
+     "outShort": "0.5",
+     "outPretty": "0.5"
+    },
+    {
+     "in": "(x + y) * (x - y)",
+     "out": -7,
+     "outShort": "-7",
+     "outPretty": "-7"
+    },
+    {
+     "in": "1 + @",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "2 3",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "max(1 2)",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "sqrt(1,)",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "foo(",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "3.x",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "z + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 + nope(2)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "x_1 + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "x2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "toString",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "constructor(1)",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "sqrt + 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "pi(2)",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "max(1,,2)",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "2 * ",
+     "reject": true,
+     "pos": 4
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Almost every compiler separates the lexer and the parser. With tokens that store <code>start</code> and <code>end</code>, the same list powers error messages, syntax highlighting, and source maps."
+  },
+  {
+   "id": "json",
+   "mod": 3,
+   "title": "Full JSON",
+   "concept": "a real-world specification",
+   "tags": [
+    "RFC 8259",
+    "escapes"
+   ],
+   "summary": "A real language with a specification (RFC 8259): strings with escapes, numbers with exponents, whitespace anywhere, and zero tolerance for trailing commas. <code>JSON.parse</code> is blocked, of course.",
+   "grammar": "(* whitespace (\" \", \\t, \\n, \\r) may appear between any tokens *)\njson      = value ;\nvalue     = object | array | string | number | \"true\" | \"false\" | \"null\" ;\nobject    = \"{\" [ member { \",\" member } ] \"}\" ;\nmember    = string \":\" value ;\narray     = \"[\" [ value { \",\" value } ] \"]\" ;\nstring    = '\"' { character | escape } '\"' ;\nescape    = \"\\\" ( '\"' | \"\\\" | \"/\" | \"b\" | \"f\" | \"n\" | \"r\" | \"t\" | \"u\" hex hex hex hex ) ;\ncharacter = ? any character except double quote, backslash, and control characters ? ;\nnumber    = [ \"-\" ] ( \"0\" | \"1\"..\"9\" { digit } ) [ fraction ] [ exponent ] ;\nfraction  = \".\" digit { digit } ;\nexponent  = ( \"e\" | \"E\" ) [ \"+\" | \"-\" ] digit { digit } ;\nhex       = digit | \"a\"..\"f\" | \"A\"..\"F\" ;\ndigit     = \"0\"..\"9\" ;",
+   "returns": "The equivalent JavaScript value, the same as <code>JSON.parse</code> would return. Objects are compared without regard to key order.",
+   "fprelude": "const JSON=__noJSON;",
+   "theory": "<p>No new techniques here: just everything put together under an unforgiving specification. The edge cases that tend to slip through:</p><ul><li><b>Whitespace</b>: skip it before every token (or after every token), but always consistently.</li><li><b>Strings</b> are read character by character; <code>\\u00e9</code> becomes <code>String.fromCharCode(parseInt('00e9', 16))</code>, which is <code>é</code>. A literal newline or tab inside a string is invalid (control character).</li><li><b>Numbers</b>: <code>01</code>, <code>1.</code>, <code>.5</code>, and <code>+1</code> are invalid. Match according to the grammar and convert the slice with <code>Number()</code>.</li><li><b>Objects and arrays</b>: deciding between empty and the first item comes from lookahead, just like the lists in the previous module.</li></ul>",
+   "hints": [
+    "Structure it into <code>value()</code>, <code>object()</code>, <code>array()</code>, <code>string()</code>, and <code>number()</code>, skipping whitespace at the start of <code>value()</code> and around each punctuation mark.",
+    "A RegExp faithful to the grammar handles numbers: <code>/-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?/</code>. On <code>01</code> it matches only the <code>0</code>, and what comes next rejects it.",
+    "In <code>string()</code>: loop until <code>\"</code>; if the character is <code>''</code> (end), report an unterminated string error; if it is less than <code>' '</code>, report a control character error; if it is <code>\\</code>, handle the escape."
+   ],
+   "sample": "{ \"name\": \"Ana\", \"tags\": [\"dev\", \"pg\"], \"score\": 9.5e0, \"ok\": true, \"note\": \"café\" }",
+   "starter": "let s: Scanner;\n\n// any value that JSON can represent\ntype Json = null | boolean | number | string | Json[] | { [key: string]: Json };\n\nfunction parse(src: string): Json {\n  s = new Scanner(src);\n  const v = value();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction value(): Json {\n  s.skipWs();\n  switch (s.peek()) {\n    case '{': return object();\n    case '[': return array();\n    case '\"': return string();\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:\n      if (s.check(/[-0-9]/)) return number();\n      s.error('expected a JSON value');\n  }\n}\n\nfunction object(): { [key: string]: Json } {\n  // TODO: \"{\" [ member { \",\" member } ] \"}\"\n}\n\nfunction array(): Json[] {\n  // TODO: \"[\" [ value { \",\" value } ] \"]\"\n}\n\nfunction string(): string {\n  // TODO: remember the escapes \\\" \\\\ \\/ \\b \\f \\n \\r \\t \\uXXXX\n}\n\nfunction number(): number {\n  // TODO\n}\n",
+   "solution": "let s: Scanner;\n\n// any value that JSON can represent\ntype Json = null | boolean | number | string | Json[] | { [key: string]: Json };\n\nfunction parse(src: string): Json {\n  s = new Scanner(src);\n  const v = value();\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nfunction value(): Json {\n  s.skipWs();\n  switch (s.peek()) {\n    case '{': return object();\n    case '[': return array();\n    case '\"': return string();\n    case 't': s.expect('true');  return true;\n    case 'f': s.expect('false'); return false;\n    case 'n': s.expect('null');  return null;\n    default:\n      if (s.check(/[-0-9]/)) return number();\n      s.error('expected a JSON value');\n  }\n}\n\nfunction object(): { [key: string]: Json } {\n  s.expect('{');\n  const obj: { [key: string]: Json } = {};\n  s.skipWs();\n  if (!s.check('}')) {\n    do {\n      s.skipWs();\n      const k = string();\n      s.skipWs();\n      s.expect(':');\n      obj[k] = value();\n      s.skipWs();\n    } while (s.match(','));\n  }\n  s.expect('}');\n  return obj;\n}\n\nfunction array(): Json[] {\n  s.expect('[');\n  const arr: Json[] = [];\n  s.skipWs();\n  if (!s.check(']')) {\n    do {\n      arr.push(value());\n      s.skipWs();\n    } while (s.match(','));\n  }\n  s.expect(']');\n  return arr;\n}\n\nconst ESC = { '\"': '\"', '\\\\': '\\\\', '/': '/', b: '\\b', f: '\\f', n: '\\n', r: '\\r', t: '\\t' };\n\nfunction string(): string {\n  s.expect('\"');\n  let out = '';\n  for (;;) {\n    const c = s.peek();\n    if (c === '\"') break;\n    if (c === '') s.error('unterminated string');\n    if (c < ' ') s.error('control character inside string');\n    s.next();\n    if (c !== '\\\\') { out += c; continue; }\n    const e = s.next();\n    if (e === 'u') {\n      const h = s.expect(/[0-9a-fA-F]{4}/, '4 hexadecimal digits');\n      out += String.fromCharCode(parseInt(h, 16));\n    } else if (Object.hasOwn(ESC, e)) {\n      out += ESC[e];\n    } else {\n      s.error('invalid escape: \\\\' + e, s.pos - 1);\n    }\n  }\n  s.expect('\"');\n  return out;\n}\n\nfunction number(): number {\n  const m = s.expect(/-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?/, 'a number');\n  return Number(m);\n}\n",
+   "tests": [
+    {
+     "in": "{\"a\":1}",
+     "out": {
+      "a": 1
+     },
+     "outShort": "{ a: 1 }",
+     "outPretty": "{ a: 1 }"
+    },
+    {
+     "in": "[1,2,{\"b\":[true,false,null]}]",
+     "out": [
+      1,
+      2,
+      {
+       "b": [
+        true,
+        false,
+        null
+       ]
+      }
+     ],
+     "outShort": "[1, 2, { b: [true, false, null] }]",
+     "outPretty": "[1, 2, { b: [true, false, null] }]"
+    },
+    {
+     "in": "\"hello\"",
+     "out": "hello",
+     "outShort": "\"hello\"",
+     "outPretty": "\"hello\""
+    },
+    {
+     "in": "\"esc: \\\" \\\\ \\/ \\b \\f \\n \\r \\t\"",
+     "out": "esc: \" \\ / \b \f \n \r \t",
+     "outShort": "\"esc: \\\" \\\\ / \\b \\f \\n \\r \\t\"",
+     "outPretty": "\"esc: \\\" \\\\ / \\b \\f \\n \\r \\t\""
+    },
+    {
+     "in": "\"\\u00e9\\u4e2d\\u0041\"",
+     "out": "é中A",
+     "outShort": "\"é中A\"",
+     "outPretty": "\"é中A\""
+    },
+    {
+     "in": "{\"emoji\":\"\\ud83d\\ude00\"}",
+     "out": {
+      "emoji": "😀"
+     },
+     "outShort": "{ emoji: \"😀\" }",
+     "outPretty": "{ emoji: \"😀\" }"
+    },
+    {
+     "in": "\"\\u00E9 \\u00e9\"",
+     "out": "é é",
+     "outShort": "\"é é\"",
+     "outPretty": "\"é é\""
+    },
+    {
+     "in": "\"café 中文\"",
+     "out": "café 中文",
+     "outShort": "\"café 中文\"",
+     "outPretty": "\"café 中文\""
+    },
+    {
+     "in": "-0.5e+3",
+     "out": -500,
+     "outShort": "-500",
+     "outPretty": "-500"
+    },
+    {
+     "in": "1E2",
+     "out": 100,
+     "outShort": "100",
+     "outPretty": "100"
+    },
+    {
+     "in": "0",
+     "out": 0,
+     "outShort": "0",
+     "outPretty": "0"
+    },
+    {
+     "in": " { \"x\" : [ ] , \"y\" : { } } ",
+     "out": {
+      "x": [],
+      "y": {}
+     },
+     "outShort": "{ x: [], y: {} }",
+     "outPretty": "{ x: [], y: {} }"
+    },
+    {
+     "in": "{\"nested\":{\"deep\":{\"deeper\":[[[]]]}}}",
+     "out": {
+      "nested": {
+       "deep": {
+        "deeper": [
+         [
+          []
+         ]
+        ]
+       }
+      }
+     },
+     "outShort": "{ nested: { deep: { deeper: [[[]]] } } }",
+     "outPretty": "{ nested: { deep: { deeper: [[[]]] } } }"
+    },
+    {
+     "in": "123.456e-2",
+     "out": 1.23456,
+     "outShort": "1.23456",
+     "outPretty": "1.23456"
+    },
+    {
+     "in": "\n\t[ 1 ,\r\n 2 ]\n",
+     "out": [
+      1,
+      2
+     ],
+     "outShort": "[1, 2]",
+     "outPretty": "[1, 2]"
+    },
+    {
+     "in": "[-0, 10, 2.5E-3]",
+     "out": [
+      0,
+      10,
+      0.0025
+     ],
+     "outShort": "[-0, 10, 0.0025]",
+     "outPretty": "[-0, 10, 0.0025]"
+    },
+    {
+     "in": "{\"a\":1,\"a\":2}",
+     "out": {
+      "a": 2
+     },
+     "outShort": "{ a: 2 }",
+     "outPretty": "{ a: 2 }"
+    },
+    {
+     "in": "{\"\":0,\" \":1}",
+     "out": {
+      "": 0,
+      " ": 1
+     },
+     "outShort": "{ \"\": 0, \" \": 1 }",
+     "outPretty": "{ \"\": 0, \" \": 1 }"
+    },
+    {
+     "in": "\"\"",
+     "out": "",
+     "outShort": "\"\"",
+     "outPretty": "\"\""
+    },
+    {
+     "in": "[[],{},\"\",0,null]",
+     "out": [
+      [],
+      {},
+      "",
+      0,
+      null
+     ],
+     "outShort": "[[], {}, \"\", 0, null]",
+     "outPretty": "[[], {}, \"\", 0, null]"
+    },
+    {
+     "in": "1.0e+0",
+     "out": 1,
+     "outShort": "1",
+     "outPretty": "1"
+    },
+    {
+     "in": "{\"a\":1,}",
+     "reject": true
+    },
+    {
+     "in": "[1,2,]",
+     "reject": true
+    },
+    {
+     "in": "{'a':1}",
+     "reject": true
+    },
+    {
+     "in": "'abc'",
+     "reject": true
+    },
+    {
+     "in": "01",
+     "reject": true
+    },
+    {
+     "in": "1.",
+     "reject": true
+    },
+    {
+     "in": ".5",
+     "reject": true
+    },
+    {
+     "in": "+1",
+     "reject": true
+    },
+    {
+     "in": "\"abc",
+     "reject": true
+    },
+    {
+     "in": "\"tab\there\"",
+     "reject": true
+    },
+    {
+     "in": "[1 2]",
+     "reject": true
+    },
+    {
+     "in": "{\"a\" 1}",
+     "reject": true
+    },
+    {
+     "in": "tru",
+     "reject": true
+    },
+    {
+     "in": "nul",
+     "reject": true
+    },
+    {
+     "in": "nulll",
+     "reject": true
+    },
+    {
+     "in": "\"\\x41\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\u12G4\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\u00e\"",
+     "reject": true
+    },
+    {
+     "in": "\"\\",
+     "reject": true
+    },
+    {
+     "in": "[",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":1}}",
+     "reject": true
+    },
+    {
+     "in": "",
+     "reject": true
+    },
+    {
+     "in": "-",
+     "reject": true
+    },
+    {
+     "in": "1e",
+     "reject": true
+    },
+    {
+     "in": "NaN",
+     "reject": true
+    },
+    {
+     "in": "[1,,2]",
+     "reject": true
+    },
+    {
+     "in": "{1:2}",
+     "reject": true
+    },
+    {
+     "in": "\"line\nbreak\"",
+     "reject": true
+    },
+    {
+     "in": "[] []",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":}",
+     "reject": true
+    },
+    {
+     "in": "[01]",
+     "reject": true
+    },
+    {
+     "in": "\f[]",
+     "reject": true
+    },
+    {
+     "in": " []",
+     "reject": true
+    },
+    {
+     "in": "{\"a\":1 \"b\":2}",
+     "reject": true
+    },
+    {
+     "in": "[1,2",
+     "reject": true
+    },
+    {
+     "in": "-01",
+     "reject": true
+    },
+    {
+     "in": "2.e3",
+     "reject": true
+    },
+    {
+     "in": "{,}",
+     "reject": true
+    }
+   ],
+   "nivel": 3,
+   "mundo": "The entire specification fits in a few pages, and yet real parsers diverge in the corners: escapes, huge numbers, duplicate keys. Here, the reference is JavaScriptCore's <code>JSON.parse</code>, the engine running your code.",
+   "links": [
+    [
+     "RFC 8259",
+     "https://www.rfc-editor.org/rfc/rfc8259",
+     "The JSON specification. The grammar is in sections 2 through 7."
+    ]
+   ]
+  },
+  {
+   "id": "sql",
+   "mod": 3,
+   "title": "SQL SELECT",
+   "concept": "keywords and AST",
+   "tags": [
+    "keywords",
+    "AST"
+   ],
+   "summary": "A subset of SQL: case-insensitive keywords, <code>AND</code> binding tighter than <code>OR</code>, <code>IS [NOT] NULL</code>, and optional clauses in a fixed order. The output is a tree with a defined shape.",
+   "grammar": "(* keywords are case-insensitive *)\nquery      = \"SELECT\" columns \"FROM\" ident [ where ] [ order ] [ limit ] [ \";\" ] ;\ncolumns    = \"*\" | ident { \",\" ident } ;\nwhere      = \"WHERE\" cond ;\norder      = \"ORDER\" \"BY\" item { \",\" item } ;\nitem       = ident [ \"ASC\" | \"DESC\" ] ;\nlimit      = \"LIMIT\" integer ;\ncond       = conj { \"OR\" conj } ;\nconj       = neg { \"AND\" neg } ;\nneg        = \"NOT\" neg | \"(\" cond \")\" | comparison ;\ncomparison = operand ( cmpop operand | \"IS\" [ \"NOT\" ] \"NULL\" ) ;\ncmpop      = \"=\" | \"<>\" | \"!=\" | \"<=\" | \">=\" | \"<\" | \">\" ;\noperand    = ident | integer | text ;\ntext       = \"'\" { ? any character except single quote ? | \"''\" } \"'\" ;\nident      = letter { letter | digit | \"_\" } ;  (* that is not a keyword *)\ninteger    = digit { digit } ;\nletter     = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigit      = \"0\"..\"9\" ;",
+   "returns": "An object with this shape (identifiers preserve their original casing):<pre class=\"src\">{\n  select: \"*\" or [\"col\", ...],\n  from: \"table\",\n  where: null or Cond,\n  orderBy: [{ col: \"name\", dir: \"ASC\" or \"DESC\" }],  // [] if absent\n  limit: null or number\n}\nCond = { op: \"OR\" | \"AND\", left: Cond, right: Cond }   // left-associative\n     | { op: \"NOT\", expr: Cond }\n     | { op: \"=\", \"&lt;&gt;\", \"&lt;\", \"&gt;\", \"&lt;=\" or \"&gt;=\", left: Op, right: Op }\n     | { op: \"IS NULL\" or \"IS NOT NULL\", expr: Op }\nOp   = { col: \"age\" } | { num: 18 } | { str: \"text\" }</pre><code>!=</code> is normalized to <code>\"&lt;&gt;\"</code>; the default <code>dir</code> is <code>\"ASC\"</code>. The tests also check the <b>position</b> of several errors: the start of the token that doesn't fit (or the end of the text, if something is missing).",
+   "theory": "<p>This is the kind of parser that lives inside a database. Three observations:</p><ul><li><b>Keywords in the lexer</b>: read every identifier with a single RegExp and only then check whether, in uppercase, it belongs to the reserved set. That way <code>select</code>, <code>SELECT</code>, and <code>SeLeCt</code> become the same token, while <code>selected</code> stays an identifier.</li><li><b>Logical precedence</b>: <code>cond → conj → neg</code> is the same ladder as <code>expr → term → factor</code>. <code>NOT</code> plays the role of unary minus.</li><li><b>Unambiguous parentheses</b>: <code>(</code> can only open a grouped condition, because no operand starts with <code>(</code>.</li></ul>",
+   "hints": [
+    "Suggested tokens: <code>kw</code> (uppercase value), <code>ident</code>, <code>num</code>, <code>str</code> (already unquoted with <code>''</code> turned into <code>'</code>), and <code>op</code>.",
+    "The optional clauses become a sequence of <code>if</code>s: <code>if (ts.match('kw', 'WHERE')) where = cond();</code>, then ORDER, then LIMIT. Fixed ordering comes for free.",
+    "Normalize <code>!=</code> to <code>&lt;&gt;</code> right in the lexer: the parser doesn't even need to know there are two spellings."
+   ],
+   "sample": "SELECT name, email FROM customers WHERE active = 1 AND (city = 'Austin' OR vip = 1) ORDER BY name LIMIT 20;",
+   "starter": "let ts: TokenStream;\n\n// the tree returned by parse() (see the shape in the description)\ntype Operand = { col: string } | { num: number } | { str: string };\ntype Cond =\n  | { op: 'OR' | 'AND'; left: Cond; right: Cond }\n  | { op: 'NOT'; expr: Cond }\n  | { op: '=' | '<>' | '<' | '>' | '<=' | '>='; left: Operand; right: Operand }\n  | { op: 'IS NULL' | 'IS NOT NULL'; expr: Operand };\ntype OrderItem = { col: string; dir: 'ASC' | 'DESC' };\ntype Query = {\n  select: '*' | string[];\n  from: string;\n  where: Cond | null;\n  orderBy: OrderItem[];\n  limit: number | null;\n};\n\nconst KW = new Set(['SELECT', 'FROM', 'WHERE', 'ORDER', 'BY', 'ASC', 'DESC',\n  'LIMIT', 'AND', 'OR', 'NOT', 'IS', 'NULL']);\n\nfunction parse(src: string): Query {\n  ts = new TokenStream(lex(src), src);\n  const q = query();\n  ts.expectEnd();\n  return q;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  const push = (type: string, value: any, start: number) => out.push({ type, value, start, end: s.pos });\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[A-Za-z][A-Za-z0-9_]*/))) {\n      const up = m.toUpperCase();\n      if (KW.has(up)) push('kw', up, start); else push('ident', m, start);\n    } else if ((m = s.match(/[0-9]+/))) {\n      push('num', Number(m), start);\n    } else if ((m = s.match(/<>|!=|<=|>=|[=<>*,;()]/))) {\n      push('op', m === '!=' ? '<>' : m, start);\n    }\n    // TODO: single-quoted strings, with '' representing a single quote\n    else s.error('unexpected character');\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction query(): Query {\n  ts.expect('kw', 'SELECT');\n  const select = columns();\n  ts.expect('kw', 'FROM');\n  const from = ts.expect('ident').value;\n  let where: Cond | null = null, orderBy: OrderItem[] = [], limit: number | null = null;\n  // TODO: [ where ] [ order ] [ limit ] [ \";\" ]\n  return { select, from, where, orderBy, limit };\n}\n\nfunction columns(): '*' | string[] {\n  if (ts.match('op', '*')) return '*';\n  const cols = [ts.expect('ident').value];\n  while (ts.match('op', ',')) cols.push(ts.expect('ident').value);\n  return cols;\n}\n\nfunction cond(): Cond {\n  // TODO: conj { \"OR\" conj }\n}\n",
+   "solution": "let ts: TokenStream;\n\n// the tree returned by parse() (see the shape in the description)\ntype Operand = { col: string } | { num: number } | { str: string };\ntype Cond =\n  | { op: 'OR' | 'AND'; left: Cond; right: Cond }\n  | { op: 'NOT'; expr: Cond }\n  | { op: '=' | '<>' | '<' | '>' | '<=' | '>='; left: Operand; right: Operand }\n  | { op: 'IS NULL' | 'IS NOT NULL'; expr: Operand };\ntype OrderItem = { col: string; dir: 'ASC' | 'DESC' };\ntype Query = {\n  select: '*' | string[];\n  from: string;\n  where: Cond | null;\n  orderBy: OrderItem[];\n  limit: number | null;\n};\n\nconst KW = new Set(['SELECT', 'FROM', 'WHERE', 'ORDER', 'BY', 'ASC', 'DESC',\n  'LIMIT', 'AND', 'OR', 'NOT', 'IS', 'NULL']);\n\nfunction parse(src: string): Query {\n  ts = new TokenStream(lex(src), src);\n  const q = query();\n  ts.expectEnd();\n  return q;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  const push = (type: string, value: any, start: number) => out.push({ type, value, start, end: s.pos });\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m;\n    if ((m = s.match(/[A-Za-z][A-Za-z0-9_]*/))) {\n      const up = m.toUpperCase();\n      if (KW.has(up)) push('kw', up, start); else push('ident', m, start);\n    } else if ((m = s.match(/[0-9]+/))) {\n      push('num', Number(m), start);\n    } else if ((m = s.match(/<>|!=|<=|>=|[=<>*,;()]/))) {\n      push('op', m === '!=' ? '<>' : m, start);\n    } else if (s.match(\"'\")) {\n      let txt = '';\n      for (;;) {\n        if (s.eof()) s.error('unterminated string', start);\n        if (s.match(\"''\")) { txt += \"'\"; continue; }\n        if (s.match(\"'\")) break;\n        txt += s.next();\n      }\n      push('str', txt, start);\n    } else s.error('unexpected character');\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction query(): Query {\n  ts.expect('kw', 'SELECT');\n  const select = columns();\n  ts.expect('kw', 'FROM');\n  const from = ts.expect('ident').value;\n  let where: Cond | null = null, orderBy: OrderItem[] = [], limit: number | null = null;\n  if (ts.match('kw', 'WHERE')) where = cond();\n  if (ts.match('kw', 'ORDER')) {\n    ts.expect('kw', 'BY');\n    orderBy.push(item());\n    while (ts.match('op', ',')) orderBy.push(item());\n  }\n  if (ts.match('kw', 'LIMIT')) limit = ts.expect('num').value;\n  ts.match('op', ';');\n  return { select, from, where, orderBy, limit };\n}\n\nfunction columns(): '*' | string[] {\n  if (ts.match('op', '*')) return '*';\n  const cols = [ts.expect('ident').value];\n  while (ts.match('op', ',')) cols.push(ts.expect('ident').value);\n  return cols;\n}\n\nfunction item(): OrderItem {\n  const col = ts.expect('ident').value;\n  const d = ts.match('kw', 'ASC') || ts.match('kw', 'DESC');\n  return { col, dir: d ? d.value : 'ASC' };\n}\n\nfunction cond(): Cond {\n  let left = conj();\n  while (ts.match('kw', 'OR')) left = { op: 'OR', left, right: conj() };\n  return left;\n}\n\nfunction conj(): Cond {\n  let left = neg();\n  while (ts.match('kw', 'AND')) left = { op: 'AND', left, right: neg() };\n  return left;\n}\n\nfunction neg(): Cond {\n  if (ts.match('kw', 'NOT')) return { op: 'NOT', expr: neg() };\n  if (ts.match('op', '(')) {\n    const c = cond();\n    ts.expect('op', ')');\n    return c;\n  }\n  return comparison();\n}\n\nconst CMP = ['=', '<>', '<=', '>=', '<', '>'];\n\nfunction comparison(): Cond {\n  const left = operand();\n  if (ts.match('kw', 'IS')) {\n    const not = ts.match('kw', 'NOT');\n    ts.expect('kw', 'NULL');\n    return { op: not ? 'IS NOT NULL' : 'IS NULL', expr: left };\n  }\n  const t = ts.peek();\n  if (t.type === 'op' && CMP.includes(t.value)) {\n    ts.next();\n    return { op: t.value, left, right: operand() };\n  }\n  ts.error('expected a comparison operator or IS');\n}\n\nfunction operand(): Operand {\n  const t = ts.peek();\n  if (t.type === 'ident') { ts.next(); return { col: t.value }; }\n  if (t.type === 'num')   { ts.next(); return { num: t.value }; }\n  if (t.type === 'str')   { ts.next(); return { str: t.value }; }\n  ts.error('expected a column, number, or string');\n}\n",
+   "tests": [
+    {
+     "in": "SELECT * FROM users",
+     "out": {
+      "select": "*",
+      "from": "users",
+      "where": null,
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: \"*\", from: \"users\", where: null, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: \"*\",\n  from: \"users\",\n  where: null,\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "select id, name from users where age >= 18",
+     "out": {
+      "select": [
+       "id",
+       "name"
+      ],
+      "from": "users",
+      "where": {
+       "op": ">=",
+       "left": {
+        "col": "age"
+       },
+       "right": {
+        "num": 18
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"id\", \"name\"], from: \"users\", where: { op: \">=\", left: { col: \"age\" }, right: { num: 18 } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"id\", \"name\"],\n  from: \"users\",\n  where: { op: \">=\", left: { col: \"age\" }, right: { num: 18 } },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE x = 1 OR y = 2 AND z = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "=",
+        "left": {
+         "col": "x"
+        },
+        "right": {
+         "num": 1
+        }
+       },
+       "right": {
+        "op": "AND",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "y"
+         },
+         "right": {
+          "num": 2
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "z"
+         },
+         "right": {
+          "num": 3
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"OR\", left: { op: \"=\", left: { col: \"x\" }, right: { num: 1 } }, right: { op: \"AND\", left: { op: \"=\", left: { col: \"y\" }, right: { num: 2 } }, right: { op: \"=\", left: { col: \"z\" }, right: { num: 3 } } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"OR\",\n    left: { op: \"=\", left: { col: \"x\" }, right: { num: 1 } },\n    right: {\n      op: \"AND\",\n      left: { op: \"=\", left: { col: \"y\" }, right: { num: 2 } },\n      right: { op: \"=\", left: { col: \"z\" }, right: { num: 3 } }\n    }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE (x = 1 OR y = 2) AND NOT z <> 'abc'",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "OR",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "x"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "y"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "NOT",
+        "expr": {
+         "op": "<>",
+         "left": {
+          "col": "z"
+         },
+         "right": {
+          "str": "abc"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"OR\", left: { op: \"=\", left: { col: \"x\" }, right: { num: 1 } }, right: { op: \"=\", left: { col: \"y\" }, right: { num: 2 } } }, right: { op: \"NOT\", expr: { op: \"<>\", left: { col: \"z\" }, right: { str: \"abc\" } } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: {\n      op: \"OR\",\n      left: { op: \"=\", left: { col: \"x\" }, right: { num: 1 } },\n      right: { op: \"=\", left: { col: \"y\" }, right: { num: 2 } }\n    },\n    right: {\n      op: \"NOT\",\n      expr: { op: \"<>\", left: { col: \"z\" }, right: { str: \"abc\" } }\n    }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT nome FROM pessoas WHERE apelido IS NOT NULL ORDER BY nome DESC, id LIMIT 10;",
+     "out": {
+      "select": [
+       "nome"
+      ],
+      "from": "pessoas",
+      "where": {
+       "op": "IS NOT NULL",
+       "expr": {
+        "col": "apelido"
+       }
+      },
+      "orderBy": [
+       {
+        "col": "nome",
+        "dir": "DESC"
+       },
+       {
+        "col": "id",
+        "dir": "ASC"
+       }
+      ],
+      "limit": 10
+     },
+     "outShort": "{ select: [\"nome\"], from: \"pessoas\", where: { op: \"IS NOT NULL\", expr: { col: \"apelido\" } }, orderBy: [{ col: \"nome\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }], limit: 10 }",
+     "outPretty": "{\n  select: [\"nome\"],\n  from: \"pessoas\",\n  where: { op: \"IS NOT NULL\", expr: { col: \"apelido\" } },\n  orderBy: [{ col: \"nome\", dir: \"DESC\" }, { col: \"id\", dir: \"ASC\" }],\n  limit: 10\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE s = 'it''s'",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "=",
+       "left": {
+        "col": "s"
+       },
+       "right": {
+        "str": "it's"
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"=\", left: { col: \"s\" }, right: { str: \"it's\" } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: { op: \"=\", left: { col: \"s\" }, right: { str: \"it's\" } },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE a != b",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "<>",
+       "left": {
+        "col": "a"
+       },
+       "right": {
+        "col": "b"
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"<>\", left: { col: \"a\" }, right: { col: \"b\" } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: { op: \"<>\", left: { col: \"a\" }, right: { col: \"b\" } },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SeLeCt * fRoM Pedidos LiMiT 5",
+     "out": {
+      "select": "*",
+      "from": "Pedidos",
+      "where": null,
+      "orderBy": [],
+      "limit": 5
+     },
+     "outShort": "{ select: \"*\", from: \"Pedidos\", where: null, orderBy: [], limit: 5 }",
+     "outPretty": "{\n  select: \"*\",\n  from: \"Pedidos\",\n  where: null,\n  orderBy: [],\n  limit: 5\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE a = 1 AND b = 2 AND c = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "AND",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "b"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "c"
+        },
+        "right": {
+         "num": 3
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"AND\", left: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } }, right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } } }, right: { op: \"=\", left: { col: \"c\" }, right: { num: 3 } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: {\n      op: \"AND\",\n      left: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } },\n      right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } }\n    },\n    right: { op: \"=\", left: { col: \"c\" }, right: { num: 3 } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE a = 1 OR b = 2 OR c = 3",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "OR",
+        "left": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        },
+        "right": {
+         "op": "=",
+         "left": {
+          "col": "b"
+         },
+         "right": {
+          "num": 2
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "c"
+        },
+        "right": {
+         "num": 3
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"OR\", left: { op: \"OR\", left: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } }, right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } } }, right: { op: \"=\", left: { col: \"c\" }, right: { num: 3 } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"OR\",\n    left: {\n      op: \"OR\",\n      left: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } },\n      right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } }\n    },\n    right: { op: \"=\", left: { col: \"c\" }, right: { num: 3 } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT (x IS NULL OR 0 < x)",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "NOT",
+       "expr": {
+        "op": "OR",
+        "left": {
+         "op": "IS NULL",
+         "expr": {
+          "col": "x"
+         }
+        },
+        "right": {
+         "op": "<",
+         "left": {
+          "num": 0
+         },
+         "right": {
+          "col": "x"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"NOT\", expr: { op: \"OR\", left: { op: \"IS NULL\", expr: { col: \"x\" } }, right: { op: \"<\", left: { num: 0 }, right: { col: \"x\" } } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"NOT\",\n    expr: {\n      op: \"OR\",\n      left: { op: \"IS NULL\", expr: { col: \"x\" } },\n      right: { op: \"<\", left: { num: 0 }, right: { col: \"x\" } }\n    }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT selected, fromage FROM t ORDER BY selected ASC",
+     "out": {
+      "select": [
+       "selected",
+       "fromage"
+      ],
+      "from": "t",
+      "where": null,
+      "orderBy": [
+       {
+        "col": "selected",
+        "dir": "ASC"
+       }
+      ],
+      "limit": null
+     },
+     "outShort": "{ select: [\"selected\", \"fromage\"], from: \"t\", where: null, orderBy: [{ col: \"selected\", dir: \"ASC\" }], limit: null }",
+     "outPretty": "{\n  select: [\"selected\", \"fromage\"],\n  from: \"t\",\n  where: null,\n  orderBy: [{ col: \"selected\", dir: \"ASC\" }],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT * FROM t WHERE nome = ''",
+     "out": {
+      "select": "*",
+      "from": "t",
+      "where": {
+       "op": "=",
+       "left": {
+        "col": "nome"
+       },
+       "right": {
+        "str": ""
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: \"*\", from: \"t\", where: { op: \"=\", left: { col: \"nome\" }, right: { str: \"\" } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: \"*\",\n  from: \"t\",\n  where: { op: \"=\", left: { col: \"nome\" }, right: { str: \"\" } },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT a = 1 AND b = 2",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "NOT",
+        "expr": {
+         "op": "=",
+         "left": {
+          "col": "a"
+         },
+         "right": {
+          "num": 1
+         }
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "b"
+        },
+        "right": {
+         "num": 2
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"NOT\", expr: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } } }, right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: {\n      op: \"NOT\",\n      expr: { op: \"=\", left: { col: \"a\" }, right: { num: 1 } }\n    },\n    right: { op: \"=\", left: { col: \"b\" }, right: { num: 2 } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE NOT NOT a IS NULL",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "NOT",
+       "expr": {
+        "op": "NOT",
+        "expr": {
+         "op": "IS NULL",
+         "expr": {
+          "col": "a"
+         }
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"NOT\", expr: { op: \"NOT\", expr: { op: \"IS NULL\", expr: { col: \"a\" } } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"NOT\",\n    expr: { op: \"NOT\", expr: { op: \"IS NULL\", expr: { col: \"a\" } } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE s = '''' OR s = 'a'''",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "OR",
+       "left": {
+        "op": "=",
+        "left": {
+         "col": "s"
+        },
+        "right": {
+         "str": "'"
+        }
+       },
+       "right": {
+        "op": "=",
+        "left": {
+         "col": "s"
+        },
+        "right": {
+         "str": "a'"
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"OR\", left: { op: \"=\", left: { col: \"s\" }, right: { str: \"'\" } }, right: { op: \"=\", left: { col: \"s\" }, right: { str: \"a'\" } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"OR\",\n    left: { op: \"=\", left: { col: \"s\" }, right: { str: \"'\" } },\n    right: { op: \"=\", left: { col: \"s\" }, right: { str: \"a'\" } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a FROM t WHERE 'x' <= nome AND 10 > idade",
+     "out": {
+      "select": [
+       "a"
+      ],
+      "from": "t",
+      "where": {
+       "op": "AND",
+       "left": {
+        "op": "<=",
+        "left": {
+         "str": "x"
+        },
+        "right": {
+         "col": "nome"
+        }
+       },
+       "right": {
+        "op": ">",
+        "left": {
+         "num": 10
+        },
+        "right": {
+         "col": "idade"
+        }
+       }
+      },
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"a\"], from: \"t\", where: { op: \"AND\", left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"nome\" } }, right: { op: \">\", left: { num: 10 }, right: { col: \"idade\" } } }, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"a\"],\n  from: \"t\",\n  where: {\n    op: \"AND\",\n    left: { op: \"<=\", left: { str: \"x\" }, right: { col: \"nome\" } },\n    right: { op: \">\", left: { num: 10 }, right: { col: \"idade\" } }\n  },\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT a, b , c FROM t ORDER BY b desc , a ASC limit 3 ;",
+     "out": {
+      "select": [
+       "a",
+       "b",
+       "c"
+      ],
+      "from": "t",
+      "where": null,
+      "orderBy": [
+       {
+        "col": "b",
+        "dir": "DESC"
+       },
+       {
+        "col": "a",
+        "dir": "ASC"
+       }
+      ],
+      "limit": 3
+     },
+     "outShort": "{ select: [\"a\", \"b\", \"c\"], from: \"t\", where: null, orderBy: [{ col: \"b\", dir: \"DESC\" }, { col: \"a\", dir: \"ASC\" }], limit: 3 }",
+     "outPretty": "{\n  select: [\"a\", \"b\", \"c\"],\n  from: \"t\",\n  where: null,\n  orderBy: [{ col: \"b\", dir: \"DESC\" }, { col: \"a\", dir: \"ASC\" }],\n  limit: 3\n}"
+    },
+    {
+     "in": "SELECT order_id, by_1 FROM limits",
+     "out": {
+      "select": [
+       "order_id",
+       "by_1"
+      ],
+      "from": "limits",
+      "where": null,
+      "orderBy": [],
+      "limit": null
+     },
+     "outShort": "{ select: [\"order_id\", \"by_1\"], from: \"limits\", where: null, orderBy: [], limit: null }",
+     "outPretty": "{\n  select: [\"order_id\", \"by_1\"],\n  from: \"limits\",\n  where: null,\n  orderBy: [],\n  limit: null\n}"
+    },
+    {
+     "in": "SELECT FROM t",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "SELECT * FROM",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "SELECT a, FROM t",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "SELECT * FROM t WHERE",
+     "reject": true,
+     "pos": 21
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = ",
+     "reject": true
+    },
+    {
+     "in": "SELECT * FROM t LIMIT x",
+     "reject": true,
+     "pos": 22
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 'abc",
+     "reject": true
+    },
+    {
+     "in": "SELECT * FROM t ORDER a",
+     "reject": true,
+     "pos": 22
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 1 b = 2",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT * FROM select",
+     "reject": true,
+     "pos": 14
+    },
+    {
+     "in": "SELECT * FROM t WHERE a IS 1",
+     "reject": true,
+     "pos": 27
+    },
+    {
+     "in": "SELECT * FROM t;;",
+     "reject": true,
+     "pos": 16
+    },
+    {
+     "in": "SELECT * FROM t WHERE a < b < c",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT * FROM t LIMIT 5 WHERE a = 1",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "SELECT * FROM t WHERE (a = 1",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "SELECT 1 FROM t",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = (1)",
+     "reject": true,
+     "pos": 26
+    },
+    {
+     "in": "SELECT *, a FROM t",
+     "reject": true,
+     "pos": 8
+    },
+    {
+     "in": "SELECT * FROM t WHERE a",
+     "reject": true,
+     "pos": 23
+    },
+    {
+     "in": "SELECT * FROM t ORDER BY",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "SELECT * FROM t LIMIT",
+     "reject": true,
+     "pos": 21
+    },
+    {
+     "in": "SELECT * FROM t WHERE a = 1 AND",
+     "reject": true,
+     "pos": 31
+    },
+    {
+     "in": "SELECT * FROM t WHERE a @ 1",
+     "reject": true,
+     "pos": 24
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 3,
+   "mundo": "PostgreSQL doesn't do this by hand: its grammar (<code>gram.y</code>) is compiled by Bison, an LALR(1) generator, and SQLite uses Lemon, from the same family. Hand-written recursive descent parsers are more common in compilers: GCC, Clang, Go, Rust, and TypeScript."
+  },
+  {
+   "id": "regex",
+   "mod": 3,
+   "title": "Regex parser",
+   "concept": "concatenation without an operator",
+   "tags": [
+    "implicit concatenation",
+    "three levels"
+   ],
+   "summary": "Regular expressions also have a grammar, and a parser behind them. The curious detail: in <code>ab|c*</code>, concatenation has <b>no operator</b>; it is just one thing after another. Turn the pattern into a tree.",
+   "grammar": "(* special: ( ) [ ] | * + ? . \\ ^ $   Everything else is literal, including space *)\nregex   = alt ;\nalt     = concat { \"|\" concat } ;\nconcat  = { repeat } ;\nrepeat  = atom [ \"*\" | \"+\" | \"?\" ] ;\natom    = \"(\" alt \")\" | class | \".\" | \"\\\" any | literal ;\nclass   = \"[\" [ \"^\" ] range { range } \"]\" ;\nrange   = cchar [ \"-\" cchar ] ;\ncchar   = \"\\\" any | ? any character except ] and \\ ? ;\nliteral = ? any character that is not special ? ;\nany     = ? any character ? ;",
+   "returns": "A tree with these nodes:<pre class=\"src\">a        → { lit: \"a\" }\n.        → { dot: true }\n[a-z_]   → { class: [[\"a\", \"z\"], [\"_\", \"_\"]], neg: false }\n[^0-9]   → { class: [[\"0\", \"9\"]], neg: true }\nx*       → { rep: X, quant: \"*\" }      // also \"+\" and \"?\"\nab       → { seq: [A, B] }\na|b      → { alt: [A, B] }</pre>Parentheses only group: <code>(a)</code> is <code>{ lit: \"a\" }</code>. A sequence of <b>one</b> item is the item itself, and the empty sequence is <code>{ seq: [] }</code>; the same holds for <code>alt</code> with a single option. The escape <code>\\d</code> means <code>[0-9]</code>; any other <code>\\x</code> is the literal <code>x</code>. In <code>[z-a]</code> the range is reversed: reject it.",
+   "theory": "<p>The precedence ladder is the usual one, with three rungs: <code>alt</code> (the <code>|</code>, weakest), <code>concat</code>, and <code>repeat</code> (the quantifier, strongest). That is why <code>ab*</code> repeats only <code>b</code>, and <code>a|bc</code> is <code>a</code> <i>or</i> <code>bc</code>. It is <code>expr → term → factor</code> under different names.</p><p>The new twist is in <code>concat = { repeat }</code>: there is no symbol between items for the loop to consume. The loop’s question shifts from “did an operator show up?” to <b>“can the next character start an atom?”</b>. It is often easier to answer from the other side, using what can come <i>after</i> a concatenation—the <b>FOLLOW</b> set: here, <code>|</code>, <code>)</code>, or the end of input.</p><pre class=\"src\">while (!s.eof() &amp;&amp; !s.check(/[|)]/)) items.push(repeat());</pre><p>The quantifier is a <b>postfix</b> operator, like in the chains exercise, except at most one per atom: in <code>a**</code>, the second <code>*</code> has nothing to repeat, and the error surfaces when <code>atom</code> runs straight into it.</p><p>Finally, the class <code>[...]</code> is a small language inside the larger one, with its own rules: inside it, <code>.</code>, <code>*</code>, and <code>(</code> are ordinary characters. That is why regex parsers read character by character without a separate lexer: what a character means depends on where the parser is.</p>",
+   "hints": [
+    "<code>concat()</code>: collect <code>repeat()</code> into an array while the next character is not <code>|</code>, <code>)</code>, or the end of input. <code>repeat()</code>: read an <code>atom()</code> and then <code>s.match(/[*+?]/)</code>.",
+    "In <code>atom()</code>, handle in this order: <code>(</code>, <code>[</code>, <code>.</code>, <code>\\</code>. Then, if the character is one that cannot appear unescaped on its own (<code>* + ? ] ^ $</code>), call <code>s.error(...)</code>. Anything left is a literal: <code>{ lit: s.next() }</code>.",
+    "In the character class: <code>s.match('^')</code> for negation, then one required <code>range()</code> and more while the next character is not <code>]</code>. Each range reads one character and, if <code>-</code> follows, one more."
+   ],
+   "sample": "(ab|c)*[a-z0-9_]+\\.",
+   "starter": "let s: Scanner;\n\n// the tree nodes (see the format in the description)\ntype Re =\n  | { lit: string }\n  | { dot: true }\n  | { class: [string, string][]; neg: boolean }\n  | { rep: Re; quant: string }\n  | { seq: Re[] }\n  | { alt: Re[] };\n\nfunction parse(src: string): Re {\n  s = new Scanner(src);\n  const r = alt();\n  s.expectEnd();\n  return r;\n}\n\nfunction alt(): Re {\n  const options = [concat()];\n  while (s.match('|')) options.push(concat());\n  return options.length === 1 ? options[0] : { alt: options };\n}\n\nfunction concat(): Re {\n  const items: Re[] = [];\n  // TODO: { repeat }. There is no operator to consume: repeat while the\n  // next character is not \"|\", \")\", or the end of input.\n  items.push(repeat());\n  return items.length === 1 ? items[0] : { seq: items };\n}\n\nfunction repeat(): Re {\n  const a = atom();\n  // TODO: [ \"*\" | \"+\" | \"?\" ]\n  return a;\n}\n\nfunction atom(): Re {\n  if (s.match('(')) {\n    const r = alt();\n    s.expect(')');\n    return r;\n  }\n  // TODO: class, dot, escape, and characters that cannot appear unescaped on their own\n  return { lit: s.next() };\n}\n",
+   "solution": "let s: Scanner;\n\n// the tree nodes (see the format in the description)\ntype Re =\n  | { lit: string }\n  | { dot: true }\n  | { class: [string, string][]; neg: boolean }\n  | { rep: Re; quant: string }\n  | { seq: Re[] }\n  | { alt: Re[] };\n\nfunction parse(src: string): Re {\n  s = new Scanner(src);\n  const r = alt();\n  s.expectEnd();\n  return r;\n}\n\nfunction alt(): Re {\n  const options = [concat()];\n  while (s.match('|')) options.push(concat());\n  return options.length === 1 ? options[0] : { alt: options };\n}\n\n// concat = { repeat }: the sequence ends at \"|\", \")\", or end of input (the FOLLOW set of concat)\nfunction concat(): Re {\n  const items: Re[] = [];\n  while (!s.eof() && !s.check(/[|)]/)) items.push(repeat());\n  return items.length === 1 ? items[0] : { seq: items };\n}\n\nfunction repeat(): Re {\n  const a = atom();\n  const quant = s.match(/[*+?]/);\n  return quant ? { rep: a, quant } : a;\n}\n\nfunction atom(): Re {\n  if (s.match('(')) {\n    const r = alt();\n    s.expect(')');\n    return r;\n  }\n  if (s.check('[')) return charClass();\n  if (s.match('.')) return { dot: true };\n  if (s.match('\\\\')) {\n    const c = s.next();\n    return c === 'd' ? { class: [['0', '9']], neg: false } : { lit: c };\n  }\n  if (s.check(/[*+?\\]^$]/)) s.error('expected an atom, found ' + JSON.stringify(s.peek()));\n  return { lit: s.next() };\n}\n\nfunction charClass(): Re {\n  s.expect('[');\n  const neg = s.match('^') !== null;\n  const ranges = [range()];\n  while (!s.check(']')) ranges.push(range());\n  s.expect(']');\n  return { class: ranges, neg };\n}\n\nfunction range(): [string, string] {\n  const from = cchar();\n  if (!s.match('-')) return [from, from];\n  const pos = s.pos;\n  const to = cchar();\n  if (to < from) s.error('reversed range: ' + from + '-' + to, pos);\n  return [from, to];\n}\n\nfunction cchar(): string {\n  if (s.match('\\\\')) return s.next();\n  if (s.check(']')) s.error('expected a character inside the class');\n  return s.next();\n}\n",
+   "tests": [
+    {
+     "in": "a",
+     "out": {
+      "lit": "a"
+     },
+     "outShort": "{ lit: \"a\" }",
+     "outPretty": "{ lit: \"a\" }"
+    },
+    {
+     "in": "abc",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "b"
+       },
+       {
+        "lit": "c"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { lit: \"b\" }, { lit: \"c\" }] }",
+     "outPretty": "{ seq: [{ lit: \"a\" }, { lit: \"b\" }, { lit: \"c\" }] }"
+    },
+    {
+     "in": "a|b",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ lit: \"a\" }, { lit: \"b\" }] }",
+     "outPretty": "{ alt: [{ lit: \"a\" }, { lit: \"b\" }] }"
+    },
+    {
+     "in": "a|bc",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": [
+         {
+          "lit": "b"
+         },
+         {
+          "lit": "c"
+         }
+        ]
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ lit: \"a\" }, { seq: [{ lit: \"b\" }, { lit: \"c\" }] }] }",
+     "outPretty": "{ alt: [{ lit: \"a\" }, { seq: [{ lit: \"b\" }, { lit: \"c\" }] }] }"
+    },
+    {
+     "in": "ab*",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "rep": {
+         "lit": "b"
+        },
+        "quant": "*"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { rep: { lit: \"b\" }, quant: \"*\" }] }",
+     "outPretty": "{ seq: [{ lit: \"a\" }, { rep: { lit: \"b\" }, quant: \"*\" }] }"
+    },
+    {
+     "in": "(ab)*",
+     "out": {
+      "rep": {
+       "seq": [
+        {
+         "lit": "a"
+        },
+        {
+         "lit": "b"
+        }
+       ]
+      },
+      "quant": "*"
+     },
+     "outShort": "{ rep: { seq: [{ lit: \"a\" }, { lit: \"b\" }] }, quant: \"*\" }",
+     "outPretty": "{ rep: { seq: [{ lit: \"a\" }, { lit: \"b\" }] }, quant: \"*\" }"
+    },
+    {
+     "in": "a(b|c)d",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "alt": [
+         {
+          "lit": "b"
+         },
+         {
+          "lit": "c"
+         }
+        ]
+       },
+       {
+        "lit": "d"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { alt: [{ lit: \"b\" }, { lit: \"c\" }] }, { lit: \"d\" }] }",
+     "outPretty": "{\n  seq: [\n    { lit: \"a\" },\n    { alt: [{ lit: \"b\" }, { lit: \"c\" }] },\n    { lit: \"d\" }\n  ]\n}"
+    },
+    {
+     "in": "",
+     "out": {
+      "seq": []
+     },
+     "outShort": "{ seq: [] }",
+     "outPretty": "{ seq: [] }"
+    },
+    {
+     "in": "()",
+     "out": {
+      "seq": []
+     },
+     "outShort": "{ seq: [] }",
+     "outPretty": "{ seq: [] }"
+    },
+    {
+     "in": "a|",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": []
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ lit: \"a\" }, { seq: [] }] }",
+     "outPretty": "{ alt: [{ lit: \"a\" }, { seq: [] }] }"
+    },
+    {
+     "in": "|",
+     "out": {
+      "alt": [
+       {
+        "seq": []
+       },
+       {
+        "seq": []
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ seq: [] }, { seq: [] }] }",
+     "outPretty": "{ alt: [{ seq: [] }, { seq: [] }] }"
+    },
+    {
+     "in": "a||b",
+     "out": {
+      "alt": [
+       {
+        "lit": "a"
+       },
+       {
+        "seq": []
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ lit: \"a\" }, { seq: [] }, { lit: \"b\" }] }",
+     "outPretty": "{ alt: [{ lit: \"a\" }, { seq: [] }, { lit: \"b\" }] }"
+    },
+    {
+     "in": ".",
+     "out": {
+      "dot": true
+     },
+     "outShort": "{ dot: true }",
+     "outPretty": "{ dot: true }"
+    },
+    {
+     "in": "a.c?",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "dot": true
+       },
+       {
+        "rep": {
+         "lit": "c"
+        },
+        "quant": "?"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { dot: true }, { rep: { lit: \"c\" }, quant: \"?\" }] }",
+     "outPretty": "{\n  seq: [{ lit: \"a\" }, { dot: true }, { rep: { lit: \"c\" }, quant: \"?\" }]\n}"
+    },
+    {
+     "in": "[abc]",
+     "out": {
+      "class": [
+       [
+        "a",
+        "a"
+       ],
+       [
+        "b",
+        "b"
+       ],
+       [
+        "c",
+        "c"
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\"a\", \"a\"], [\"b\", \"b\"], [\"c\", \"c\"]], neg: false }",
+     "outPretty": "{ class: [[\"a\", \"a\"], [\"b\", \"b\"], [\"c\", \"c\"]], neg: false }"
+    },
+    {
+     "in": "[a-z]",
+     "out": {
+      "class": [
+       [
+        "a",
+        "z"
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\"a\", \"z\"]], neg: false }",
+     "outPretty": "{ class: [[\"a\", \"z\"]], neg: false }"
+    },
+    {
+     "in": "[^0-9_]",
+     "out": {
+      "class": [
+       [
+        "0",
+        "9"
+       ],
+       [
+        "_",
+        "_"
+       ]
+      ],
+      "neg": true
+     },
+     "outShort": "{ class: [[\"0\", \"9\"], [\"_\", \"_\"]], neg: true }",
+     "outPretty": "{ class: [[\"0\", \"9\"], [\"_\", \"_\"]], neg: true }"
+    },
+    {
+     "in": "[a-zA-Z_][a-zA-Z0-9_]*",
+     "out": {
+      "seq": [
+       {
+        "class": [
+         [
+          "a",
+          "z"
+         ],
+         [
+          "A",
+          "Z"
+         ],
+         [
+          "_",
+          "_"
+         ]
+        ],
+        "neg": false
+       },
+       {
+        "rep": {
+         "class": [
+          [
+           "a",
+           "z"
+          ],
+          [
+           "A",
+           "Z"
+          ],
+          [
+           "0",
+           "9"
+          ],
+          [
+           "_",
+           "_"
+          ]
+         ],
+         "neg": false
+        },
+        "quant": "*"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ class: [[\"a\", \"z\"], [\"A\", \"Z\"], [\"_\", \"_\"]], neg: false }, { rep: { class: [[\"a\", \"z\"], [\"A\", \"Z\"], [\"0\", \"9\"], [\"_\", \"_\"]], neg: false }, quant: \"*\" }] }",
+     "outPretty": "{\n  seq: [\n    { class: [[\"a\", \"z\"], [\"A\", \"Z\"], [\"_\", \"_\"]], neg: false },\n    {\n      rep: {\n        class: [[\"a\", \"z\"], [\"A\", \"Z\"], [\"0\", \"9\"], [\"_\", \"_\"]],\n        neg: false\n      },\n      quant: \"*\"\n    }\n  ]\n}"
+    },
+    {
+     "in": "\\d+",
+     "out": {
+      "rep": {
+       "class": [
+        [
+         "0",
+         "9"
+        ]
+       ],
+       "neg": false
+      },
+      "quant": "+"
+     },
+     "outShort": "{ rep: { class: [[\"0\", \"9\"]], neg: false }, quant: \"+\" }",
+     "outPretty": "{ rep: { class: [[\"0\", \"9\"]], neg: false }, quant: \"+\" }"
+    },
+    {
+     "in": "\\.",
+     "out": {
+      "lit": "."
+     },
+     "outShort": "{ lit: \".\" }",
+     "outPretty": "{ lit: \".\" }"
+    },
+    {
+     "in": "a\\|b",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "|"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { lit: \"|\" }, { lit: \"b\" }] }",
+     "outPretty": "{ seq: [{ lit: \"a\" }, { lit: \"|\" }, { lit: \"b\" }] }"
+    },
+    {
+     "in": "\\\\",
+     "out": {
+      "lit": "\\"
+     },
+     "outShort": "{ lit: \"\\\\\" }",
+     "outPretty": "{ lit: \"\\\\\" }"
+    },
+    {
+     "in": "[\\]]",
+     "out": {
+      "class": [
+       [
+        "]",
+        "]"
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\"]\", \"]\"]], neg: false }",
+     "outPretty": "{ class: [[\"]\", \"]\"]], neg: false }"
+    },
+    {
+     "in": "[.*+(]",
+     "out": {
+      "class": [
+       [
+        ".",
+        "."
+       ],
+       [
+        "*",
+        "*"
+       ],
+       [
+        "+",
+        "+"
+       ],
+       [
+        "(",
+        "("
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\".\", \".\"], [\"*\", \"*\"], [\"+\", \"+\"], [\"(\", \"(\"]], neg: false }",
+     "outPretty": "{\n  class: [[\".\", \".\"], [\"*\", \"*\"], [\"+\", \"+\"], [\"(\", \"(\"]],\n  neg: false\n}"
+    },
+    {
+     "in": "[-a]",
+     "out": {
+      "class": [
+       [
+        "-",
+        "-"
+       ],
+       [
+        "a",
+        "a"
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\"-\", \"-\"], [\"a\", \"a\"]], neg: false }",
+     "outPretty": "{ class: [[\"-\", \"-\"], [\"a\", \"a\"]], neg: false }"
+    },
+    {
+     "in": "[a\\-z]",
+     "out": {
+      "class": [
+       [
+        "a",
+        "a"
+       ],
+       [
+        "-",
+        "-"
+       ],
+       [
+        "z",
+        "z"
+       ]
+      ],
+      "neg": false
+     },
+     "outShort": "{ class: [[\"a\", \"a\"], [\"-\", \"-\"], [\"z\", \"z\"]], neg: false }",
+     "outPretty": "{ class: [[\"a\", \"a\"], [\"-\", \"-\"], [\"z\", \"z\"]], neg: false }"
+    },
+    {
+     "in": "(a|b)?c+",
+     "out": {
+      "seq": [
+       {
+        "rep": {
+         "alt": [
+          {
+           "lit": "a"
+          },
+          {
+           "lit": "b"
+          }
+         ]
+        },
+        "quant": "?"
+       },
+       {
+        "rep": {
+         "lit": "c"
+        },
+        "quant": "+"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ rep: { alt: [{ lit: \"a\" }, { lit: \"b\" }] }, quant: \"?\" }, { rep: { lit: \"c\" }, quant: \"+\" }] }",
+     "outPretty": "{\n  seq: [\n    { rep: { alt: [{ lit: \"a\" }, { lit: \"b\" }] }, quant: \"?\" },\n    { rep: { lit: \"c\" }, quant: \"+\" }\n  ]\n}"
+    },
+    {
+     "in": "((a))",
+     "out": {
+      "lit": "a"
+     },
+     "outShort": "{ lit: \"a\" }",
+     "outPretty": "{ lit: \"a\" }"
+    },
+    {
+     "in": "a-b",
+     "out": {
+      "seq": [
+       {
+        "lit": "a"
+       },
+       {
+        "lit": "-"
+       },
+       {
+        "lit": "b"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \"a\" }, { lit: \"-\" }, { lit: \"b\" }] }",
+     "outPretty": "{ seq: [{ lit: \"a\" }, { lit: \"-\" }, { lit: \"b\" }] }"
+    },
+    {
+     "in": " a",
+     "out": {
+      "seq": [
+       {
+        "lit": " "
+       },
+       {
+        "lit": "a"
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ lit: \" \" }, { lit: \"a\" }] }",
+     "outPretty": "{ seq: [{ lit: \" \" }, { lit: \"a\" }] }"
+    },
+    {
+     "in": "(a|b)(c|d)",
+     "out": {
+      "seq": [
+       {
+        "alt": [
+         {
+          "lit": "a"
+         },
+         {
+          "lit": "b"
+         }
+        ]
+       },
+       {
+        "alt": [
+         {
+          "lit": "c"
+         },
+         {
+          "lit": "d"
+         }
+        ]
+       }
+      ]
+     },
+     "outShort": "{ seq: [{ alt: [{ lit: \"a\" }, { lit: \"b\" }] }, { alt: [{ lit: \"c\" }, { lit: \"d\" }] }] }",
+     "outPretty": "{\n  seq: [\n    { alt: [{ lit: \"a\" }, { lit: \"b\" }] },\n    { alt: [{ lit: \"c\" }, { lit: \"d\" }] }\n  ]\n}"
+    },
+    {
+     "in": "(|a)",
+     "out": {
+      "alt": [
+       {
+        "seq": []
+       },
+       {
+        "lit": "a"
+       }
+      ]
+     },
+     "outShort": "{ alt: [{ seq: [] }, { lit: \"a\" }] }",
+     "outPretty": "{ alt: [{ seq: [] }, { lit: \"a\" }] }"
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(a",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "*",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a**",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a|*",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(*a)",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "[^]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[a",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "[a-]",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "[z-a]",
+     "reject": true
+    },
+    {
+     "in": "\\",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a+?",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a?*",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "^a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a$",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "a]",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(a|b",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a(?)",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 3,
+   "mundo": "After the tree comes the machine: Thompson’s construction turns each node into a piece of an automaton. In Go, the <code>regexp/syntax</code> package performs this parse, and the result runs in linear time in the size of the text.",
+   "links": [
+    [
+     "Regular Expression Matching Can Be Simple And Fast",
+     "https://swtch.com/~rsc/regexp/regexp1.html",
+     "Russ Cox: from the tree to the automaton, and why backtracking can blow up."
+    ]
+   ]
+  },
+  {
+   "id": "setas",
+   "mod": 4,
+   "title": "Try and backtrack",
+   "concept": "backtracking when one symbol is not enough",
+   "tags": [
+    "backtracking",
+    "unbounded lookahead"
+   ],
+   "summary": "<code>(a, b) =&gt; a + b</code> is a function; <code>(a + b) * 2</code> is a parenthesized calculation. Both start with <code>(</code>, and you can only tell which is which after the <code>)</code>, which may be far away. When one symbol of lookahead cannot decide, the parser <b>tries</b> one path and, if it fails, <b>backtracks</b>.",
+   "grammar": "(* spaces may appear between any symbols *)\nexpr    = func | sum ;\nfunc    = params \"=>\" expr ;\nparams  = name | \"(\" [ name { \",\" name } ] \")\" ;\nsum     = product { ( \"+\" | \"-\" ) product } ;\nproduct = atom { \"*\" atom } ;\natom    = number | name | \"(\" expr \")\" ;\nname    = letter { letter | digit } ;\nnumber  = digit { digit } ;\nletter  = \"a\"..\"z\" | \"A\"..\"Z\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "A compact tree:<pre class=\"src\">42               → 42\nx                → \"x\"\na + b            → [\"+\", \"a\", \"b\"]            // also \"-\" and \"*\"\n(a, b) =&gt; a + b  → { params: [\"a\", \"b\"], body: [\"+\", \"a\", \"b\"] }</pre>Parentheses only group. The tests check the <b>position</b> of some errors: once the arrow <code>=&gt;</code> has been read, an error in the body must be reported in the body, not way back at the start.",
+   "theory": "<p>Left-factoring does not solve this case. A common prefix exists, but inside the parentheses the two alternatives have different shapes: a list of names in one case, an arbitrary expression in the other. And the decision hinges on a <code>=&gt;</code> that only shows up after the <code>)</code>: no fixed number of lookahead symbols is enough. The grammar is not LL(k) for any k.</p><p>The way out is to <b>speculate</b>: save the position, try the more specific alternative, and if it throws <code>ParseError</code>, restore the position and take the other branch. The cursor is just an index, so backtracking is a single assignment:</p><pre class=\"src\">const start = s.pos;\ntry { return rule(); }\ncatch (e) {\n  if (!(e instanceof ParseError)) throw e;\n  s.pos = start;\n  return null;\n}</pre><p>The catch is <b>how far</b> to speculate. If the entire function is wrapped in a speculative attempt, an error in the body (<code>(a, b) =&gt; a +</code>) unwinds everything, the parser tries to read <code>(a, b)</code> as an expression, and complains about the comma at position 2: a real error, in the wrong place. Speculate only on the header, <code>params \"=&gt;\"</code>. Once past the arrow, it is definitely a function: from there on, errors stick. That point of no return is what PEG parsers call a <i>cut</i>.</p><p>Backtracking has a cost: the speculated slice is read twice. Here it is cheap, because <code>params</code> fails quickly. When the speculated rule calls <code>expr</code> again, each nesting level can double the work, and the classic cure is caching results by position (memoization, i.e. <i>packrat parsing</i>). In the Try It call tree, failed attempts appear marked.</p>",
+   "hints": [
+    "Complete <code>attempt()</code>: <code>try { return rule(); } catch (e) { ... }</code>. In the <code>catch</code>, rethrow anything that is not a <code>ParseError</code>, restore <code>s.pos = start</code>, and return <code>null</code>.",
+    "Write a rule just for the header, <code>params()</code> followed by <code>s.expect('=&gt;')</code>, returning the list of names. That is what you pass to <code>attempt</code>.",
+    "In <code>expr()</code>: <code>const ps = attempt(header);</code> If it is not <code>null</code>, return <code>{ params: ps, body: expr() }</code>, with the body’s <code>expr()</code> <b>outside</b> the speculative attempt. Compare against <code>null</code>, and remember that in <code>() =&gt; 1</code> the parameter list is empty."
+   ],
+   "sample": "(a, b) => (c) => a * (b + c)",
+   "starter": "let s: Scanner;\n\ntype Expr = number | string | [string, Expr, Expr] | { params: string[]; body: Expr };\n\nfunction parse(src: string): Expr {\n  s = new Scanner(src);\n  const e = expr();\n  s.skipWs();\n  s.expectEnd();\n  return e;\n}\n\n// Skips whitespace and tries to match p.\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\n// Runs the rule. If it throws ParseError, the cursor should rewind\n// to where it was and the result should be null.\nfunction attempt<T>(rule: () => T): T | null {\n  const start = s.pos;\n  // TODO: try/catch. Any error other than ParseError is a bug: rethrow it.\n  return rule();\n}\n\nfunction expr(): Expr {\n  // TODO: if the input starts with params \"=>\", it is a function.\n  // Speculate with attempt(); if it is not a function, fall through to sum().\n  return sum();\n}\n\nfunction params(): string[] {\n  if (!tok('(')) return [name()];\n  const ps: string[] = [];\n  if (tok(')')) return ps;\n  ps.push(name());\n  while (tok(',')) ps.push(name());\n  s.skipWs();\n  s.expect(')');\n  return ps;\n}\n\nfunction sum(): Expr {\n  let e = product(), op;\n  while ((op = tok(/[-+]/))) e = [op, e, product()];\n  return e;\n}\n\nfunction product(): Expr {\n  let e = atom();\n  while (tok('*')) e = ['*', e, atom()];\n  return e;\n}\n\nfunction atom(): Expr {\n  if (tok('(')) {\n    const e = expr();\n    s.skipWs();\n    s.expect(')');\n    return e;\n  }\n  s.skipWs();\n  if (s.check(/[0-9]/)) return Number(s.expect(/[0-9]+/, 'a number'));\n  return name();\n}\n\nfunction name(): string {\n  s.skipWs();\n  return s.expect(/[A-Za-z][A-Za-z0-9]*/, 'a name');\n}\n",
+   "solution": "let s: Scanner;\n\ntype Expr = number | string | [string, Expr, Expr] | { params: string[]; body: Expr };\n\nfunction parse(src: string): Expr {\n  s = new Scanner(src);\n  const e = expr();\n  s.skipWs();\n  s.expectEnd();\n  return e;\n}\n\n// Skips whitespace and tries to match p.\nfunction tok(p: string | RegExp): string | null {\n  s.skipWs();\n  return s.match(p);\n}\n\n// Runs the rule. If it throws ParseError, rewinds the cursor and returns null.\nfunction attempt<T>(rule: () => T): T | null {\n  const start = s.pos;\n  try {\n    return rule();\n  } catch (e) {\n    if (!(e instanceof ParseError)) throw e;   // real bug: let it propagate\n    s.pos = start;\n    return null;\n  }\n}\n\nfunction expr(): Expr {\n  const ps = attempt(header);                  // speculate only up to the arrow\n  if (ps !== null) return { params: ps, body: expr() };   // past the arrow: no turning back\n  return sum();\n}\n\n// params \"=>\"\nfunction header(): string[] {\n  const ps = params();\n  s.skipWs();\n  s.expect('=>');\n  return ps;\n}\n\nfunction params(): string[] {\n  if (!tok('(')) return [name()];\n  const ps: string[] = [];\n  if (tok(')')) return ps;\n  ps.push(name());\n  while (tok(',')) ps.push(name());\n  s.skipWs();\n  s.expect(')');\n  return ps;\n}\n\nfunction sum(): Expr {\n  let e = product(), op;\n  while ((op = tok(/[-+]/))) e = [op, e, product()];\n  return e;\n}\n\nfunction product(): Expr {\n  let e = atom();\n  while (tok('*')) e = ['*', e, atom()];\n  return e;\n}\n\nfunction atom(): Expr {\n  if (tok('(')) {\n    const e = expr();\n    s.skipWs();\n    s.expect(')');\n    return e;\n  }\n  s.skipWs();\n  if (s.check(/[0-9]/)) return Number(s.expect(/[0-9]+/, 'a number'));\n  return name();\n}\n\nfunction name(): string {\n  s.skipWs();\n  return s.expect(/[A-Za-z][A-Za-z0-9]*/, 'a name');\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2",
+     "out": [
+      "+",
+      1,
+      2
+     ],
+     "outShort": "[\"+\", 1, 2]",
+     "outPretty": "[\"+\", 1, 2]"
+    },
+    {
+     "in": "a + b * 2",
+     "out": [
+      "+",
+      "a",
+      [
+       "*",
+       "b",
+       2
+      ]
+     ],
+     "outShort": "[\"+\", \"a\", [\"*\", \"b\", 2]]",
+     "outPretty": "[\"+\", \"a\", [\"*\", \"b\", 2]]"
+    },
+    {
+     "in": "(a + b) * 2",
+     "out": [
+      "*",
+      [
+       "+",
+       "a",
+       "b"
+      ],
+      2
+     ],
+     "outShort": "[\"*\", [\"+\", \"a\", \"b\"], 2]",
+     "outPretty": "[\"*\", [\"+\", \"a\", \"b\"], 2]"
+    },
+    {
+     "in": "a - b - c",
+     "out": [
+      "-",
+      [
+       "-",
+       "a",
+       "b"
+      ],
+      "c"
+     ],
+     "outShort": "[\"-\", [\"-\", \"a\", \"b\"], \"c\"]",
+     "outPretty": "[\"-\", [\"-\", \"a\", \"b\"], \"c\"]"
+    },
+    {
+     "in": "x",
+     "out": "x",
+     "outShort": "\"x\"",
+     "outPretty": "\"x\""
+    },
+    {
+     "in": "(x)",
+     "out": "x",
+     "outShort": "\"x\"",
+     "outPretty": "\"x\""
+    },
+    {
+     "in": "((x))",
+     "out": "x",
+     "outShort": "\"x\"",
+     "outPretty": "\"x\""
+    },
+    {
+     "in": "(x) + 1",
+     "out": [
+      "+",
+      "x",
+      1
+     ],
+     "outShort": "[\"+\", \"x\", 1]",
+     "outPretty": "[\"+\", \"x\", 1]"
+    },
+    {
+     "in": "x => x + 1",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "body": [
+       "+",
+       "x",
+       1
+      ]
+     },
+     "outShort": "{ params: [\"x\"], body: [\"+\", \"x\", 1] }",
+     "outPretty": "{ params: [\"x\"], body: [\"+\", \"x\", 1] }"
+    },
+    {
+     "in": "(a, b) => a + b",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "body": [
+       "+",
+       "a",
+       "b"
+      ]
+     },
+     "outShort": "{ params: [\"a\", \"b\"], body: [\"+\", \"a\", \"b\"] }",
+     "outPretty": "{ params: [\"a\", \"b\"], body: [\"+\", \"a\", \"b\"] }"
+    },
+    {
+     "in": "() => 42",
+     "out": {
+      "params": [],
+      "body": 42
+     },
+     "outShort": "{ params: [], body: 42 }",
+     "outPretty": "{ params: [], body: 42 }"
+    },
+    {
+     "in": "(x) => x",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "body": "x"
+     },
+     "outShort": "{ params: [\"x\"], body: \"x\" }",
+     "outPretty": "{ params: [\"x\"], body: \"x\" }"
+    },
+    {
+     "in": "(a) => (b)",
+     "out": {
+      "params": [
+       "a"
+      ],
+      "body": "b"
+     },
+     "outShort": "{ params: [\"a\"], body: \"b\" }",
+     "outPretty": "{ params: [\"a\"], body: \"b\" }"
+    },
+    {
+     "in": "a => b => a + b",
+     "out": {
+      "params": [
+       "a"
+      ],
+      "body": {
+       "params": [
+        "b"
+       ],
+       "body": [
+        "+",
+        "a",
+        "b"
+       ]
+      }
+     },
+     "outShort": "{ params: [\"a\"], body: { params: [\"b\"], body: [\"+\", \"a\", \"b\"] } }",
+     "outPretty": "{\n  params: [\"a\"],\n  body: { params: [\"b\"], body: [\"+\", \"a\", \"b\"] }\n}"
+    },
+    {
+     "in": "(a, b) => (c) => a * (b + c)",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "body": {
+       "params": [
+        "c"
+       ],
+       "body": [
+        "*",
+        "a",
+        [
+         "+",
+         "b",
+         "c"
+        ]
+       ]
+      }
+     },
+     "outShort": "{ params: [\"a\", \"b\"], body: { params: [\"c\"], body: [\"*\", \"a\", [\"+\", \"b\", \"c\"]] } }",
+     "outPretty": "{\n  params: [\"a\", \"b\"],\n  body: { params: [\"c\"], body: [\"*\", \"a\", [\"+\", \"b\", \"c\"]] }\n}"
+    },
+    {
+     "in": "(f => f) + 1",
+     "out": [
+      "+",
+      {
+       "params": [
+        "f"
+       ],
+       "body": "f"
+      },
+      1
+     ],
+     "outShort": "[\"+\", { params: [\"f\"], body: \"f\" }, 1]",
+     "outPretty": "[\"+\", { params: [\"f\"], body: \"f\" }, 1]"
+    },
+    {
+     "in": "(x=>x)",
+     "out": {
+      "params": [
+       "x"
+      ],
+      "body": "x"
+     },
+     "outShort": "{ params: [\"x\"], body: \"x\" }",
+     "outPretty": "{ params: [\"x\"], body: \"x\" }"
+    },
+    {
+     "in": "( a , b )=>a",
+     "out": {
+      "params": [
+       "a",
+       "b"
+      ],
+      "body": "a"
+     },
+     "outShort": "{ params: [\"a\", \"b\"], body: \"a\" }",
+     "outPretty": "{ params: [\"a\", \"b\"], body: \"a\" }"
+    },
+    {
+     "in": "2 * (x => x)",
+     "out": [
+      "*",
+      2,
+      {
+       "params": [
+        "x"
+       ],
+       "body": "x"
+      }
+     ],
+     "outShort": "[\"*\", 2, { params: [\"x\"], body: \"x\" }]",
+     "outPretty": "[\"*\", 2, { params: [\"x\"], body: \"x\" }]"
+    },
+    {
+     "in": "((((a + 1))))",
+     "out": [
+      "+",
+      "a",
+      1
+     ],
+     "outShort": "[\"+\", \"a\", 1]",
+     "outPretty": "[\"+\", \"a\", 1]"
+    },
+    {
+     "in": "(a, b) =>",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "x =>",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "(a, b) => a +",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "(x => ) + 1",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "x => y =>",
+     "reject": true,
+     "pos": 9
+    },
+    {
+     "in": "() => (",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "(a, b)",
+     "reject": true
+    },
+    {
+     "in": "(a, 1) => a",
+     "reject": true
+    },
+    {
+     "in": "=> x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 => x",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "(",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(a b) => a",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "x => => y",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    }
+   ],
+   "nivel": 3,
+   "mundo": "TypeScript’s parser does this for arrow functions: it looks ahead and, when it cannot decide, parses as a function inside a <code>tryParse</code>, rolling back if it fails. The ECMAScript specification solves it a different way, with a “cover grammar” that accepts both forms and reinterprets afterward.",
+   "links": [
+    [
+     "PEP 617: New PEG parser for CPython",
+     "https://peps.python.org/pep-0617/",
+     "Why Python switched from LL(1) to PEG with memoization, and what it cost."
+    ]
+   ]
+  },
+  {
+   "id": "mini",
+   "mod": 4,
+   "title": "Mini-language",
+   "concept": "AST and interpreter",
+   "tags": [
+    "AST",
+    "interpreter"
+   ],
+   "summary": "The final boss: a small, complete language with block-scoped variables, <code>if/else</code>, <code>while</code>, <code>print</code>, and comments. This time the parser builds a tree and an interpreter executes it.",
+   "grammar": "(* comments start with # and run to the end of the line;\n   ident and number are as in the calculator, and reserved words are not ident *)\nprogram = { stmt } ;\nstmt    = \"let\" ident \"=\" expr \";\"\n        | ident \"=\" expr \";\"\n        | \"print\" expr { \",\" expr } \";\"\n        | if_stmt\n        | \"while\" \"(\" expr \")\" block\n        | block ;\nif_stmt = \"if\" \"(\" expr \")\" block [ \"else\" ( if_stmt | block ) ] ;\nblock   = \"{\" { stmt } \"}\" ;\nexpr    = or ;\nor      = and { \"||\" and } ;\nand     = eq { \"&&\" eq } ;\neq      = rel { ( \"==\" | \"!=\" ) rel } ;\nrel     = add [ ( \"<=\" | \">=\" | \"<\" | \">\" ) add ] ;\nadd     = mul { ( \"+\" | \"-\" ) mul } ;\nmul     = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary   = ( \"-\" | \"!\" ) unary | primary ;\nprimary = number | string | \"true\" | \"false\" | ident | \"(\" expr \")\" ;\nstring  = '\"' { ? any character except quotes ? } '\"' ;",
+   "returns": "An array of strings with the program’s output: each <code>print</code> produces one line with values converted via <code>String()</code> and separated by spaces. <code>print 1, \"a\";</code> → <code>[\"1 a\"]</code>. Operators follow JavaScript (<code>+</code> concatenates strings, <code>==</code> is <code>===</code>). Reading or assigning an undeclared variable throws <code>ParseError</code>, pointing at the name. The tests check the <b>position</b> of several errors: the start of the token that does not fit.",
+   "theory": "<p>So far every function returned a value during the parse. With <code>while</code> that does not work: the loop body has to run many times, while the source text is read only once. The way out is to split into two phases: the parser builds an <b>abstract syntax tree</b> (AST), and an <b>interpreter</b> walks the tree as many times as needed.</p><p>The AST shape is up to you; only the output is checked. One suggestion: <code>{ k: 'let', name, e }</code>, <code>{ k: 'while', cond, body }</code>, <code>{ k: 'bin', op, a, b }</code>.</p><p>Two grammar choices deserve attention. Braced blocks <code>{ }</code> are <b>required</b> on <code>if</code> and <code>while</code>, which eliminates the <i>dangling else</i> ambiguity. And a statement starting with a name can only be an assignment; that is why <code>x + 1;</code> is a syntax error.</p>",
+   "hints": [
+    "The starter code’s lexer already recognizes keywords, numbers, strings, identifiers, operators, and comments. Start with statements.",
+    "Block scope: the interpreter takes an environment <code>{ vars: Map, parent }</code>. <code>let</code> defines in the current environment; assignment and lookup walk up the <code>parent</code> chain until they find the name.",
+    "For expressions, reuse the Pratt parser from the precedence exercise, building AST nodes instead of computing values. Do not forget the non-associative rule for <code>rel</code>."
+   ],
+   "sample": "# sum of even numbers from 1 to 10\nlet i = 1;\nlet sum = 0;\nwhile (i <= 10) {\n  if (i % 2 == 0) { sum = sum + i; }\n  i = i + 1;\n}\nprint \"sum:\", sum;",
+   "starter": "let ts: TokenStream;\n\n// the tree (AST): the format is up to you; this is a suggestion\ntype Expr =\n  | { k: 'lit'; v: number | string | boolean }\n  | { k: 'var'; name: string; pos: number }\n  | { k: 'un'; op: string; a: Expr }\n  | { k: 'bin'; op: string; a: Expr; b: Expr };\ntype Block = { k: 'block'; body: Stmt[] };\ntype Stmt =\n  | { k: 'let'; name: string; e: Expr }\n  | { k: 'set'; name: string; e: Expr; pos: number }\n  | { k: 'print'; es: Expr[] }\n  | { k: 'if'; cond: Expr; then: Block; elseBranch: Block | Stmt | null }\n  | { k: 'while'; cond: Expr; body: Block }\n  | Block;\ntype Env = { vars: Map<string, any>; parent: Env | null };\n\nconst KEYWORDS = new Set(['let', 'print', 'if', 'else', 'while', 'true', 'false']);\n\nfunction parse(src: string): string[] {\n  ts = new TokenStream(lex(src), src);\n  const prog: Stmt[] = [];\n  while (!ts.eof()) prog.push(stmt());\n  const output: string[] = [];\n  exec(prog, { vars: new Map(), parent: null }, output);\n  return output;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.match('#')) { s.match(/[^\\n]*/); continue; }   // comment\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) {\n      type = KEYWORDS.has(m) ? 'kw' : 'ident'; value = m;\n    } else if (s.match('\"')) {\n      value = s.match(/[^\"]*/);\n      s.expect('\"', 'closing quote (\")');\n      type = 'str';\n    } else if ((m = s.match(/==|!=|<=|>=|&&|\\|\\||[-+*\\/%<>=!(){};,]/))) {\n      type = 'op'; value = m;\n    } else s.error('unexpected character');\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction stmt(): Stmt {\n  if (ts.match('kw', 'let')) {\n    const name = ts.expect('ident').value;\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'let', name, e };\n  }\n  // TODO: assignment, print, if, while, block\n  ts.error('expected a statement');\n}\n\n// expressions: Pratt building { k: 'bin', op, a, b } nodes\nconst BP: Record<string, number> = {\n  '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,\n  '+': 5, '-': 5, '*': 6, '/': 6, '%': 6\n};\n\nfunction expr(minBp: number): Expr {\n  let left = primary();   // TODO: unary \"-\" and \"!\"\n  for (;;) {\n    const t = ts.peek();\n    if (t.type !== 'op' || !Object.hasOwn(BP, t.value) || BP[t.value] < minBp) break;\n    ts.next();\n    left = { k: 'bin', op: t.value, a: left, b: expr(BP[t.value] + 1) };\n  }\n  return left;\n}\n\nfunction primary(): Expr {\n  const t = ts.next();\n  if (t.type === 'num' || t.type === 'str') return { k: 'lit', v: t.value };\n  // TODO: true, false, name, \"(\" expr \")\"\n  ts.error('expected an expression', t);\n}\n\n// ---------- interpreter ----------\nfunction exec(list: Stmt[], env: Env, output: string[]): void {\n  for (const i of list) {\n    switch (i.k) {\n      case 'let': env.vars.set(i.name, evalExpr(i.e, env)); break;\n      // TODO: set, print, if, while, block\n    }\n  }\n}\n\nfunction evalExpr(n: Expr, env: Env): any {\n  switch (n.k) {\n    case 'lit': return n.v;\n    case 'bin': {\n      const a = evalExpr(n.a, env), b = evalExpr(n.b, env);\n      switch (n.op) {\n        case '+': return a + b;    case '-': return a - b;\n        case '*': return a * b;    case '/': return a / b;    case '%': return a % b;\n        case '<': return a < b;    case '>': return a > b;\n        case '<=': return a <= b;  case '>=': return a >= b;\n        case '==': return a === b; case '!=': return a !== b;\n        case '&&': return a && b;  case '||': return a || b;\n      }\n    }\n    // TODO: variables and unary operators\n  }\n}\n",
+   "solution": "let ts: TokenStream;\n\n// the tree (AST): the format is up to you; this is a suggestion\ntype Expr =\n  | { k: 'lit'; v: number | string | boolean }\n  | { k: 'var'; name: string; pos: number }\n  | { k: 'un'; op: string; a: Expr }\n  | { k: 'bin'; op: string; a: Expr; b: Expr };\ntype Block = { k: 'block'; body: Stmt[] };\ntype Stmt =\n  | { k: 'let'; name: string; e: Expr }\n  | { k: 'set'; name: string; e: Expr; pos: number }\n  | { k: 'print'; es: Expr[] }\n  | { k: 'if'; cond: Expr; then: Block; elseBranch: Block | Stmt | null }\n  | { k: 'while'; cond: Expr; body: Block }\n  | Block;\ntype Env = { vars: Map<string, any>; parent: Env | null };\n\nconst KEYWORDS = new Set(['let', 'print', 'if', 'else', 'while', 'true', 'false']);\n\nfunction parse(src: string): string[] {\n  ts = new TokenStream(lex(src), src);\n  const prog: Stmt[] = [];\n  while (!ts.eof()) prog.push(stmt());\n  const output: string[] = [];\n  exec(prog, { vars: new Map(), parent: null }, output);\n  return output;\n}\n\n// ---------- lexer ----------\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.match('#')) { s.match(/[^\\n]*/); continue; }\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+(\\.[0-9]+)?/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) {\n      type = KEYWORDS.has(m) ? 'kw' : 'ident'; value = m;\n    } else if (s.match('\"')) {\n      value = s.match(/[^\"]*/);\n      s.expect('\"', 'closing quote (\")');\n      type = 'str';\n    } else if ((m = s.match(/==|!=|<=|>=|&&|\\|\\||[-+*\\/%<>=!(){};,]/))) {\n      type = 'op'; value = m;\n    } else s.error('unexpected character');\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser ----------\nfunction stmt(): Stmt {\n  const t = ts.peek();\n  if (ts.match('kw', 'let')) {\n    const name = ts.expect('ident').value;\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'let', name, e };\n  }\n  if (t.type === 'ident') {\n    ts.next();\n    ts.expect('op', '=');\n    const e = expr(0);\n    ts.expect('op', ';');\n    return { k: 'set', name: t.value, e, pos: t.start };\n  }\n  if (ts.match('kw', 'print')) {\n    const es = [expr(0)];\n    while (ts.match('op', ',')) es.push(expr(0));\n    ts.expect('op', ';');\n    return { k: 'print', es };\n  }\n  if (ts.check('kw', 'if')) return ifStmt();\n  if (ts.match('kw', 'while')) {\n    ts.expect('op', '(');\n    const cond = expr(0);\n    ts.expect('op', ')');\n    return { k: 'while', cond, body: block() };\n  }\n  if (ts.check('op', '{')) return block();\n  ts.error('expected a statement');\n}\n\nfunction ifStmt(): Stmt {\n  ts.expect('kw', 'if');\n  ts.expect('op', '(');\n  const cond = expr(0);\n  ts.expect('op', ')');\n  const then = block();\n  let elseBranch: Block | Stmt | null = null;\n  if (ts.match('kw', 'else')) elseBranch = ts.check('kw', 'if') ? ifStmt() : block();\n  return { k: 'if', cond, then, elseBranch };\n}\n\nfunction block(): Block {\n  ts.expect('op', '{');\n  const body: Stmt[] = [];\n  while (!ts.check('op', '}')) {\n    if (ts.eof()) ts.error('unclosed block: expected \"}\"');\n    body.push(stmt());\n  }\n  ts.expect('op', '}');\n  return { k: 'block', body };\n}\n\n// ---------- expressions (Pratt) ----------\nconst BP: Record<string, number> = {\n  '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,\n  '+': 5, '-': 5, '*': 6, '/': 6, '%': 6\n};\nconst REL = new Set(['<', '>', '<=', '>=']);\n\nfunction expr(minBp: number): Expr {\n  let left = prefix();\n  let rel = false;\n  for (;;) {\n    const t = ts.peek();\n    if (t.type !== 'op' || !Object.hasOwn(BP, t.value) || BP[t.value] < minBp) break;\n    ts.next();\n    if (REL.has(t.value) && rel) ts.error('comparisons are not associative', t);\n    rel = REL.has(t.value);\n    left = { k: 'bin', op: t.value, a: left, b: expr(BP[t.value] + 1) };\n  }\n  return left;\n}\n\nfunction prefix(): Expr {\n  const t = ts.peek();\n  if (ts.match('op', '-') || ts.match('op', '!')) return { k: 'un', op: t.value, a: expr(7) };\n  ts.next();\n  if (t.type === 'num' || t.type === 'str') return { k: 'lit', v: t.value };\n  if (t.type === 'kw' && (t.value === 'true' || t.value === 'false')) return { k: 'lit', v: t.value === 'true' };\n  if (t.type === 'ident') return { k: 'var', name: t.value, pos: t.start };\n  if (t.type === 'op' && t.value === '(') {\n    const e = expr(0);\n    ts.expect('op', ')');\n    return e;\n  }\n  ts.error('expected an expression', t);\n}\n\n// ---------- interpreter ----------\nfunction lookup(env: Env, name: string, pos: number): Env {\n  for (let a: Env | null = env; a; a = a.parent) if (a.vars.has(name)) return a;\n  throw new ParseError('undeclared variable: ' + name, pos);\n}\n\nfunction exec(list: Stmt[], env: Env, output: string[]): void {\n  for (const i of list) {\n    switch (i.k) {\n      case 'let':   env.vars.set(i.name, evalExpr(i.e, env)); break;\n      case 'set':   lookup(env, i.name, i.pos).vars.set(i.name, evalExpr(i.e, env)); break;\n      case 'print': output.push(i.es.map(e => String(evalExpr(e, env))).join(' ')); break;\n      case 'if':\n        if (evalExpr(i.cond, env)) exec([i.then], env, output);\n        else if (i.elseBranch) exec([i.elseBranch], env, output);\n        break;\n      case 'while':\n        while (evalExpr(i.cond, env)) exec([i.body], env, output);\n        break;\n      case 'block': exec(i.body, { vars: new Map(), parent: env }, output); break;\n    }\n  }\n}\n\nfunction evalExpr(n: Expr, env: Env): any {\n  switch (n.k) {\n    case 'lit': return n.v;\n    case 'var': return lookup(env, n.name, n.pos).vars.get(n.name);\n    case 'un':  return n.op === '-' ? -evalExpr(n.a, env) : !evalExpr(n.a, env);\n    case 'bin': {\n      if (n.op === '&&') return evalExpr(n.a, env) && evalExpr(n.b, env);\n      if (n.op === '||') return evalExpr(n.a, env) || evalExpr(n.b, env);\n      const a = evalExpr(n.a, env), b = evalExpr(n.b, env);\n      switch (n.op) {\n        case '+': return a + b;    case '-': return a - b;\n        case '*': return a * b;    case '/': return a / b;    case '%': return a % b;\n        case '<': return a < b;    case '>': return a > b;\n        case '<=': return a <= b;  case '>=': return a >= b;\n        case '==': return a === b; case '!=': return a !== b;\n      }\n    }\n  }\n}\n",
+   "tests": [
+    {
+     "in": "print 1 + 2;",
+     "out": [
+      "3"
+     ],
+     "outShort": "[\"3\"]",
+     "outPretty": "[\"3\"]"
+    },
+    {
+     "in": "let x = 10; let y = x * 2; print x, y;",
+     "out": [
+      "10 20"
+     ],
+     "outShort": "[\"10 20\"]",
+     "outPretty": "[\"10 20\"]"
+    },
+    {
+     "in": "let s = \"ola\"; print s + \", mundo\";",
+     "out": [
+      "ola, mundo"
+     ],
+     "outShort": "[\"ola, mundo\"]",
+     "outPretty": "[\"ola, mundo\"]"
+    },
+    {
+     "in": "let i = 1; let soma = 0; while (i <= 10) { soma = soma + i; i = i + 1; } print soma;",
+     "out": [
+      "55"
+     ],
+     "outShort": "[\"55\"]",
+     "outPretty": "[\"55\"]"
+    },
+    {
+     "in": "let i = 1;\nwhile (i <= 15) {\n  if (i % 15 == 0) { print \"FizzBuzz\"; }\n  else if (i % 3 == 0) { print \"Fizz\"; }\n  else if (i % 5 == 0) { print \"Buzz\"; }\n  else { print i; }\n  i = i + 1;\n}",
+     "out": [
+      "1",
+      "2",
+      "Fizz",
+      "4",
+      "Buzz",
+      "Fizz",
+      "7",
+      "8",
+      "Fizz",
+      "Buzz",
+      "11",
+      "Fizz",
+      "13",
+      "14",
+      "FizzBuzz"
+     ],
+     "outShort": "[\"1\", \"2\", \"Fizz\", \"4\", \"Buzz\", \"Fizz\", \"7\", \"8\", \"Fizz\", \"Buzz\", \"11\", \"Fizz\", \"13\", \"14\", \"FizzBuzz\"]",
+     "outPretty": "[\n  \"1\",\n  \"2\",\n  \"Fizz\",\n  \"4\",\n  \"Buzz\",\n  \"Fizz\",\n  \"7\",\n  \"8\",\n  \"Fizz\",\n  \"Buzz\",\n  \"11\",\n  \"Fizz\",\n  \"13\",\n  \"14\",\n  \"FizzBuzz\"\n]"
+    },
+    {
+     "in": "# os 10 primeiros números de Fibonacci\nlet a = 0; let b = 1; let n = 0;\nwhile (n < 10) {\n  print a;\n  let t = a + b;\n  a = b; b = t;\n  n = n + 1;\n}",
+     "out": [
+      "0",
+      "1",
+      "1",
+      "2",
+      "3",
+      "5",
+      "8",
+      "13",
+      "21",
+      "34"
+     ],
+     "outShort": "[\"0\", \"1\", \"1\", \"2\", \"3\", \"5\", \"8\", \"13\", \"21\", \"34\"]",
+     "outPretty": "[\"0\", \"1\", \"1\", \"2\", \"3\", \"5\", \"8\", \"13\", \"21\", \"34\"]"
+    },
+    {
+     "in": "let x = 1; { let x = 2; print x; } print x;",
+     "out": [
+      "2",
+      "1"
+     ],
+     "outShort": "[\"2\", \"1\"]",
+     "outPretty": "[\"2\", \"1\"]"
+    },
+    {
+     "in": "let x = 1; { x = 5; } print x;",
+     "out": [
+      "5"
+     ],
+     "outShort": "[\"5\"]",
+     "outPretty": "[\"5\"]"
+    },
+    {
+     "in": "# comentário\nprint 1; # fim\n# outro",
+     "out": [
+      "1"
+     ],
+     "outShort": "[\"1\"]",
+     "outPretty": "[\"1\"]"
+    },
+    {
+     "in": "",
+     "out": [],
+     "outShort": "[]",
+     "outPretty": "[]"
+    },
+    {
+     "in": "print 1 < 2 && !(3 == 4), 7 % 3, -2 * -3;",
+     "out": [
+      "true 1 6"
+     ],
+     "outShort": "[\"true 1 6\"]",
+     "outPretty": "[\"true 1 6\"]"
+    },
+    {
+     "in": "print \"a\" + 1 + 2, 1 + 2 + \"a\";",
+     "out": [
+      "a12 3a"
+     ],
+     "outShort": "[\"a12 3a\"]",
+     "outPretty": "[\"a12 3a\"]"
+    },
+    {
+     "in": "print 10 - 4 - 3, 2 * 3 % 4, 2 * (3 + 4);",
+     "out": [
+      "3 2 14"
+     ],
+     "outShort": "[\"3 2 14\"]",
+     "outPretty": "[\"3 2 14\"]"
+    },
+    {
+     "in": "let n = 7; if (n > 5) { if (n > 10) { print \"grande\"; } else { print \"médio\"; } } else { print \"pequeno\"; }",
+     "out": [
+      "médio"
+     ],
+     "outShort": "[\"médio\"]",
+     "outPretty": "[\"médio\"]"
+    },
+    {
+     "in": "print 1 + 2 * 3, 8 - 6 / 2;",
+     "out": [
+      "7 5"
+     ],
+     "outShort": "[\"7 5\"]",
+     "outPretty": "[\"7 5\"]"
+    },
+    {
+     "in": "print -1 + 2, !false && false, !true == false;",
+     "out": [
+      "1 false true"
+     ],
+     "outShort": "[\"1 false true\"]",
+     "outPretty": "[\"1 false true\"]"
+    },
+    {
+     "in": "print 1 == true, \"1\" == 1, 0 != false;",
+     "out": [
+      "false false true"
+     ],
+     "outShort": "[\"false false true\"]",
+     "outPretty": "[\"false false true\"]"
+    },
+    {
+     "in": "let i = 0; while (i < 3) { let i2 = i * i; print i2; i = i + 1; }",
+     "out": [
+      "0",
+      "1",
+      "4"
+     ],
+     "outShort": "[\"0\", \"1\", \"4\"]",
+     "outPretty": "[\"0\", \"1\", \"4\"]"
+    },
+    {
+     "in": "let a = 1; if (a == 1) { let a = 2; a = a + 1; print a; } print a;",
+     "out": [
+      "3",
+      "1"
+     ],
+     "outShort": "[\"3\", \"1\"]",
+     "outPretty": "[\"3\", \"1\"]"
+    },
+    {
+     "in": "if (false) { print 1; } else if (false) { print 2; } print \"fim\";",
+     "out": [
+      "fim"
+     ],
+     "outShort": "[\"fim\"]",
+     "outPretty": "[\"fim\"]"
+    },
+    {
+     "in": "print 1",
+     "reject": true,
+     "pos": 7
+    },
+    {
+     "in": "let = 5;",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "if x { }",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "let x = true; if x { print 1; }",
+     "reject": true,
+     "pos": 17
+    },
+    {
+     "in": "while (true) print 1;",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "let x = 1; x + 1;",
+     "reject": true,
+     "pos": 13
+    },
+    {
+     "in": "{ print 1;",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "print \"abc;",
+     "reject": true
+    },
+    {
+     "in": "let if = 3;",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "print (1 + 2;",
+     "reject": true,
+     "pos": 12
+    },
+    {
+     "in": "else { }",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print 1 < 2 < 3;",
+     "reject": true
+    },
+    {
+     "in": "x = 1;",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print y;",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "let x = 1 let y = 2;",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "1 + 2;",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "print ;",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "let x = 1; { let y = 2; } print y;",
+     "reject": true,
+     "pos": 32
+    },
+    {
+     "in": "if (true) { print 1; } else print 2;",
+     "reject": true,
+     "pos": 28
+    },
+    {
+     "in": "print 1 @ 2;",
+     "reject": true,
+     "pos": 8
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Parser, tree, and tree-walking interpreter: this is the design of <code>jlox</code> from the book Crafting Interpreters, and of early versions of Ruby. The next step, in languages that need speed, is compiling the tree to bytecode.",
+   "links": [
+    [
+     "Crafting Interpreters: Statements and State",
+     "https://craftinginterpreters.com/statements-and-state.html",
+     "Statements, variables, and block scope in a tree-walking interpreter."
+    ]
+   ]
+  },
+  {
+   "id": "panico",
+   "mod": 4,
+   "title": "Error recovery",
+   "concept": "panic mode and synchronization",
+   "tags": [
+    "panic mode",
+    "multiple errors"
+   ],
+   "summary": "Up to now the parser gave up on the first error. A real compiler keeps going and reports <b>all</b> of them at once, and an editor needs to understand the rest of the file while you are still typing. Make the parser record the error, realign itself, and keep going.",
+   "grammar": "(* spaces may appear between tokens; the lexer is already provided *)\nprogram = { stmt } ;\nstmt    = \"let\" name \"=\" expr \";\"\n        | \"print\" expr \";\" ;\nexpr    = term { ( \"+\" | \"-\" ) term } ;\nterm    = number | name | \"(\" expr \")\" ;",
+   "returns": "Always an object, <b>without throwing</b> <code>ParseError</code>:<pre class=\"src\">{ ok: 2, errors: [8, 21] }</pre><code>ok</code> is how many statements were recognized without error. <code>errors</code> holds the position where each invalid statement tripped, <b>one per statement</b>, in order of appearance. In the Try It tab, those positions are highlighted in the input.<br><br>The synchronization rule: after an error, discard tokens until you <b>pass a</b> <code>;</code> or until the next token is <code>let</code> or <code>print</code> (without consuming it), whichever comes first.",
+   "theory": "<p>The oldest and most widely used technique is called <b>panic mode</b>. Upon hitting an error, the parser does not try to guess what you meant: it throws tokens away until it finds a point where it knows its bearings again—a <b>synchronization token</b>—and resumes from there.</p><p>With exceptions, this fits in a few lines. The <b>statement</b> is the unit of recovery: the <code>try/catch</code> lives in the loop that reads statements, and a <code>ParseError</code> thrown deep inside an expression unwinds the call stack straight back up to it. The <code>catch</code> records the position, calls <code>sync()</code>, and the loop keeps going.</p><p>Choosing the synchronization tokens is the delicate part. The natural candidates are tokens that <b>end</b> a statement (<code>;</code>) and tokens that <b>start</b> the next one (<code>let</code>, <code>print</code>). The first alone is not enough: in <code>let a = 1 let b = 2;</code> a <code>;</code> is missing, and skipping to the next <code>;</code> would swallow the entire second statement, which is valid.</p><p>Two things to watch for. One error per statement: without synchronizing, the same mistake triggers a <b>cascade</b> of bogus errors, one for every leftover token. And <b>guarantee progress</b>: every iteration of the loop must consume at least one token, or the parser stays stuck on the same error forever. Here that comes for free: either <code>stmt()</code> consumed <code>let</code> or <code>print</code> before failing, or the token was not the start of a statement at all, in which case <code>sync()</code> discards it.</p>",
+   "hints": [
+    "In <code>parse</code>’s loop: <code>try { stmt(); r.ok++; } catch (e) { ... }</code>. In the <code>catch</code>, rethrow if it is not a <code>ParseError</code>; otherwise, <code>r.errors.push(e.pos)</code> and <code>sync()</code>.",
+    "<code>sync()</code> is a <code>while (!ts.eof())</code> loop with three cases, in this order: <code>ts.match('op', ';')</code> consumes and returns; <code>ts.check('kw', 'let')</code> or <code>ts.check('kw', 'print')</code> returns without consuming; otherwise, <code>ts.next()</code>.",
+    "If <code>let a = 1 let b = 2;</code> counts only one <code>ok</code>, your synchronization is skipping past the second <code>let</code>. If repeated errors appear at the same position, it is not consuming anything."
+   ],
+   "sample": "let a = 1;\nlet b = ;\nprint a + b\nprint (a;\nlet c = a + 2;",
+   "starter": "let ts: TokenStream;\n\ntype Result = { ok: number; errors: number[] };\n\nconst KEYWORDS = new Set(['let', 'print']);\n\nfunction parse(src: string): Result {\n  ts = new TokenStream(lex(src), src);\n  const r: Result = { ok: 0, errors: [] };\n  while (!ts.eof()) {\n    // TODO: if stmt() throws ParseError, record e.pos in r.errors,\n    // call sync(), and let the loop continue.\n    stmt();\n    r.ok++;\n  }\n  return r;\n}\n\n// Discards tokens until a safe point to resume.\nfunction sync(): void {\n  // TODO: stop after consuming a \";\" or before a \"let\" or \"print\"\n}\n\n// ---------- lexer (ready) ----------\n// Never throws: an unknown character becomes a plain 'op' token,\n// and the parser is what complains about it.\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) { type = KEYWORDS.has(m) ? 'kw' : 'ident'; value = m; }\n    else { type = 'op'; value = s.next(); }\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser (ready): throws ParseError on the first problem ----------\nfunction stmt(): void {\n  if (ts.match('kw', 'let')) {\n    ts.expect('ident');\n    ts.expect('op', '=');\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  if (ts.match('kw', 'print')) {\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  ts.error('expected let or print');\n}\n\nfunction expr(): void {\n  term();\n  while (ts.match('op', '+') || ts.match('op', '-')) term();\n}\n\nfunction term(): void {\n  if (ts.match('num') || ts.match('ident')) return;\n  if (ts.match('op', '(')) {\n    expr();\n    ts.expect('op', ')');\n    return;\n  }\n  ts.error('expected a number, a name, or \"(\"');\n}\n",
+   "solution": "let ts: TokenStream;\n\ntype Result = { ok: number; errors: number[] };\n\nconst KEYWORDS = new Set(['let', 'print']);\n\nfunction parse(src: string): Result {\n  ts = new TokenStream(lex(src), src);\n  const r: Result = { ok: 0, errors: [] };\n  while (!ts.eof()) {\n    try {\n      stmt();\n      r.ok++;\n    } catch (e) {\n      if (!(e instanceof ParseError)) throw e;   // real bug: let it propagate\n      r.errors.push(e.pos);\n      sync();\n    }\n  }\n  return r;\n}\n\n// Discards tokens until a safe point to resume.\nfunction sync(): void {\n  while (!ts.eof()) {\n    if (ts.match('op', ';')) return;                                  // passed the end of the statement\n    if (ts.check('kw', 'let') || ts.check('kw', 'print')) return;     // the next one has already started\n    ts.next();\n  }\n}\n\n// ---------- lexer (ready) ----------\n// Never throws: an unknown character becomes a plain 'op' token,\n// and the parser is what complains about it.\nfunction lex(src: string): Token[] {\n  const s = new Scanner(src);\n  const out: Token[] = [];\n  for (;;) {\n    s.skipWs();\n    if (s.eof()) break;\n    const start = s.pos;\n    let m, type, value;\n    if ((m = s.match(/[0-9]+/))) { type = 'num'; value = Number(m); }\n    else if ((m = s.match(/[A-Za-z_][A-Za-z0-9_]*/))) { type = KEYWORDS.has(m) ? 'kw' : 'ident'; value = m; }\n    else { type = 'op'; value = s.next(); }\n    out.push({ type, value, start, end: s.pos });\n  }\n  return out;\n}\n\n// ---------- parser (ready): throws ParseError on the first problem ----------\nfunction stmt(): void {\n  if (ts.match('kw', 'let')) {\n    ts.expect('ident');\n    ts.expect('op', '=');\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  if (ts.match('kw', 'print')) {\n    expr();\n    ts.expect('op', ';');\n    return;\n  }\n  ts.error('expected let or print');\n}\n\nfunction expr(): void {\n  term();\n  while (ts.match('op', '+') || ts.match('op', '-')) term();\n}\n\nfunction term(): void {\n  if (ts.match('num') || ts.match('ident')) return;\n  if (ts.match('op', '(')) {\n    expr();\n    ts.expect('op', ')');\n    return;\n  }\n  ts.error('expected a number, a name, or \"(\"');\n}\n",
+   "tests": [
+    {
+     "in": "",
+     "out": {
+      "ok": 0,
+      "errors": []
+     },
+     "outShort": "{ ok: 0, errors: [] }",
+     "outPretty": "{ ok: 0, errors: [] }"
+    },
+    {
+     "in": "let a = 1; print a + 2;",
+     "out": {
+      "ok": 2,
+      "errors": []
+     },
+     "outShort": "{ ok: 2, errors: [] }",
+     "outPretty": "{ ok: 2, errors: [] }"
+    },
+    {
+     "in": "print (1 + 2) - x;",
+     "out": {
+      "ok": 1,
+      "errors": []
+     },
+     "outShort": "{ ok: 1, errors: [] }",
+     "outPretty": "{ ok: 1, errors: [] }"
+    },
+    {
+     "in": "let x = ; print 1;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       8
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [8] }",
+     "outPretty": "{ ok: 1, errors: [8] }"
+    },
+    {
+     "in": "let x = 1 let y = 2; print y;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       10
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [10] }",
+     "outPretty": "{ ok: 2, errors: [10] }"
+    },
+    {
+     "in": "print 1; print 2 print 3;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       17
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [17] }",
+     "outPretty": "{ ok: 2, errors: [17] }"
+    },
+    {
+     "in": "let = 1; let = 2; print 3;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       4,
+       13
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [4, 13] }",
+     "outPretty": "{ ok: 1, errors: [4, 13] }"
+    },
+    {
+     "in": ") ) ; print 1;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       0
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [0] }",
+     "outPretty": "{ ok: 1, errors: [0] }"
+    },
+    {
+     "in": "let a = 1; @@@",
+     "out": {
+      "ok": 1,
+      "errors": [
+       11
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [11] }",
+     "outPretty": "{ ok: 1, errors: [11] }"
+    },
+    {
+     "in": "let x = 1 @ 2; print x;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       10
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [10] }",
+     "outPretty": "{ ok: 1, errors: [10] }"
+    },
+    {
+     "in": "print (1 + 2; print 3;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       12
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [12] }",
+     "outPretty": "{ ok: 1, errors: [12] }"
+    },
+    {
+     "in": "print 1",
+     "out": {
+      "ok": 0,
+      "errors": [
+       7
+      ]
+     },
+     "outShort": "{ ok: 0, errors: [7] }",
+     "outPretty": "{ ok: 0, errors: [7] }"
+    },
+    {
+     "in": "let let x = 1;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       4
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [4] }",
+     "outPretty": "{ ok: 1, errors: [4] }"
+    },
+    {
+     "in": "print (1 + let x = 2;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       11
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [11] }",
+     "outPretty": "{ ok: 1, errors: [11] }"
+    },
+    {
+     "in": ";",
+     "out": {
+      "ok": 0,
+      "errors": [
+       0
+      ]
+     },
+     "outShort": "{ ok: 0, errors: [0] }",
+     "outPretty": "{ ok: 0, errors: [0] }"
+    },
+    {
+     "in": "print 1 2 3; print 4;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       8
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [8] }",
+     "outPretty": "{ ok: 1, errors: [8] }"
+    },
+    {
+     "in": "let x 5; let y = 6;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       6
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [6] }",
+     "outPretty": "{ ok: 1, errors: [6] }"
+    },
+    {
+     "in": "x = 1; print x;",
+     "out": {
+      "ok": 1,
+      "errors": [
+       0
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [0] }",
+     "outPretty": "{ ok: 1, errors: [0] }"
+    },
+    {
+     "in": "print (; print (2); print );",
+     "out": {
+      "ok": 1,
+      "errors": [
+       7,
+       26
+      ]
+     },
+     "outShort": "{ ok: 1, errors: [7, 26] }",
+     "outPretty": "{ ok: 1, errors: [7, 26] }"
+    },
+    {
+     "in": "let a = 1;\nlet b = ;\nprint a + ;\nprint b;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       19,
+       31
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [19, 31] }",
+     "outPretty": "{ ok: 2, errors: [19, 31] }"
+    },
+    {
+     "in": "let a = 1;\nlet b = ;\nprint a + b\nprint (a;\nlet c = a + 2;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       19,
+       33,
+       41
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [19, 33, 41] }",
+     "outPretty": "{ ok: 2, errors: [19, 33, 41] }"
+    },
+    {
+     "in": "let a = (1 + 2",
+     "out": {
+      "ok": 0,
+      "errors": [
+       14
+      ]
+     },
+     "outShort": "{ ok: 0, errors: [14] }",
+     "outPretty": "{ ok: 0, errors: [14] }"
+    },
+    {
+     "in": "print 1 +; let print 2; print 3;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       9,
+       15
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [9, 15] }",
+     "outPretty": "{ ok: 2, errors: [9, 15] }"
+    },
+    {
+     "in": "let a = 1; let b = 2; let c = ;",
+     "out": {
+      "ok": 2,
+      "errors": [
+       30
+      ]
+     },
+     "outShort": "{ ok: 2, errors: [30] }",
+     "outPretty": "{ ok: 2, errors: [30] }"
+    }
+   ],
+   "nivel": 2,
+   "mundo": "This is what keeps your editor useful while you type. TypeScript’s language service, running inside editors like VS Code, parses incomplete code all the time and has to keep going past every error.",
+   "links": [
+    [
+     "Resilient LL Parsing Tutorial",
+     "https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html",
+     "Alex Kladov: how to go beyond panic mode and produce a tree even with errors."
+    ],
+    [
+     "Crafting Interpreters: Parsing Expressions",
+     "https://craftinginterpreters.com/parsing-expressions.html",
+     "The “Syntax Errors” section introduces panic mode and synchronization."
+    ]
+   ],
+   "marksField": "errors"
+  }
+ ]
+}

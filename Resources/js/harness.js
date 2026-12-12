@@ -5,10 +5,10 @@ function __errInfo(e) {
     return { kind: 'parse', message: String(e.message), pos: typeof e.pos === 'number' ? e.pos : null, line: __line(e) };
   }
   if (e instanceof RangeError && /call stack|too much recursion/i.test(e.message)) {
-    return { kind: 'runtime', name: 'RangeError', message: 'Estouro de pilha: recursão infinita?', line: __line(e) };
+    return { kind: 'runtime', name: 'RangeError', message: __isPt() ? 'Estouro de pilha: recursão infinita?' : 'Stack overflow: infinite recursion?', line: __line(e) };
   }
   if (e instanceof Error) return { kind: 'runtime', name: e.name, message: String(e.message), line: __line(e) };
-  return { kind: 'runtime', name: 'throw', message: 'lançou um valor que não é um Error: ' + __fmt(e, false) };
+  return { kind: 'runtime', name: 'throw', message: (__isPt() ? 'lançou um valor que não é um Error: ' : 'threw a non-Error value: ') + __fmt(e, false) };
 }
 
 function __run(input, trace) {
@@ -18,7 +18,7 @@ function __run(input, trace) {
   try {
     const inst = __factory();
     if (!inst || typeof inst.parse !== 'function') {
-      throw new __Fatal('noparse', 'Defina uma função parse(src) no topo do código.');
+      throw new __Fatal('noparse', __isPt() ? 'Defina uma função parse(src) no topo do código.' : 'Define a parse(src) function at the top level.');
     }
     value = inst.parse(input);
     ok = true;
@@ -58,7 +58,7 @@ self.onmessage = (ev) => {
     for (let k = 0; k < m.tests.length; k++) {
       let res;
       try { res = __test(m.tests[k]); }
-      catch (e) { res = { status: 'fail', why: 'runtime', err: { kind: 'runtime', name: 'Erro interno', message: String(e && e.message || e) } }; }
+      catch (e) { res = { status: 'fail', why: 'runtime', err: { kind: 'runtime', name: __isPt() ? 'Erro interno' : 'Internal error', message: String(e && e.message || e) } }; }
       res.type = 'test';
       res.i = m.from + k;
       try { self.postMessage(res); }

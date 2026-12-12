@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 @Test func engineLexesLikeTheGuide() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let tokens = engine.lex("1 + (x2 * 3.5)")
     #expect(tokens.map(\.display) == ["1", "+", "(", "x2", "*", "3.5", ")", "$"])
     #expect(tokens.map(\.type) == [.num, .op, .lparen, .id, .op, .num, .rparen, .eof])
@@ -13,7 +13,7 @@ import Testing
 
 @MainActor
 @Test func prattFollowsTheOperatorTable() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let standard = engine.pratt("1 + 2 * 3 ^ 2 ^ 2 - 4")
     #expect(standard.parenthesized == "(1 + (2 * (3 ^ (2 ^ 2)))) - 4")
     #expect(standard.value == "159")
@@ -27,17 +27,18 @@ import Testing
 }
 
 @MainActor
-@Test func prattReportsWhereTheErrorIs() throws {
-    let engine = try GuideEngine()
+@Test(arguments: AppLanguage.allCases)
+func prattReportsWhereTheErrorIs(_ language: AppLanguage) throws {
+    let engine = try GuideEngine(language: language)
     let run = engine.pratt("1 + * 2")
     #expect(run.tree == nil)
     #expect(run.error?.at == 4)
-    #expect(run.error?.message.contains("esperava") == true)
+    #expect(run.error?.message.contains(language.pick("expected", "esperava")) == true)
 }
 
 @MainActor
 @Test func recursiveDescentTraceKeepsNodeIdentity() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let trace = engine.recursiveDescent("1 + 2")
     #expect(trace.ok)
     #expect(trace.steps.first?.type == .start)
@@ -51,7 +52,7 @@ import Testing
 
 @MainActor
 @Test func treeLayoutCentersParentsOverChildren() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let tree = try #require(engine.pratt("1 + 2 * 3").tree)
     let layout = TreeLayout(roots: [tree])
     #expect(layout.nodes.count == 5)

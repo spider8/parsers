@@ -55,8 +55,8 @@ public struct GrammarAnalysis: Sendable {
         unreachable = names.filter { !reached.contains($0) }
     }
 
-    public init(source: String) throws {
-        self.init(rules: try EBNF.parse(source))
+    public init(source: String, language: AppLanguage) throws {
+        self.init(rules: try EBNF.parse(source, language: language))
     }
 
     static func leftmost(_ expr: GrammarExpr, _ nullable: Set<String>) -> (names: Set<String>, nullable: Bool) {
@@ -90,12 +90,27 @@ public struct GrammarAnalysis: Sendable {
 public enum CalcGrammar {
     public static let fileName = "calc.gram"
 
-    public static let source = """
-    (* calc.gram: a gramática da bancada *)
-    expr     = expr ( "+" | "-" ) termo | termo ;
-    termo    = termo ( "*" | "/" ) potencia | potencia ;
-    potencia = fator "^" potencia | fator ;
-    fator    = numero | "(" expr ")" | "-" fator ;
-    numero   = "0".."9" { "0".."9" } ;
-    """
+    public static func source(for language: AppLanguage) -> String {
+        switch language {
+        case .en:
+            """
+            (* calc.gram: the workbench grammar *)
+            expr   = expr ( "+" | "-" ) term | term ;
+            term   = term ( "*" | "/" ) power | power ;
+            power  = factor "^" power | factor ;
+            factor = number | "(" expr ")" | "-" factor ;
+            number = "0".."9" { "0".."9" } ;
+            """
+        case .pt:
+            """
+            (* calc.gram: a gramática da bancada *)
+            expr     = expr ( "+" | "-" ) termo | termo ;
+            termo    = termo ( "*" | "/" ) potencia | potencia ;
+            potencia = fator "^" potencia | fator ;
+            fator    = numero | "(" expr ")" | "-" fator ;
+            numero   = "0".."9" { "0".."9" } ;
+            """
+        }
+    }
+
 }

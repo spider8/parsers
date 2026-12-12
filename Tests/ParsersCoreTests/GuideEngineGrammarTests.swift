@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 @Test func cstKeepsEveryRuleAndAstOnlyOperators() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let paren = try engine.syntaxTrees("(1 + 2) * 3")
     #expect(paren.cst.label == "expr")
     #expect(paren.cst.nodeCount == 16)
@@ -22,7 +22,7 @@ import Testing
 
 @MainActor
 @Test func derivationsMarkTheSymbolToReplace() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let d = try engine.derivations(of: "1 + 2 * 3")
     func render(_ line: Derivations.Line) -> String {
         line.map { $0.target ? "[\($0.label)]" : $0.label }.joined(separator: " ")
@@ -38,7 +38,7 @@ import Testing
 
 @MainActor
 @Test func ambiguousReadingsGroupBothWays() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let minus = try engine.readings(8, "-", 3, "-", 2)
     #expect(minus.map(\.text) == ["(8 - 3) - 2", "8 - (3 - 2)"])
     #expect(minus.map(\.value) == ["3", "7"])
@@ -52,7 +52,7 @@ import Testing
 
 @MainActor
 @Test func buildOrderNumbersPreAndPostOrder() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let trees = try engine.buildOrderTrees()
     #expect(trees.total == 13)
     #expect(trees.topDown.badge == 1)
@@ -75,7 +75,7 @@ import Testing
 
 @MainActor
 @Test func journeyTreeIsTheSimplifiedEstree() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let tree = try engine.journeyTree()
     #expect(tree.tag == "VariableDeclaration")
     #expect(tree.nodeCount == 7)

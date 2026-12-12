@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 @Test func ll1GrammarComesAsPlainData() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let ll = try #require(engine.ll1Grammar())
     #expect(ll.start == "E")
     #expect(ll.nonterminals == ["E", "E'", "T", "T'", "F"])
@@ -25,7 +25,7 @@ import Testing
 
 @MainActor
 @Test func ll1TraceMarksTheCellOfEachPrediction() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let trace = engine.ll1Trace("1 + 2 * 3")
     #expect(trace.ok)
     #expect(trace.steps.count == 17)
@@ -42,20 +42,21 @@ import Testing
 }
 
 @MainActor
-@Test func ll1TraceStopsAtAnEmptyCell() throws {
-    let engine = try GuideEngine()
+@Test(arguments: AppLanguage.allCases)
+func ll1TraceStopsAtAnEmptyCell(_ language: AppLanguage) throws {
+    let engine = try GuideEngine(language: language)
     let trace = engine.ll1Trace("1 + )")
     #expect(!trace.ok)
     let error = try #require(trace.steps.last)
     #expect(error.type == .error)
     #expect(error.cell == ParseTableCell(row: "T", column: ")"))
     #expect(error.out == [0, 3, 7, 5, 1])
-    #expect(error.msg.contains("a célula [T, )] está vazia"))
+    #expect(error.msg.contains(language.pick("cell [T, )] is empty", "a célula [T, )] está vazia")))
 }
 
 @MainActor
 @Test func slrTablesHaveTwelveStates() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let lr = try #require(engine.slrTables())
     #expect(lr.states.count == 12)
     #expect(lr.conflicts == 0)
@@ -73,7 +74,7 @@ import Testing
 
 @MainActor
 @Test func lrTraceGrowsTheTreeFromTheLeaves() throws {
-    let engine = try GuideEngine()
+    let engine = try GuideEngine(language: .en)
     let trace = engine.lrTrace("1 + 2 * 3")
     #expect(trace.ok)
     #expect(trace.steps.map(\.type) == [
@@ -97,13 +98,14 @@ import Testing
 }
 
 @MainActor
-@Test func lrTraceReportsWhatFitsInTheState() throws {
-    let engine = try GuideEngine()
+@Test(arguments: AppLanguage.allCases)
+func lrTraceReportsWhatFitsInTheState(_ language: AppLanguage) throws {
+    let engine = try GuideEngine(language: language)
     let trace = engine.lrTrace("1 + * 2")
     #expect(!trace.ok)
     let error = try #require(trace.steps.last)
     #expect(error.type == .error)
     #expect(error.state == 6)
     #expect(error.cell == ParseTableCell(row: 6, column: "*"))
-    #expect(error.msg.contains("Aqui só cabem <code>(</code>, <code>num</code>"))
+    #expect(error.msg.contains(language.pick("Only <code>(</code>, <code>num</code> are valid here", "Aqui só cabem <code>(</code>, <code>num</code>")))
 }

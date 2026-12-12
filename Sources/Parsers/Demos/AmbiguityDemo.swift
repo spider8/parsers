@@ -11,18 +11,29 @@ struct AmbiguityDemo: View {
         let a: Int, o1: String, b: Int, o2: String, c: Int
         /// Qual leitura vale: a que agrupa à esquerda ou a que agrupa à direita.
         let leftWins: Bool
-        let note: String
+        let noteEn: String
+        let notePt: String
 
         var text: String { "\(a) \(o1) \(b) \(o2) \(c)" }
+        func note(for language: AppLanguage) -> String { language.pick(noteEn, notePt) }
     }
 
     private static let examples = [
-        Example(a: 8, o1: "-", b: 3, o2: "-", c: 2, leftWins: true,
-                note: "A subtração associa à esquerda, então a convenção é a árvore da esquerda. A gramática ingênua aceita as duas."),
-        Example(a: 2, o1: "+", b: 3, o2: "*", c: 4, leftWins: false,
-                note: "A multiplicação tem precedência sobre a soma: vale a árvore da direita, em que o * fica mais fundo."),
-        Example(a: 2, o1: "^", b: 3, o2: "^", c: 2, leftWins: false,
-                note: "A potência associa à direita, como na matemática e no operador ** do JavaScript: vale a árvore da direita."),
+        Example(
+            a: 8, o1: "-", b: 3, o2: "-", c: 2, leftWins: true,
+            noteEn: "Subtraction is left-associative, so the convention is the left tree. The naive grammar accepts both.",
+            notePt: "A subtração associa à esquerda, então a convenção é a árvore da esquerda. A gramática ingênua aceita as duas."
+        ),
+        Example(
+            a: 2, o1: "+", b: 3, o2: "*", c: 4, leftWins: false,
+            noteEn: "Multiplication has higher precedence than addition: the right tree wins, placing * deeper.",
+            notePt: "A multiplicação tem precedência sobre a soma: vale a árvore da direita, em que o * fica mais fundo."
+        ),
+        Example(
+            a: 2, o1: "^", b: 3, o2: "^", c: 2, leftWins: false,
+            noteEn: "Exponentiation is right-associative, as in math and JavaScript’s ** operator: the right tree wins.",
+            notePt: "A potência associa à direita, como na matemática e no operador ** do JavaScript: vale a árvore da direita."
+        ),
     ]
 
     var body: some View {
@@ -39,14 +50,14 @@ struct AmbiguityDemo: View {
             if readings.count == 2 {
                 DuoPanels {
                     ReadingView(reading: readings[0], chosen: example.leftWins)
-                        .accessibilityLabel("Leitura agrupando à esquerda")
+                        .accessibilityLabel(app.l("Left-grouped reading", "Leitura agrupando à esquerda"))
                 } trailing: {
                     ReadingView(reading: readings[1], chosen: !example.leftWins)
-                        .accessibilityLabel("Leitura agrupando à direita")
+                        .accessibilityLabel(app.l("Right-grouped reading", "Leitura agrupando à direita"))
                 }
             }
             // O original põe esta nota na legenda da figura, que muda com o exemplo.
-            Text(example.note)
+            Text(example.note(for: app.language))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -55,6 +66,7 @@ struct AmbiguityDemo: View {
 }
 
 private struct ReadingView: View {
+    @Environment(AppModel.self) private var app
     let reading: AmbiguousReading
     let chosen: Bool
 
@@ -65,9 +77,9 @@ private struct ReadingView: View {
                 let value = Text(reading.value).fontWeight(.bold).foregroundStyle(Theme.text)
                 Text("\(Text(reading.text + " = ").foregroundStyle(Theme.prose))\(value)")
                 if chosen {
-                    Pill(text: "convenção", color: Theme.pass)
+                    Pill(text: app.l("convention", "convenção"), color: Theme.pass)
                 } else {
-                    Pill(text: "descartada", color: Theme.secondary, border: Theme.edge)
+                    Pill(text: app.l("discarded", "descartada"), color: Theme.secondary, border: Theme.edge)
                 }
             }
             .font(.system(size: 12.5, design: .monospaced))

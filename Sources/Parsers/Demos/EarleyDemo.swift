@@ -16,7 +16,7 @@ struct EarleyDemo: View {
         let position = min(picked ?? run.initialPosition, run.words.count)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
-                LabelText("entrada")
+                LabelText(app.l("input", "entrada"))
                 ForEach(Self.presets, id: \.self) { preset in
                     Button(preset) {
                         source = preset
@@ -30,7 +30,7 @@ struct EarleyDemo: View {
                 ForEach(0...run.words.count, id: \.self) { k in
                     Button("\(k)") { picked = k }
                         .buttonStyle(PositionStyle(selected: k == position))
-                        .accessibilityLabel("Conjunto da posição \(k)")
+                        .accessibilityLabel(app.l("Set at position \(k)", "Conjunto da posição \(k)"))
                     if k < run.words.count {
                         let word = run.words[k]
                         TokenChip(
@@ -46,7 +46,10 @@ struct EarleyDemo: View {
             let items = run.sets.indices.contains(position) ? run.sets[position] : []
             VStack(alignment: .leading, spacing: 4) {
                 if items.isEmpty {
-                    Text("Conjunto vazio. Nenhuma hipótese sobreviveu até aqui: o token anterior é um erro de sintaxe.")
+                    Text(app.l(
+                        "Empty set. No hypothesis survived this far: the previous token is a syntax error.",
+                        "Conjunto vazio. Nenhuma hipótese sobreviveu até aqui: o token anterior é um erro de sintaxe."
+                    ))
                         .font(.system(size: 12.5, design: .monospaced))
                         .foregroundStyle(Theme.secondary)
                         .padding(.horizontal, 10)
@@ -67,19 +70,32 @@ struct EarleyDemo: View {
     }
 
     private func verdict(_ run: EarleyRun, position: Int) -> AttributedString {
-        let head = "Posição \(position) de \(run.words.count). A entrada é "
+        let head = app.l(
+            "Position \(position) of \(run.words.count). The input is ",
+            "Posição \(position) de \(run.words.count). A entrada é "
+        )
         let markdown = if run.accepted {
-            head + "**aceita**: o último conjunto contém `S → … •` com origem 0."
+            head + app.l(
+                "**accepted**: the final set contains `S → … •` with origin 0.",
+                "**aceita**: o último conjunto contém `S → … •` com origem 0."
+            )
         } else if let empty = run.firstEmptySet {
-            head + "**rejeitada**: o conjunto \(empty) ficou vazio."
+            head + app.l(
+                "**rejected**: set \(empty) is empty.",
+                "**rejeitada**: o conjunto \(empty) ficou vazio."
+            )
         } else {
-            head + "**rejeitada**: nenhum item completo com origem 0 no último conjunto."
+            head + app.l(
+                "**rejected**: no complete item with origin 0 in the final set.",
+                "**rejeitada**: nenhum item completo com origem 0 no último conjunto."
+            )
         }
         return (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
     }
 }
 
 private struct EarleyItemRow: View {
+    @Environment(AppModel.self) private var app
     let item: EarleyItem
     let final: Bool
 
@@ -89,7 +105,7 @@ private struct EarleyItemRow: View {
                 Text(production)
                     .foregroundStyle(Theme.text)
                 if final {
-                    Text("ACEITA")
+                    Text(app.l("ACCEPTED", "ACEITA"))
                         .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                         .tracking(0.8)
                         .foregroundStyle(Theme.pass)
@@ -100,10 +116,13 @@ private struct EarleyItemRow: View {
             }
             Spacer(minLength: 0)
             // Só no item completo a contagem quer dizer árvores; numa previsão repetida ela confunde.
-            Text((item.ways > 1 && item.dot == item.rhs.count ? "\(item.ways) caminhos · " : "") + "origem \(item.origin)")
+            let ways = item.ways > 1 && item.dot == item.rhs.count
+                ? app.l("\(item.ways) paths · ", "\(item.ways) caminhos · ")
+                : ""
+            Text(ways + app.l("origin \(item.origin)", "origem \(item.origin)"))
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(Theme.secondary)
-            Text(item.why.rawValue.uppercased())
+            Text(item.why.label(for: app.language).uppercased())
                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
                 .tracking(0.6)
                 .foregroundStyle(reasonColor)

@@ -55,10 +55,10 @@ extension GuideEngine {
         return try evaluate("__readings(\(args.joined(separator: ", ")))")
     }
 
-    /// A AST da declaração `let total = preco * (1 + taxa);`, simplificada no padrão ESTree.
+    /// The simplified ESTree AST for `let total = price * (1 + rate);` (or `preco`/`taxa` in PT).
     public func journeyTree() throws -> GuideTree {
         define(Self.grammarBridge)
-        return try evaluate("__journeyTree")
+        return try evaluate("__journeyTree(Engine.getLang())")
     }
 
     public func buildOrderTrees() throws -> BuildOrderTrees {
@@ -68,18 +68,23 @@ extension GuideEngine {
 
     // As árvores fixas são criadas uma vez só, para manterem os mesmos ids entre chamadas.
     private static let grammarBridge = """
-    const __journeyTree = (() => {
+    const __journeyTrees = {};
+    function __journeyTree(lang) {
+      const key = lang === 'pt' ? 'pt' : 'en';
+      if (__journeyTrees[key]) return __journeyTrees[key];
       const id = (name) => ({ tag: 'Identifier', label: name, kind: 'id' });
-      return {
+      const tree = {
         tag: 'VariableDeclaration', label: 'let', kind: 'kw', children: [
           id('total'),
           { tag: 'BinaryExpression', label: '*', kind: 'op', children: [
-            id('preco'),
-            { tag: 'BinaryExpression', label: '+', kind: 'op', children: [{ tag: 'Literal', label: '1', kind: 'num' }, id('taxa')] },
+            id(key === 'pt' ? 'preco' : 'price'),
+            { tag: 'BinaryExpression', label: '+', kind: 'op', children: [{ tag: 'Literal', label: '1', kind: 'num' }, id(key === 'pt' ? 'taxa' : 'rate')] },
           ] },
         ],
       };
-    })();
+      __journeyTrees[key] = tree;
+      return tree;
+    }
     const __orderTrees = (() => {
       const mk = () => {
         const leaf = (t, kind) => ({ label: t, kind });

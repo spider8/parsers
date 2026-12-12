@@ -43,26 +43,42 @@ struct SavedState: Codable {
     }
 }
 
-/// Progresso em ~/Library/Application Support/Parsers/progresso.json.
+/// Progress stored per language in ~/Library/Application Support/Parsers/
+/// (`progress-en.json` for English, `progresso.json` for Portuguese so existing PT progress is preserved).
 @MainActor
 @Observable
 final class ProgressStore {
     private(set) var state: SavedState
-    private let url: URL
+    private(set) var language: AppLanguage
+    private var url: URL
     private var saveTask: Task<Void, Never>?
 
-    init(url: URL = ProgressStore.defaultURL) {
-        self.url = url
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode(SavedState.self, from: data) {
-            state = saved
-        } else {
-            state = SavedState()
-        }
+    init(language: AppLanguage, url: URL? = nil) {
+        self.language = language
+        let resolved = url ?? Self.url(for: language)
+        self.url = resolved
+        state = Self.load(from: resolved)
     }
 
-    static var defaultURL: URL {
+    static func url(for language: AppLanguage) -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Parsers/progresso.json")
+        let fileName = language == .pt ? "progresso.json" : "progress-en.json"
+        return base.appendingPathComponent("Parsers/\(fileName)")
+    }
+
+    private static func load(from url: URL) -> SavedState {
+        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode(SavedState.self, from: data) {
+            return saved
+        }
+        return SavedState()
+    }
+
+    func switchLanguage(to newLanguage: AppLanguage) {
+        guard newLanguage != language else { return }
+        flushSave()
+        language = newLanguage
+        url = Self.url(for: newLanguage)
+        state = Self.load(from: url)
     }
 
     func progress(_ id: String) -> ExerciseProgress { state.exercises[id] ?? ExerciseProgress() }
@@ -80,7 +96,7 @@ final class ProgressStore {
         set { state.autoRun = newValue; scheduleSave() }
     }
 
-    /// Guarda a tela aberta para reabrir o app nela e para a lista de recentes das Boas-vindas.
+    /// Saves the active screen to reopen there and feed the Welcome recents list.
     func visit(_ route: Route, at date: Date = .now) {
         state.lastRoute = route.key
         if route != .welcome {
@@ -91,10 +107,10 @@ final class ProgressStore {
         scheduleSave()
     }
 
-    /// O texto do calc.gram; voltar ao original guarda nil.
+    /// The calc.gram text; restoring the default stores nil.
     var grammar: String {
-        get { state.grammar ?? CalcGrammar.source }
-        set { state.grammar = newValue == CalcGrammar.source ? nil : newValue; scheduleSave() }
+        get { state.grammar ?? CalcGrammar.source(for: language) }
+        set { state.grammar = newValue == CalcGrammar.source(for: language) ? nil : newValue; scheduleSave() }
     }
 
     func markVisited(_ chapter: String) {
@@ -108,6 +124,14 @@ final class ProgressStore {
         scheduleSave()
     }
 
+    private func flushSave() {
+        guard saveTask != nil else { return }
+        saveTask?.cancel()
+        saveTask = nil
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(state) { try? data.write(to: url, options: .atomic) }
+    }
+
     private func scheduleSave() {
         saveTask?.cancel()
         saveTask = Task { [state, url] in
@@ -119,36 +143,72 @@ final class ProgressStore {
     }
 }
 
-/// O que o app carrega uma vez: exercícios, runtime JS e o executor.
+/// Shared app state: exercises, guide, JS runtime, runner, workbench, and active language.
 @MainActor
 @Observable
 final class AppModel {
-    let book: ExerciseBook
-    let guide: Guide
+    private(set) var language: AppLanguage
+    private(set) var book: ExerciseBook
+    private(set) var guide: Guide
     let engine: GuideEngine
-    let sources: RuntimeSources
-    let library: ScannerLibrary
-    let librarySource: LibrarySource
-    let runner: ExerciseRunner
-    let progress = ProgressStore()
-    let bench = BenchModel()
-    /// Pedido de confirmação para zerar o progresso, vindo do menu do app ou do rodapé da barra lateral.
+    private(set) var sources: RuntimeSources
+    private(set) var library: ScannerLibrary
+    private(set) var librarySource: LibrarySource
+    private(set) var runner: ExerciseRunner
+    let progress: ProgressStore
+    let bench: BenchModel
+    /// Confirmation prompt to reset progress, triggered from the app menu or sidebar footer.
     var confirmingReset = false
     private var sessions: [String: ExerciseSession] = [:]
 
-    init() {
-        let dir = ResourceLocator.directory
+    init(language: AppLanguage = AppLanguage.current) {
+        self.language = language
+        let dir = ResourceLocator.directory(for: language)
+        let loadedSources: RuntimeSources
         do {
             book = try ExerciseBook.load(from: dir)
             guide = try Guide.load(from: dir)
-            engine = try GuideEngine(directory: dir)
-            sources = try RuntimeSources.load(from: dir)
+            engine = try GuideEngine(jsDirectory: ResourceLocator.jsDirectory, language: language)
+            loadedSources = try RuntimeSources.load(for: language)
+            sources = loadedSources
             library = try ScannerLibrary.load(from: dir)
         } catch {
-            fatalError("Recursos do app faltando em \(dir.path): \(error)")
+            fatalError("Missing app resources in \(dir.path): \(error)")
         }
-        runner = ExerciseRunner(sources: sources)
-        librarySource = LibrarySource(text: sources.scannerTypeScript)
+        runner = ExerciseRunner(sources: loadedSources, language: language)
+        librarySource = LibrarySource(text: loadedSources.scannerTypeScript, language: language)
+        progress = ProgressStore(language: language)
+        bench = BenchModel(language: language)
+    }
+
+    func l(_ en: String, _ pt: String) -> String {
+        language.pick(en, pt)
+    }
+
+    func setLanguage(_ newLanguage: AppLanguage) {
+        guard newLanguage != language else { return }
+        UserDefaults.standard.set(newLanguage.rawValue, forKey: AppLanguage.storageKey)
+        sessions.values.forEach { $0.cancelPending() }
+        sessions.removeAll()
+        let dir = ResourceLocator.directory(for: newLanguage)
+        do {
+            let newBook = try ExerciseBook.load(from: dir)
+            let newGuide = try Guide.load(from: dir)
+            let newSources = try RuntimeSources.load(for: newLanguage)
+            let newLibrary = try ScannerLibrary.load(from: dir)
+            progress.switchLanguage(to: newLanguage)
+            engine.setLanguage(newLanguage)
+            bench.setLanguage(newLanguage)
+            book = newBook
+            guide = newGuide
+            sources = newSources
+            library = newLibrary
+            runner = ExerciseRunner(sources: newSources, language: newLanguage)
+            librarySource = LibrarySource(text: newSources.scannerTypeScript, language: newLanguage)
+            language = newLanguage
+        } catch {
+            fatalError("Missing app resources in \(dir.path): \(error)")
+        }
     }
 
     func session(for exercise: Exercise) -> ExerciseSession {
@@ -158,46 +218,48 @@ final class AppModel {
         return s
     }
 
-    /// Volta o app ao estado de primeira abertura: código dos exercícios, testes, dicas,
-    /// capítulos lidos, recentes e o calc.gram. As sessões abertas saem junto, senão o código
-    /// que elas guardam em memória seria salvo de novo.
+    /// Resets the current language's progress to first-launch state.
     func resetProgress() {
         sessions.values.forEach { $0.cancelPending() }
         sessions.removeAll()
         progress.resetAll()
     }
 
-    /// A análise do calc.gram atual, ou o erro de sintaxe dele.
+    /// Analysis of the current calc.gram, or its syntax error.
     var grammarAnalysis: Result<GrammarAnalysis, any Error> {
-        Result { try GrammarAnalysis(source: progress.grammar) }
+        Result { try GrammarAnalysis(source: progress.grammar, language: language) }
     }
 
-    /// "5 regras · 2 avisos", para a barra lateral e a tela Gramática.
+    /// "5 rules · 2 warnings", for the sidebar and Grammar screen.
     var grammarSummary: String {
-        guard case .success(let a) = grammarAnalysis else { return "erro de sintaxe" }
+        guard case .success(let a) = grammarAnalysis else { return l("syntax error", "erro de sintaxe") }
         let problems = a.leftRecursive.count + a.undefined.count + a.unreachable.count
-        let rules = a.rules.count == 1 ? "1 regra" : "\(a.rules.count) regras"
-        return problems == 0 ? rules + " · nada a corrigir" : rules + " · " + (problems == 1 ? "1 aviso" : "\(problems) avisos")
+        let rules = a.rules.count == 1 ? l("1 rule", "1 regra") : l("\(a.rules.count) rules", "\(a.rules.count) regras")
+        if problems == 0 {
+            return rules + l(" · no issues", " · nada a corrigir")
+        }
+        let warn = problems == 1 ? l("1 warning", "1 aviso") : l("\(problems) warnings", "\(problems) avisos")
+        return rules + " · " + warn
     }
 
-    /// Nome da tela e da seção onde ela fica, para a barra de navegação e os recentes.
+    /// Screen title and section for the navigation bar and recents list.
     func title(of route: Route) -> String {
         switch route {
-        case .welcome: "Boas-vindas"
+        case .welcome: l("Welcome", "Boas-vindas")
         case .exercise(let id): book.exercise(id: id)?.title ?? ""
-        default: Catalog.item(for: route)?.item.title ?? ""
+        default: Catalog.item(for: route, language: language)?.item.title ?? ""
         }
     }
 
     func section(of route: Route) -> String? {
         switch route {
         case .welcome: nil
-        case .exercise(let id): book.exercise(id: id).map { "Exercícios › " + book.modules[$0.module] }
-        default: Catalog.item(for: route)?.section.title
+        case .exercise(let id): book.exercise(id: id).map { l("Exercises › ", "Exercícios › ") + book.modules[$0.module] }
+        default: Catalog.item(for: route, language: language)?.section.title
         }
     }
 
-    /// Fração dos exercícios resolvidos e capítulos lidos.
+    /// Fraction of solved exercises and visited chapters.
     var overallProgress: Double {
         let solved = book.exercises.filter { progress.progress($0.id).solved }.count
         let chapters = progress.state.visitedChapters.count

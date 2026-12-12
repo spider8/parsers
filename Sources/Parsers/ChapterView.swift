@@ -47,7 +47,7 @@ struct ChapterView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Eyebrow(chapter.eyebrow, color: Catalog.item(for: .chapter(chapter.id))?.section.color ?? Theme.link)
+            Eyebrow(chapter.eyebrow, color: Catalog.item(for: .chapter(chapter.id), language: app.language)?.section.color ?? Theme.link)
             Text(chapter.title)
                 .font(Theme.pageTitle)
                 .foregroundStyle(Theme.text)
@@ -278,12 +278,13 @@ private struct GlossaryList: View {
 }
 
 private struct ProsConsView: View {
+    @Environment(AppModel.self) private var app
     let value: ProsCons
 
     var body: some View {
         HStack(alignment: .top, spacing: 28) {
-            side("Vantagens", items: value.pros, color: Theme.pass, symbol: "plus")
-            side("Desvantagens", items: value.cons, color: Theme.fail, symbol: "minus")
+            side(app.l("Pros", "Vantagens"), items: value.pros, color: Theme.pass, symbol: "plus")
+            side(app.l("Cons", "Desvantagens"), items: value.cons, color: Theme.fail, symbol: "minus")
         }
         .padding(.vertical, 6)
     }
@@ -461,16 +462,17 @@ private struct ReferencesView: View {
 
 private struct NextChapterButton: View {
     @Environment(Navigator.self) private var nav
+    @Environment(AppModel.self) private var app
     let current: String
 
     var body: some View {
-        let chapters = Catalog.chapters
+        let chapters = Catalog.chapters(for: app.language)
         if let i = chapters.firstIndex(where: { $0.route == .chapter(current) }), i + 1 < chapters.count {
             let next = chapters[i + 1]
             Button { nav.go(next.route) } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        LabelText("Próximo")
+                        LabelText(app.l("Next", "Próximo"))
                         Text(next.title)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.text)
@@ -502,10 +504,10 @@ struct ChapterInspector: View {
                 let demos = chapter.blocks.compactMap { if case .demo(let d) = $0 { d } else { nil } }
                 if !demos.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        LabelText("Para mexer")
+                        LabelText(app.l("Interactive", "Para mexer"))
                         ForEach(demos, id: \.id) { demo in
                             Button { nav.anchor = demo.id } label: {
-                                Label(DemoView.name(of: demo), systemImage: "hand.tap")
+                                Label(DemoView.name(of: demo, language: app.language), systemImage: "hand.tap")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
@@ -519,7 +521,7 @@ struct ChapterInspector: View {
                 let practice = (Catalog.practice[chapter.id] ?? []).compactMap(app.book.exercise(id:))
                 if !practice.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        LabelText("Pratique")
+                        LabelText(app.l("Practice", "Pratique"))
                         ForEach(practice) { ex in
                             Button { nav.go(.exercise(ex.id)) } label: {
                                 HStack {

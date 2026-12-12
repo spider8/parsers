@@ -31,11 +31,11 @@ struct ExerciseView: View {
             try? await Task.sleep(for: .seconds(3))
             session.dismissSolvedBanner()
         }
-        .confirmationDialog("Ver a solução antes de resolver?", isPresented: $session.confirmingSolution) {
-            Button("Ver a solução") { session.openSolution() }
-            Button("Continuar tentando", role: .cancel) {}
+        .confirmationDialog(app.l("View the solution before solving?", "Ver a solução antes de resolver?"), isPresented: $session.confirmingSolution) {
+            Button(app.l("View solution", "Ver a solução")) { session.openSolution() }
+            Button(app.l("Keep trying", "Continuar tentando"), role: .cancel) {}
         } message: {
-            Text("Ela continua aqui depois. Uma dica costuma bastar para destravar.")
+            Text(app.l("It'll still be here later. A single hint is usually enough to get unstuck.", "Ela continua aqui depois. Uma dica costuma bastar para destravar."))
         }
         .sheet(isPresented: $session.showingSolution) {
             SolutionSheet(session: session)
@@ -52,28 +52,28 @@ struct ExerciseView: View {
     private var actions: some ToolbarContent {
         ToolbarSpacer(.flexible, placement: .primaryAction)
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { session.resetToStarter() } label: { Label("Recomeçar", systemImage: "arrow.counterclockwise") }
+            Button { session.resetToStarter() } label: { Label(app.l("Reset", "Recomeçar"), systemImage: "arrow.counterclockwise") }
                 .disabled(session.code == session.exercise.starter)
-                .help("Voltar ao código inicial (⌘Z no editor desfaz)")
-            Button { session.requestSolution() } label: { Label("Solução", systemImage: "eye") }
-                .help("Ver a solução")
+                .help(app.l("Restore starter code (⌘Z in the editor undoes)", "Voltar ao código inicial (⌘Z no editor desfaz)"))
+            Button { session.requestSolution() } label: { Label(app.l("Solution", "Solução"), systemImage: "eye") }
+                .help(app.l("View solution", "Ver a solução"))
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             Button { session.runTests() } label: {
-                Label("Rodar testes", systemImage: "play.fill").labelStyle(.titleAndIcon)
+                Label(app.l("Run tests", "Rodar testes"), systemImage: "play.fill").labelStyle(.titleAndIcon)
             }
             .buttonStyle(.glassProminent)
-            .help("Rodar todos os testes (⌘↩)")
+            .help(app.l("Run all tests (⌘↩)", "Rodar todos os testes (⌘↩)"))
         }
     }
 
     private var bottomPanel: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Picker("Painel", selection: $tab) {
-                    Text("Testes  \(testsBadge)").monospacedDigit().tag(BottomTab.tests)
-                    Text("Experimentar").tag(BottomTab.tryIt)
+                Picker(app.l("Panel", "Painel"), selection: $tab) {
+                    Text(app.l("Tests  \(testsBadge)", "Testes  \(testsBadge)")).monospacedDigit().tag(BottomTab.tests)
+                    Text(app.l("Try it", "Experimentar")).tag(BottomTab.tryIt)
                     Text(logCount > 0 ? "Console  \(logCount)" : "Console").monospacedDigit().tag(BottomTab.console)
                 }
                 .pickerStyle(.segmented)
@@ -81,11 +81,11 @@ struct ExerciseView: View {
                 .fixedSize()
                 Spacer()
                 if session.running { ProgressView().controlSize(.small) }
-                Toggle("Rodar ao editar", isOn: Binding(get: { app.progress.autoRun }, set: { app.progress.autoRun = $0 }))
+                Toggle(app.l("Run on edit", "Rodar ao editar"), isOn: Binding(get: { app.progress.autoRun }, set: { app.progress.autoRun = $0 }))
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .foregroundStyle(Theme.secondary)
-                    .help("Roda os testes a cada mudança no código")
+                    .help(app.l("Runs tests whenever the code changes", "Roda os testes a cada mudança no código"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -122,7 +122,7 @@ struct ExerciseHeader: View {
         let ex = session.exercise
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Eyebrow("Módulo \(ex.module + 1) · \(app.book.modules[ex.module])", color: Catalog.exercisesColor)
+                Eyebrow(app.l("Module \(ex.module + 1) · \(app.book.modules[ex.module])", "Módulo \(ex.module + 1) · \(app.book.modules[ex.module])"), color: Catalog.exercisesColor)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(ex.title).font(Theme.screenTitle).foregroundStyle(Theme.text)
                     Text(ex.concept).font(.system(size: 13)).foregroundStyle(Theme.secondary)
@@ -139,17 +139,18 @@ struct ExerciseHeader: View {
     }
 
     private var status: StatusPill {
-        if session.running { return StatusPill(text: "Rodando") }
-        if session.compileError != nil { return StatusPill(text: "Não compila", color: Theme.fail) }
-        if session.allPassed { return StatusPill(text: "Resolvido", color: Theme.pass) }
+        if session.running { return StatusPill(text: app.l("Running", "Rodando")) }
+        if session.compileError != nil { return StatusPill(text: app.l("Won't compile", "Não compila"), color: Theme.fail) }
+        if session.allPassed { return StatusPill(text: app.l("Solved", "Resolvido"), color: Theme.pass) }
         if session.finishedOnce {
-            return StatusPill(text: "\(session.passedCount) de \(session.exercise.tests.count)", color: Theme.warn)
+            return StatusPill(text: app.l("\(session.passedCount) of \(session.exercise.tests.count)", "\(session.passedCount) de \(session.exercise.tests.count)"), color: Theme.warn)
         }
-        return StatusPill(text: "Pronto")
+        return StatusPill(text: app.l("Ready", "Pronto"))
     }
 }
 
 struct LevelDots: View {
+    @Environment(AppModel.self) private var app
     let level: Int
     var body: some View {
         HStack(spacing: 3) {
@@ -157,17 +158,18 @@ struct LevelDots: View {
                 Circle().fill(k <= level ? Catalog.exercisesColor : Theme.hairline).frame(width: 6, height: 6)
             }
         }
-        .help("Dificuldade \(level) de 3")
+        .help(app.l("Difficulty \(level) of 3", "Dificuldade \(level) de 3"))
         .accessibilityElement()
-        .accessibilityLabel("Dificuldade \(level) de 3")
+        .accessibilityLabel(app.l("Difficulty \(level) of 3", "Dificuldade \(level) de 3"))
     }
 }
 
 private struct SolvedBanner: View {
+    @Environment(AppModel.self) private var app
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.pass)
-            Text("Todos os testes passaram.").fontWeight(.semibold)
+            Text(app.l("All tests passed.", "Todos os testes passaram.")).fontWeight(.semibold)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -176,27 +178,28 @@ private struct SolvedBanner: View {
 }
 
 private struct SolutionSheet: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let session: ExerciseSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Solução: \(session.exercise.title)").font(.headline)
+            Text(app.l("Solution: \(session.exercise.title)", "Solução: \(session.exercise.title)")).font(.headline)
             ScrollView { CodeBlock(code: session.exercise.solution) }
                 .frame(minHeight: 300)
             HStack {
-                Button("Copiar") {
+                Button(app.l("Copy", "Copiar")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(session.exercise.solution, forType: .string)
                 }
                 Spacer()
-                Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Carregar no editor") {
+                Button(app.l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.l("Load in editor", "Carregar no editor")) {
                     session.loadSolution()
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .help("Troca o seu código pela solução. ⌘Z no editor desfaz.")
+                .help(app.l("Replaces your code with the solution. ⌘Z in the editor undoes.", "Troca o seu código pela solução. ⌘Z no editor desfaz."))
             }
         }
         .padding(20)
@@ -205,6 +208,7 @@ private struct SolutionSheet: View {
 }
 
 struct ConsoleView: View {
+    @Environment(AppModel.self) private var app
     let session: ExerciseSession
 
     var body: some View {
@@ -212,8 +216,11 @@ struct ConsoleView: View {
         if lines.isEmpty {
             EmptyState(
                 symbol: "terminal",
-                title: "Nada no console",
-                detail: "Use console.log(...) no seu código. A saída de cada teste e do Experimentar aparece aqui."
+                title: app.l("Nothing in console", "Nada no console"),
+                detail: app.l(
+                    "Use console.log(...) in your code. Output from each test and from Try it appears here.",
+                    "Use console.log(...) no seu código. A saída de cada teste e do Experimentar aparece aqui."
+                )
             )
         } else {
             ScrollView {
@@ -221,7 +228,7 @@ struct ConsoleView: View {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(line.source).font(Theme.mono).foregroundStyle(Theme.secondary).frame(width: 96, alignment: .leading)
-                            Text(line.text).font(Theme.mono).foregroundStyle(line.text.hasPrefix("erro:") ? Theme.fail : Theme.text)
+                            Text(line.text).font(Theme.mono).foregroundStyle(line.text.hasPrefix("erro:") || line.text.hasPrefix("error:") ? Theme.fail : Theme.text)
                                 .textSelection(.enabled)
                         }
                     }
@@ -234,8 +241,8 @@ struct ConsoleView: View {
 
     private var consoleLines: [(source: String, text: String)] {
         var out: [(String, String)] = []
-        if let t = session.trace { out += t.logs.map { ("experimentar", $0) } }
-        for r in session.results.compactMap({ $0 }) { out += r.logs.map { ("teste \(r.index + 1)", $0) } }
+        if let t = session.trace { out += t.logs.map { (app.l("try it", "experimentar"), $0) } }
+        for r in session.results.compactMap({ $0 }) { out += r.logs.map { (app.l("test \(r.index + 1)", "teste \(r.index + 1)"), $0) } }
         return out
     }
 }

@@ -32,9 +32,9 @@ struct BenchView: View {
     @ViewBuilder
     private func status(leftRecursive: [String]) -> some View {
         if app.bench.run.error != nil {
-            StatusPill(text: "Erro", color: Theme.fail)
+            StatusPill(text: app.l("Error", "Erro"), color: Theme.fail)
         } else {
-            StatusPill(text: "Pronto", color: Theme.pass)
+            StatusPill(text: app.l("Ready", "Pronto"), color: Theme.pass)
         }
 
         if let rule = leftRecursive.first {
@@ -46,13 +46,16 @@ struct BenchView: View {
                     .overlay(Circle().strokeBorder(Theme.link, lineWidth: 1.5))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Recursão à esquerda em \(rule)").font(Theme.cardTitle).foregroundStyle(Theme.text)
-                    Text("Descida recursiva entraria em laço infinito. Pratt e LR(1) aceitam a gramática como está.")
+                    Text(app.l("Left recursion in \(rule)", "Recursão à esquerda em \(rule)")).font(Theme.cardTitle).foregroundStyle(Theme.text)
+                    Text(app.l(
+                        "Recursive descent would enter an infinite loop. Pratt and LR(1) accept the grammar as is.",
+                        "Descida recursiva entraria em laço infinito. Pratt e LR(1) aceitam a gramática como está."
+                    ))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.secondary)
                 }
                 Spacer()
-                Button("Abrir \(CalcGrammar.fileName)") { nav.go(.grammar) }
+                Button(app.l("Open \(CalcGrammar.fileName)", "Abrir \(CalcGrammar.fileName)")) { nav.go(.grammar) }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -70,6 +73,7 @@ private enum Blue {
 }
 
 private struct Blueprint: View {
+    @Environment(AppModel.self) private var app
     @Bindable var bench: BenchModel
 
     var body: some View {
@@ -77,18 +81,18 @@ private struct Blueprint: View {
         let event = bench.current
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Bancada de parsing").font(.system(size: 18, weight: .semibold))
+                Text(app.l("Parsing bench", "Bancada de parsing")).font(.system(size: 18, weight: .semibold))
                 Text(CalcGrammar.fileName)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Blue.label)
             }
             VStack(alignment: .leading, spacing: 6) {
-                LabelText("Fonte", color: Blue.label)
-                TextField("Expressão", text: $bench.source)
+                LabelText(app.l("Source", "Fonte"), color: Blue.label)
+                TextField(app.l("Expression", "Expressão"), text: $bench.source)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .medium, design: .monospaced))
                     .autocorrectionDisabled()
-                Text("Edite a expressão e a árvore se refaz.")
+                Text(app.l("Edit the expression and the tree rebuilds live.", "Edite a expressão e a árvore se refaz."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Blue.label)
             }
@@ -97,14 +101,14 @@ private struct Blueprint: View {
                 LabelText("Tokens", color: Blue.label)
                 FlowLayout(spacing: 6) {
                     ForEach(Array(run.tokens.dropLast().enumerated()), id: \.offset) { i, token in
-                        TokenChip(text: token.text, caption: token.label, color: color(token), state: state(i, event: event))
+                        TokenChip(text: token.text, caption: token.label(for: app.language), color: color(token), state: state(i, event: event))
                     }
                 }
             }
 
             if let event, !event.stack.isEmpty, !run.roots(at: event).isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    LabelText("Pilha", color: Blue.label)
+                    LabelText(app.l("Stack", "Pilha"), color: Blue.label)
                     Text(event.stack.joined(separator: run.options.technique.isTopDown ? " › " : "  "))
                         .font(.system(size: 12.5, design: .monospaced))
                         .foregroundStyle(Blue.ink.opacity(0.85))
@@ -126,15 +130,15 @@ private struct Blueprint: View {
             HStack(spacing: 0) {
                 stat("Tokens", "\(run.tokens.count - 1)")
                 divider
-                stat("Nós", "\(run.nodes.count)")
+                stat(app.l("Nodes", "Nós"), "\(run.nodes.count)")
                 divider
-                stat("Profundidade", "\(run.depth)")
+                stat(app.l("Depth", "Profundidade"), "\(run.depth)")
                 divider
-                stat("Tempo", microseconds(run.elapsed))
+                stat(app.l("Time", "Tempo"), microseconds(run.elapsed))
                 divider
-                stat("Valor", run.value.map(format) ?? "—")
+                stat(app.l("Value", "Valor"), run.value.map { format($0, language: app.language) } ?? "—")
                 Spacer()
-                Button("Analisar") { bench.rerun() }
+                Button(app.l("Parse", "Analisar")) { bench.rerun() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
             }
@@ -195,15 +199,15 @@ private struct Blueprint: View {
     }
 }
 
-func format(_ value: Double) -> String {
-    if value.isNaN { return "indefinido" }
+func format(_ value: Double, language: AppLanguage) -> String {
+    if value.isNaN { return language.pick("undefined", "indefinido") }
     if value.isInfinite { return value > 0 ? "∞" : "−∞" }
-    return value.formatted(.number.precision(.fractionLength(0...6)).locale(Locale(identifier: "pt_BR")))
+    return value.formatted(.number.precision(.fractionLength(0...6)).locale(language.locale))
 }
 
-/// A árvore da bancada: caixas 44×30, conectores em cotovelo e o valor ao lado de cada
-/// operador já completo. Nós que nasceram neste passo ficam realçados.
+/// The workbench tree: 44×30 boxes, elbow connectors, and the value beside each completed operator.
 struct BenchTree: View {
+    @Environment(AppModel.self) private var app
     let run: Workbench.Run
     let event: Workbench.Event
     var previous = 0
@@ -214,7 +218,9 @@ struct BenchTree: View {
         Group {
             if roots.isEmpty {
                 if event.stack.isEmpty {
-                    Text(run.options.technique.isTopDown ? "a árvore ainda não começou" : "nenhuma folha empilhada ainda")
+                    Text(run.options.technique.isTopDown
+                        ? app.l("the tree hasn't started yet", "a árvore ainda não começou")
+                        : app.l("no leaves shifted yet", "nenhuma folha empilhada ainda"))
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(Blue.label)
                 } else {
@@ -241,7 +247,7 @@ struct BenchTree: View {
                             BenchNodeBox(node: node, fresh: node.id >= previous && node.id < event.created)
                                 .offset(x: node.frame.minX, y: node.frame.minY)
                             if node.id >= 0, run.nodes[node.id].isOperator, isComplete(node.id), let v = run.value(of: node.id) {
-                                Text("= " + format(v))
+                                Text("= " + format(v, language: app.language))
                                     .font(.system(size: 11, design: .monospaced))
                                     .foregroundStyle(Blue.label)
                                     .fixedSize()
@@ -302,6 +308,7 @@ private struct BenchNodeBox: View {
 }
 
 private struct StepPanel: View {
+    @Environment(AppModel.self) private var app
     @Bindable var bench: BenchModel
 
     var body: some View {
@@ -309,11 +316,11 @@ private struct StepPanel: View {
         let total = steps.count
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                LabelText("Passo a passo")
+                LabelText(app.l("Step by step", "Passo a passo"))
                 Spacer()
-                Picker("Modo", selection: $bench.byToken) {
-                    Text("Por token").tag(true)
-                    Text("Por redução").tag(false)
+                Picker(app.l("Mode", "Modo"), selection: $bench.byToken) {
+                    Text(app.l("By token", "Por token")).tag(true)
+                    Text(app.l("By reduction", "Por redução")).tag(false)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -321,8 +328,10 @@ private struct StepPanel: View {
                 .controlSize(.small)
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Passo \(bench.step + 1)").font(.system(size: 22, weight: .bold))
-                Text("de \(total)" + (bench.isAtEnd ? (bench.run.error == nil ? " · árvore completa" : " · parou no erro") : ""))
+                Text(app.l("Step \(bench.step + 1)", "Passo \(bench.step + 1)")).font(.system(size: 22, weight: .bold))
+                Text(app.l("of \(total)", "de \(total)") + (bench.isAtEnd
+                    ? (bench.run.error == nil ? app.l(" · complete tree", " · árvore completa") : app.l(" · stopped on error", " · parou no erro"))
+                    : ""))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
             }
@@ -344,7 +353,10 @@ private struct StepPanel: View {
                 RichTextView(html: event.message, size: 13, color: event.isError ? Theme.fail : Theme.prose)
                     .frame(minHeight: 36, alignment: .topLeading)
             }
-            Text("Arraste para voltar no tempo: a árvore é remontada só até o passo escolhido.")
+            Text(app.l(
+                "Drag to rewind: the tree is rebuilt only up to the chosen step.",
+                "Arraste para voltar no tempo: a árvore é remontada só até o passo escolhido."
+            ))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.secondary)
         }
@@ -359,27 +371,28 @@ private struct StepPanel: View {
 }
 
 private struct RecipePanel: View {
+    @Environment(AppModel.self) private var app
     @Binding var options: Workbench.Options
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            LabelText("Receita")
-            row("Técnica", "Algoritmo que monta a árvore") {
-                Picker("Técnica", selection: $options.technique) {
-                    ForEach(Workbench.Technique.allCases, id: \.self) { Text($0.title).tag($0) }
+            LabelText(app.l("Recipe", "Receita"))
+            row(app.l("Technique", "Técnica"), app.l("Algorithm that builds the tree", "Algoritmo que monta a árvore")) {
+                Picker(app.l("Technique", "Técnica"), selection: $options.technique) {
+                    ForEach(Workbench.Technique.allCases, id: \.self) { Text($0.title(for: app.language)).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
             Divider()
-            row("Associatividade de ^", "Para que lado 2 ^ 3 ^ 2 agrupa") {
-                Picker("Associatividade de ^", selection: $options.powerAssociatesRight) {
-                    Text("Esquerda").tag(false)
-                    Text("Direita").tag(true)
+            row(app.l("^ associativity", "Associatividade de ^"), app.l("Which way 2 ^ 3 ^ 2 groups", "Para que lado 2 ^ 3 ^ 2 agrupa")) {
+                Picker(app.l("^ associativity", "Associatividade de ^"), selection: $options.powerAssociatesRight) {
+                    Text(app.l("Left", "Esquerda")).tag(false)
+                    Text(app.l("Right", "Direita")).tag(true)
                 }
                 .pickerStyle(.segmented)
             }
             Divider()
-            row("Lookahead", "Tokens espiados antes de decidir") {
+            row("Lookahead", app.l("Tokens peeked before deciding", "Tokens espiados antes de decidir")) {
                 HStack(spacing: 8) {
                     Text("\(options.lookahead)")
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
@@ -405,7 +418,7 @@ private struct RecipePanel: View {
     }
 }
 
-/// O texto ao lado da bancada. "Lendo a árvore" acompanha a expressão atual.
+/// The inspector beside the bench. "Reading the tree" follows the current expression.
 struct BenchInspector: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var nav
@@ -413,12 +426,19 @@ struct BenchInspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                RichTextView(html: """
-                <p>A bancada é onde a gramática dos capítulos anteriores vira um parser de verdade. Escreva uma expressão, escolha a técnica e acompanhe cada decisão: o lexer corta o texto em tokens e o parser os pendura na árvore.</p>
-                <p>Repare que os parênteses somem. Eles existem na fila de tokens, mas na árvore a hierarquia já diz o que eles diziam: o que fica mais embaixo é calculado antes.</p>
-                <p>A receita muda o caminho sem mudar o destino. Troque a técnica e a árvore final é a mesma; o que muda é a ordem em que os nós nascem. <a href="parsers://chapter/pratt">Pratt</a> e a descida recursiva constroem de cima para baixo; LR(1) monta as folhas primeiro.</p>
-                """)
-                Text("Lendo a árvore")
+                RichTextView(html: app.l(
+                    """
+                    <p>The bench is where the grammar from earlier chapters becomes a real parser. Type an expression, pick a technique, and follow every decision: the lexer slices text into tokens and the parser hangs them on the tree.</p>
+                    <p>Notice that the parentheses disappear. They exist in the token stream, but in the tree the hierarchy already says what they meant: whatever sits lower is evaluated first.</p>
+                    <p>The recipe changes the journey without changing the destination. Switch techniques and the final tree is identical; what changes is the order in which nodes are born. <a href="parsers://chapter/pratt">Pratt</a> and recursive descent build top-down; LR(1) builds the leaves first.</p>
+                    """,
+                    """
+                    <p>A bancada é onde a gramática dos capítulos anteriores vira um parser de verdade. Escreva uma expressão, escolha a técnica e acompanhe cada decisão: o lexer corta o texto em tokens e o parser os pendura na árvore.</p>
+                    <p>Repare que os parênteses somem. Eles existem na fila de tokens, mas na árvore a hierarquia já diz o que eles diziam: o que fica mais embaixo é calculado antes.</p>
+                    <p>A receita muda o caminho sem mudar o destino. Troque a técnica e a árvore final é a mesma; o que muda é a ordem em que os nós nascem. <a href="parsers://chapter/pratt">Pratt</a> e a descida recursiva constroem de cima para baixo; LR(1) monta as folhas primeiro.</p>
+                    """
+                ))
+                Text(app.l("Reading the tree", "Lendo a árvore"))
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .padding(.top, 4)
@@ -440,23 +460,36 @@ struct BenchInspector: View {
         })
     }
 
-    /// "Avaliar é subir das folhas para a raiz: 3 + 4 dá 7, 2 * 7 dá 14, …"
+    /// "Evaluating climbs from leaves to root: 3 + 4 gives 7, 2 * 7 gives 14, …"
     private var reading: String {
         let run = app.bench.run
+        let lang = app.language
         guard let root = run.root, let total = run.value else {
-            return "Quando a expressão estiver correta, a árvore pode ser avaliada subindo das folhas para a raiz."
+            return app.l(
+                "Once the expression is valid, the tree can be evaluated climbing from leaves to root.",
+                "Quando a expressão estiver correta, a árvore pode ser avaliada subindo das folhas para a raiz."
+            )
         }
         var parts: [String] = []
         func visit(_ id: Int) {
             let node = run.nodes[id]
             node.children.forEach(visit)
             guard node.isOperator, let v = run.value(of: id) else { return }
-            let args = node.children.compactMap { run.value(of: $0) }.map(format)
+            let args = node.children.compactMap { run.value(of: $0) }.map { format($0, language: lang) }
             let op = node.label == "−" ? "-" : node.label
-            parts.append(args.count == 1 ? "-\(args[0]) dá \(format(v))" : "\(args[0]) \(op) \(args[1]) dá \(format(v))")
+            let gives = app.l("gives", "dá")
+            parts.append(args.count == 1 ? "-\(args[0]) \(gives) \(format(v, language: lang))" : "\(args[0]) \(op) \(args[1]) \(gives) \(format(v, language: lang))")
         }
         visit(root)
-        if parts.isEmpty { return "A árvore é uma folha só: o valor é \(format(total))." }
-        return "Avaliar é subir das folhas para a raiz: " + parts.joined(separator: ", ") + ". O resultado é \(format(total))."
+        if parts.isEmpty {
+            return app.l(
+                "The tree is a single leaf: the value is \(format(total, language: lang)).",
+                "A árvore é uma folha só: o valor é \(format(total, language: lang))."
+            )
+        }
+        return app.l(
+            "Evaluating climbs from leaves to root: " + parts.joined(separator: ", ") + ". The result is \(format(total, language: lang)).",
+            "Avaliar é subir das folhas para a raiz: " + parts.joined(separator: ", ") + ". O resultado é \(format(total, language: lang))."
+        )
     }
 }

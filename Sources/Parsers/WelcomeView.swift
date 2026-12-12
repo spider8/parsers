@@ -14,8 +14,11 @@ struct WelcomeView: View {
                     readingCard
                     practiceCard
                     ShortcutCard(
-                        title: "Construir um parser",
-                        detail: "Escreva uma expressão e veja a árvore nascer, token por token.",
+                        title: app.l("Build a parser", "Construir um parser"),
+                        detail: app.l(
+                            "Write an expression and watch the tree grow, token by token.",
+                            "Escreva uma expressão e veja a árvore nascer, token por token."
+                        ),
                         symbol: "hammer",
                         color: Theme.brand
                     ) { nav.go(.bench) }
@@ -30,6 +33,31 @@ struct WelcomeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .topTrailing) {
+            languageSwitcher
+                .padding(.top, 14)
+                .padding(.trailing, 18)
+        }
+    }
+
+    private var languageSwitcher: some View {
+        Menu {
+            Picker(app.l("Language", "Idioma"), selection: Binding(get: { app.language }, set: { app.setLanguage($0) })) {
+                ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(app.language.displayName, systemImage: "globe")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+        }
+        .buttonStyle(.glass)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(app.l("Change language", "Trocar idioma"))
+        .accessibilityLabel(app.l("Language", "Idioma"))
     }
 
     private var hero: some View {
@@ -48,38 +76,39 @@ struct WelcomeView: View {
         }
         .frame(height: 400)
         .clipped()
-        // A imagem some no fundo da janela, qualquer que seja a cor dele na aparência atual.
+        // The image fades into the window background in either appearance.
         .mask(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
         .overlay {
             VStack(spacing: 4) {
                 Text("Parsers")
                     .font(.system(size: 46, weight: .bold, design: .serif))
                     .foregroundStyle(Theme.text)
-                Text("do texto à árvore")
+                Text(app.l("from text to tree", "do texto à árvore"))
                     .font(.system(size: 18, design: .serif).italic())
                     .foregroundStyle(Theme.secondary)
             }
             .offset(y: 40)
         }
-        // Por baixo da barra lateral de vidro, a imagem continua espelhada e desfocada.
+        // Continues mirrored and blurred underneath the glass sidebar.
         .backgroundExtensionEffect()
         .accessibilityElement(children: .combine)
     }
 
-    /// 2 * (x + 4), cada símbolo na cor do seu tipo de token.
+    /// 2 * (x + 4), each symbol in its token category color.
     private static let glyphs: [(String, Color)] = [
         ("2", TokenPalette.number), ("*", TokenPalette.op), ("(", TokenPalette.punctuation),
         ("x", TokenPalette.identifier), ("+", TokenPalette.op), ("4", TokenPalette.nonterminal), (")", TokenPalette.punctuation),
     ]
 
     private var readingCard: some View {
-        let chapters = Catalog.chapters
+        let chapters = Catalog.chapters(for: app.language)
         let read = app.progress.state.visitedChapters
         let next = chapters.first { if case .chapter(let id) = $0.route { !read.contains(id) } else { false } }
         let done = chapters.count - chapters.filter { if case .chapter(let id) = $0.route { !read.contains(id) } else { false } }.count
         return ShortcutCard(
-            title: done == 0 ? "Começar a ler" : "Continuar lendo",
-            detail: next.map { "Próximo: \($0.title)." } ?? "Você passou por todos os capítulos.",
+            title: done == 0 ? app.l("Start reading", "Começar a ler") : app.l("Continue reading", "Continuar lendo"),
+            detail: next.map { app.l("Next: \($0.title).", "Próximo: \($0.title).") }
+                ?? app.l("You've gone through every chapter.", "Você passou por todos os capítulos."),
             symbol: "book",
             color: Color(hex: 0xE8903A),
             progress: (done, chapters.count)
@@ -91,8 +120,9 @@ struct WelcomeView: View {
         let next = exercises.first { !app.progress.progress($0.id).solved }
         let solved = exercises.filter { app.progress.progress($0.id).solved }.count
         return ShortcutCard(
-            title: "Praticar",
-            detail: next.map { "Próximo exercício: \($0.title)." } ?? "Todos os exercícios resolvidos.",
+            title: app.l("Practice", "Praticar"),
+            detail: next.map { app.l("Next exercise: \($0.title).", "Próximo exercício: \($0.title).") }
+                ?? app.l("All exercises solved.", "Todos os exercícios resolvidos."),
             symbol: "chevron.left.forwardslash.chevron.right",
             color: Color(hex: 0xC15AF0),
             progress: (solved, exercises.count)
@@ -101,14 +131,14 @@ struct WelcomeView: View {
 
     private var recents: some View {
         VStack(alignment: .leading, spacing: 4) {
-            LabelText("Recentes")
+            LabelText(app.l("Recent", "Recentes"))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
             let visits = app.progress.state.recent.compactMap { v in Route(key: v.route).map { ($0, v.at) } }
             if visits.isEmpty {
-                Text("O que você abrir aparece aqui.")
+                Text(app.l("Items you open will appear here.", "O que você abrir aparece aqui."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondary)
                     .padding(10)
@@ -126,11 +156,12 @@ struct WelcomeView: View {
 
     private func symbol(_ route: Route) -> String {
         if case .exercise = route { return "chevron.left.forwardslash.chevron.right" }
-        return Catalog.item(for: route)?.item.symbol ?? "doc"
+        return Catalog.item(for: route, language: app.language)?.item.symbol ?? "doc"
     }
 }
 
 private struct ShortcutCard: View {
+    @Environment(AppModel.self) private var app
     let title: String
     let detail: String
     let symbol: String
@@ -168,7 +199,7 @@ private struct ShortcutCard: View {
                         ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                             .tint(color)
                             .controlSize(.small)
-                        Text("\(progress.done) de \(progress.total)")
+                        Text(app.l("\(progress.done) of \(progress.total)", "\(progress.done) de \(progress.total)"))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Theme.secondary)
                             .monospacedDigit()
@@ -189,6 +220,7 @@ private struct ShortcutCard: View {
 }
 
 private struct RecentRow: View {
+    @Environment(AppModel.self) private var app
     let title: String
     let section: String
     let symbol: String
@@ -213,7 +245,7 @@ private struct RecentRow: View {
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
                 Spacer()
-                Text(when.formatted(.relative(presentation: .named).locale(Locale(identifier: "pt_BR"))))
+                Text(when.formatted(.relative(presentation: .named).locale(app.language.locale)))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondary)
             }
@@ -228,19 +260,30 @@ private struct RecentRow: View {
 }
 
 struct WelcomeInspector: View {
+    @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var nav
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                RichTextView(html: """
-                <p>Um parser lê texto e devolve uma árvore. Este app ensina a construir um, em quatro partes que se alimentam.</p>
-                <p><b>Fundamentos</b> e <b>Técnicas</b> são o guia: o que um parser faz, gramáticas e as famílias de algoritmos, cada capítulo com diagramas para mexer.</p>
-                <p>Os <b>exercícios</b> pedem um parser seu, em TypeScript, para formatos cada vez maiores: de um horário até uma mini-linguagem. Os testes rodam enquanto você digita.</p>
-                <p>Em <b>Construa seu parser</b>, a gramática e a bancada juntam tudo: edite o <code>calc.gram</code> e compare descida recursiva, Pratt e LR(1) na mesma expressão.</p>
-                """)
-                Button("Começar pelo primeiro capítulo") { nav.go(Catalog.chapters[0].route) }
-                    .buttonStyle(.link)
+                RichTextView(html: app.l(
+                    """
+                    <p>A parser reads text and returns a tree. This app teaches you how to build one across four connected parts.</p>
+                    <p><b>Fundamentals</b> and <b>Techniques</b> form the guide: what a parser does, grammars, and the families of parsing algorithms—each chapter with interactive diagrams.</p>
+                    <p>The <b>exercises</b> ask you to write your own parser in TypeScript for increasingly rich formats, from a timestamp to a mini-language. Tests run as you type.</p>
+                    <p>In <b>Build your parser</b>, the grammar and bench bring it all together: edit <code>calc.gram</code> and compare recursive descent, Pratt, and LR(1) on the same expression.</p>
+                    """,
+                    """
+                    <p>Um parser lê texto e devolve uma árvore. Este app ensina a construir um, em quatro partes que se alimentam.</p>
+                    <p><b>Fundamentos</b> e <b>Técnicas</b> são o guia: o que um parser faz, gramáticas e as famílias de algoritmos, cada capítulo com diagramas para mexer.</p>
+                    <p>Os <b>exercícios</b> pedem um parser seu, em TypeScript, para formatos cada vez maiores: de um horário até uma mini-linguagem. Os testes rodam enquanto você digita.</p>
+                    <p>Em <b>Construa seu parser</b>, a gramática e a bancada juntam tudo: edite o <code>calc.gram</code> e compare descida recursiva, Pratt e LR(1) na mesma expressão.</p>
+                    """
+                ))
+                Button(app.l("Start with the first chapter", "Começar pelo primeiro capítulo")) {
+                    nav.go(Catalog.chapters(for: app.language)[0].route)
+                }
+                .buttonStyle(.link)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)

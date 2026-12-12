@@ -16,14 +16,24 @@ public enum OrderedChoice {
         public let number: Int
         public let outcome: Outcome
 
-        public var message: String {
-            let head = "alternativa \(number), \"\(alternative)\": "
+        public func message(for language: AppLanguage) -> String {
+            let head = language.pick("alternative \(number), \"\(alternative)\": ", "alternativa \(number), \"\(alternative)\": ")
             switch outcome {
-            case .matched: return head + "casa \(alternative.count) caracteres. A escolha termina aqui."
-            case .failed: return head + "não casa. Volta ao início e tenta a próxima."
-            case .skipped: return head + "nem é tentada"
+            case .matched:
+                return head + language.pick(
+                    "matches \(alternative.count) characters. The choice ends here.",
+                    "casa \(alternative.count) caracteres. A escolha termina aqui."
+                )
+            case .failed:
+                return head + language.pick(
+                    "does not match. Backtracks to the start and tries the next.",
+                    "não casa. Volta ao início e tenta a próxima."
+                )
+            case .skipped:
+                return head + language.pick("is never tried", "nem é tentada")
             }
         }
+
     }
 
     public struct Run: Hashable, Sendable {

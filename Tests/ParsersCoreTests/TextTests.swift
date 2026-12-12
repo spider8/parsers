@@ -19,12 +19,13 @@ import Testing
     #expect(RichText.plain("a &lt; b") == "a < b")
 }
 
-@Test func everyExerciseTextParses() throws {
-    let book = try ExerciseBook.load(from: ResourceLocator.directory)
+@Test(arguments: AppLanguage.allCases)
+func everyExerciseTextParses(_ language: AppLanguage) throws {
+    let book = try ExerciseBook.load(from: ResourceLocator.directory(for: language))
     for ex in book.exercises {
         for html in [ex.summary, ex.theory, ex.returns] + ex.hints {
-            #expect(!RichText.parse(html).isEmpty, "\(ex.id)")
-            #expect(RichText.plain(html).range(of: #"</?[a-z]+[ >]"#, options: .regularExpression) == nil, "\(ex.id): sobrou tag")
+            #expect(!RichText.parse(html).isEmpty, "\(language):\(ex.id)")
+            #expect(RichText.plain(html).range(of: #"</?[a-z]+[ >]"#, options: .regularExpression) == nil, "\(language):\(ex.id): leftover tag")
         }
     }
 }

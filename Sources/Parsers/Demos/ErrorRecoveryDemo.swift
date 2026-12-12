@@ -4,13 +4,15 @@ import SwiftUI
 /// "Três estratégias para o mesmo arquivo": a mesma fonte com dois erros vista por um parser
 /// que para, um que entra em modo pânico e um resiliente.
 struct ErrorRecoveryDemo: View {
+    @Environment(AppModel.self) private var app
     @State private var selection = 2
 
     var body: some View {
-        let strategy = ErrorRecoveryStrategy.all[selection]
+        let strategies = ErrorRecoveryStrategy.all(for: app.language)
+        let strategy = strategies[selection]
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Estratégia", selection: $selection) {
-                ForEach(ErrorRecoveryStrategy.all) { Text($0.name).tag($0.id) }
+            Picker(app.l("Strategy", "Estratégia"), selection: $selection) {
+                ForEach(strategies) { Text($0.name).tag($0.id) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -18,7 +20,7 @@ struct ErrorRecoveryDemo: View {
 
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    PanelLabel("Fonte")
+                    PanelLabel(app.l("Source", "Fonte"))
                     Text(source(strategy.source))
                         .font(.system(size: 13.5, design: .monospaced))
                         .lineSpacing(6)
@@ -27,7 +29,7 @@ struct ErrorRecoveryDemo: View {
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .inset()
-                    PanelLabel("Diagnósticos")
+                    PanelLabel(app.l("Diagnostics", "Diagnósticos"))
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(strategy.diagnostics, id: \.self) { line in
                             Text(line)
@@ -44,13 +46,19 @@ struct ErrorRecoveryDemo: View {
                     .frame(width: 1)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    PanelLabel("Árvore produzida")
+                    PanelLabel(app.l("Produced tree", "Árvore produzida"))
                     TreeView(
                         roots: strategy.tree.map { [$0] } ?? [],
-                        empty: "Nenhuma árvore: a análise foi interrompida no primeiro erro.",
+                        empty: app.l(
+                            "No tree: parsing stopped at the first error.",
+                            "Nenhuma árvore: a análise foi interrompida no primeiro erro."
+                        ),
                         minHeight: 260
                     )
-                    .accessibilityLabel("Árvore produzida pela estratégia selecionada")
+                    .accessibilityLabel(app.l(
+                        "Tree produced by the selected strategy",
+                        "Árvore produzida pela estratégia selecionada"
+                    ))
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }

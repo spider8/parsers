@@ -1,11 +1,13 @@
 // Extrai do artefato "Playground de descida recursiva" os exercícios e o runtime JS
 // que o app roda no JavaScriptCore.
 //   node tools/extract-playground.mjs
-// Lê tools/sources/playground-descida-recursiva.html e grava em Resources/.
+// Lê tools/sources/playground-descida-recursiva.html e grava o conteúdo em Resources/pt/ e o
+// runtime em Resources/js/. Os arquivos de Resources/en/ são a tradução, mantida à mão.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { writeJs } from './write-js.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = readFileSync(join(root, 'tools/sources/playground-descida-recursiva.html'), 'utf8');
@@ -36,16 +38,19 @@ function script(id) {
 
 const out = join(root, 'Resources');
 mkdirSync(join(out, 'js'), { recursive: true });
+mkdirSync(join(out, 'pt'), { recursive: true });
 
 for (const [id, file] of [
   ['src-runtime', 'runtime.js'],
   ['src-scanner', 'scanner.js'],
   ['src-harness', 'harness.js'],
   ['src-shared', 'shared.js'],
-  ['src-scanner-ts', 'scanner.ts'],
-  ['src-dts', 'scanner.d.ts'],
 ]) {
-  writeFileSync(join(out, 'js', file), script(id).replace(/^\n/, ''));
+  writeJs(file, script(id).replace(/^\n/, ''));
+}
+// A biblioteca em TypeScript só é lida na tela Biblioteca; os comentários são traduzidos.
+for (const [id, file] of [['src-scanner-ts', 'scanner.ts'], ['src-dts', 'scanner.d.ts']]) {
+  writeFileSync(join(out, 'pt', file), script(id).replace(/^\n/, ''));
 }
 copyFileSync(join(root, 'tools/sources/sucrase.js'), join(out, 'js/sucrase.js'));
 
@@ -83,7 +88,7 @@ for (const [i, ex] of exercises.entries()) {
     throw new Error(`testes de ${ex.id} mudam no JSON`);
   }
 }
-writeFileSync(join(out, 'exercises.json'), json);
+writeFileSync(join(out, 'pt/exercises.json'), json);
 
 // As tabelas da aba Guia do artefato (a Biblioteca do Scanner no app) ficam no script
 // principal, entre PICK e codeBlock; rodam sozinhas porque são só dados.
@@ -100,7 +105,7 @@ const library = {
   methods: SC.map(([key, signature, kind, what, returns, use, example, care]) => ({ key, signature, kind, what, returns, use, example, care })),
   tokenStream: TSMAP.map(([scanner, scannerReturns, tokenStream, difference]) => ({ scanner, scannerReturns, tokenStream, difference })),
 };
-writeFileSync(join(out, 'library.json'), JSON.stringify(library, null, 1));
+writeFileSync(join(out, 'pt/library.json'), JSON.stringify(library, null, 1));
 
 const tests = exercises.reduce((n, ex) => n + ex.tests.length, 0);
 console.log(`${exercises.length} exercícios, ${tests} testes, ${MODULES.length} módulos; biblioteca: ${SC.length} métodos, ${MISTAKES.length} erros comuns`);

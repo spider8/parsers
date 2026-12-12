@@ -4,14 +4,16 @@ import SwiftUI
 /// "Conflito shift/reduce": com E + E na pilha e * na entrada, as duas ações valem pela
 /// gramática, e cada uma leva a uma árvore.
 struct ConflictDemo: View {
+    @Environment(AppModel.self) private var app
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 5) {
-                Text("Entrada \(Text("1 + 2 * 3").foregroundStyle(Theme.text)). A pilha contém")
+                Text("\(app.l("Input", "Entrada")) \(Text("1 + 2 * 3").foregroundStyle(Theme.text)). \(app.l("The stack holds", "A pilha contém"))")
                 symbol("E", "nt")
                 symbol("+", "op")
                 symbol("E", "nt")
-                Text("e o próximo token é")
+                Text(app.l("and the next token is", "e o próximo token é"))
                 symbol("*", "op")
                 Text(".").padding(.leading, -3)
             }
@@ -22,8 +24,8 @@ struct ConflictDemo: View {
 
             HStack(alignment: .top, spacing: 0) {
                 ConflictOption(
-                    title: "Opção A: reduce",
-                    note: "fecha E + E agora",
+                    title: app.l("Option A: reduce", "Opção A: reduce"),
+                    note: app.l("closes E + E now", "fecha E + E agora"),
                     tree: Self.reduceTree,
                     reading: "(1 + 2) * 3",
                     value: "9",
@@ -31,8 +33,8 @@ struct ConflictDemo: View {
                 )
                 DashedRule(axis: .vertical)
                 ConflictOption(
-                    title: "Opção B: shift",
-                    note: "empilha o * e continua",
+                    title: app.l("Option B: shift", "Opção B: shift"),
+                    note: app.l("pushes * and keeps going", "empilha o * e continua"),
                     tree: Self.shiftTree,
                     reading: "1 + (2 * 3)",
                     value: "7",
@@ -60,6 +62,7 @@ struct ConflictDemo: View {
 }
 
 private struct ConflictOption: View {
+    @Environment(AppModel.self) private var app
     let title: String
     let note: String
     let tree: GuideTree
@@ -78,7 +81,7 @@ private struct ConflictOption: View {
                 Text(value)
                     .fontWeight(.bold)
                     .foregroundStyle(Theme.text)
-                Text(right ? "certa" : "errada")
+                Text(right ? app.l("right", "certa") : app.l("wrong", "errada"))
                     .font(Theme.label(9))
                     .tracking(0.8)
                     .textCase(.uppercase)

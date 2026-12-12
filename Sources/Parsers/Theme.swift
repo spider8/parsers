@@ -248,15 +248,16 @@ struct EmptyState: View {
     }
 }
 
-/// O índice "Nesta página" do painel de leitura.
+/// The "On this page" outline in the reading panel.
 struct PageOutline: View {
+    @Environment(AppModel.self) private var app
     let title: String
     let entries: [(title: String, anchor: String)]
     let go: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            LabelText("Nesta página")
+            LabelText(app.l("On this page", "Nesta página"))
             entry(title, anchor: "top").fontWeight(.semibold).foregroundStyle(Theme.text)
             ForEach(entries, id: \.anchor) { entry($0.title, anchor: $0.anchor) }
         }

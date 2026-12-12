@@ -10,13 +10,15 @@ struct JourneyDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage = 1
 
-    private static let status = [
-        "31 caracteres, um depois do outro",
-        "11 tokens e 7 espaços",
-        "11 tokens: é isso que o parser recebe",
-        "1 árvore com 7 nós",
-        "4 tokens não viraram nó: = ( ) ;",
-    ]
+    private var status: [String] {
+        [
+            app.l("31 characters, one after another", "31 caracteres, um depois do outro"),
+            app.l("11 tokens and 7 spaces", "11 tokens e 7 espaços"),
+            app.l("11 tokens: this is what the parser receives", "11 tokens: é isso que o parser recebe"),
+            app.l("1 tree with 7 nodes", "1 árvore com 7 nós"),
+            app.l("4 tokens did not become nodes: = ( ) ;", "4 tokens não viraram nó: = ( ) ;"),
+        ]
+    }
 
     @State private var width: CGFloat = 720
 
@@ -27,15 +29,18 @@ struct JourneyDemo: View {
         let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
         layout {
             VStack(alignment: .leading, spacing: 12) {
-                CharacterRow(stage: stage)
-                Legend()
+                CharacterRow(stage: stage, language: app.language)
+                Legend(language: app.language)
                     .opacity(stage == 1 ? 0 : 1)
                 TreeView(roots: (try? app.engine.journeyTree()).map { [$0] } ?? [], minHeight: 236)
                     .opacity(stage <= 3 ? 0.07 : 1)
                     .offset(y: stage <= 3 ? 8 : 0)
-                    .accessibilityLabel("AST da declaração: VariableDeclaration com o identificador total e uma multiplicação de preco pela soma de 1 e taxa")
+                    .accessibilityLabel(app.l(
+                        "Declaration AST: VariableDeclaration with identifier total and a multiplication of price by the sum of 1 and rate",
+                        "AST da declaração: VariableDeclaration com o identificador total e uma multiplicação de preco pela soma de 1 e taxa"
+                    ))
                     .accessibilityHidden(stage <= 3)
-                Text(Self.status[stage - 1])
+                Text(status[stage - 1])
                     .font(.system(size: 11.5, design: .monospaced))
                     .foregroundStyle(Theme.prose)
                     .contentTransition(.opacity)
@@ -47,7 +52,7 @@ struct JourneyDemo: View {
                     ForEach(1...5, id: \.self) { s in
                         Button("\(s)") { stage = s }
                             .buttonStyle(StageButtonStyle(selected: s == stage))
-                            .accessibilityLabel("Etapa \(s)")
+                            .accessibilityLabel(app.l("Step \(s)", "Etapa \(s)"))
                             .accessibilityAddTraits(s == stage ? .isSelected : [])
                     }
                 }
@@ -74,6 +79,7 @@ struct JourneyDemo: View {
 /// etapa 3 em diante os espaços encolhem, e na 5 a pontuação que não virou nó fica riscada.
 private struct CharacterRow: View {
     let stage: Int
+    let language: AppLanguage
 
     private struct Part {
         let text: String
@@ -83,7 +89,15 @@ private struct CharacterRow: View {
         var gone = false
     }
 
-    private static let parts = [
+    private static let enParts = [
+        Part(text: "let", kind: "kw"), Part(text: " ", kind: nil), Part(text: "total", kind: "id"), Part(text: " ", kind: nil),
+        Part(text: "=", kind: "op", gone: true), Part(text: " ", kind: nil), Part(text: "price", kind: "id"), Part(text: " ", kind: nil),
+        Part(text: "*", kind: "op"), Part(text: " ", kind: nil), Part(text: "(", kind: "punct", gone: true), Part(text: "1", kind: "num"),
+        Part(text: " ", kind: nil), Part(text: "+", kind: "op"), Part(text: " ", kind: nil), Part(text: "rate", kind: "id"),
+        Part(text: ")", kind: "punct", gone: true), Part(text: ";", kind: "punct", gone: true),
+    ]
+
+    private static let ptParts = [
         Part(text: "let", kind: "kw"), Part(text: " ", kind: nil), Part(text: "total", kind: "id"), Part(text: " ", kind: nil),
         Part(text: "=", kind: "op", gone: true), Part(text: " ", kind: nil), Part(text: "preco", kind: "id"), Part(text: " ", kind: nil),
         Part(text: "*", kind: "op"), Part(text: " ", kind: nil), Part(text: "(", kind: "punct", gone: true), Part(text: "1", kind: "num"),
@@ -91,20 +105,25 @@ private struct CharacterRow: View {
         Part(text: ")", kind: "punct", gone: true), Part(text: ";", kind: "punct", gone: true),
     ]
 
+    private var parts: [Part] {
+        language == .pt ? Self.ptParts : Self.enParts
+    }
+
     var body: some View {
+        let currentParts = parts
         GeometryReader { geo in
-            let weights = Self.parts.map { $0.kind == nil && stage >= 3 ? 0.35 : CGFloat($0.text.count) }
+            let weights = currentParts.map { $0.kind == nil && stage >= 3 ? 0.35 : CGFloat($0.text.count) }
             let unit = geo.size.width / weights.reduce(0, +)
             HStack(spacing: 0) {
-                ForEach(Self.parts.indices, id: \.self) { i in
-                    cells(Self.parts[i])
+                ForEach(currentParts.indices, id: \.self) { i in
+                    cells(currentParts[i])
                         .frame(width: weights[i] * unit)
                 }
             }
         }
         .frame(height: 34)
         .accessibilityElement()
-        .accessibilityLabel("let total = preco * (1 + taxa);")
+        .accessibilityLabel(language.pick("let total = price * (1 + rate);", "let total = preco * (1 + taxa);"))
     }
 
     private func cells(_ part: Part) -> some View {
@@ -136,13 +155,21 @@ private struct CharacterRow: View {
 }
 
 private struct Legend: View {
-    private static let items = [
-        ("palavra-chave", "kw"), ("identificador", "id"), ("número", "num"), ("operador", "op"), ("pontuação", "punct"),
-    ]
+    let language: AppLanguage
+
+    private var items: [(String, String)] {
+        [
+            (language.pick("keyword", "palavra-chave"), "kw"),
+            (language.pick("identifier", "identificador"), "id"),
+            (language.pick("number", "número"), "num"),
+            (language.pick("operator", "operador"), "op"),
+            (language.pick("punctuation", "pontuação"), "punct"),
+        ]
+    }
 
     var body: some View {
         FlowLayout(spacing: 14) {
-            ForEach(Self.items, id: \.0) { label, kind in
+            ForEach(items, id: \.1) { label, kind in
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(KindColor.of(kind))

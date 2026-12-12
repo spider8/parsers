@@ -1,0 +1,218 @@
+{
+ "pick": [
+  {
+   "grammar": "\"x\"",
+   "situation": "Required: if it is not there, the input is invalid.",
+   "code": "s.expect('x')"
+  },
+  {
+   "grammar": "[ \"x\" ]",
+   "situation": "Optional, and you consume it yourself.",
+   "code": "if (s.match('x')) …"
+  },
+  {
+   "grammar": "{ A }",
+   "situation": "Repeat while the next symbol starts an A. A() does the consuming.",
+   "code": "while (s.check(startOfA)) A();"
+  },
+  {
+   "grammar": "A | B",
+   "situation": "Choose a branch from the next symbol. The chosen rule does the consuming.",
+   "code": "if (s.check(startOfA)) A();\nelse B();"
+  },
+  {
+   "grammar": "A { \",\" A }",
+   "situation": "The separator is optional and you consume it; after it, A is required.",
+   "code": "A();\nwhile (s.match(',')) A();"
+  },
+  {
+   "grammar": "(end)",
+   "situation": "Nothing may remain after the start rule.",
+   "code": "s.expectEnd();"
+  }
+ ],
+ "mistakes": [
+  {
+   "title": "<code>check</code> where you meant <code>match</code>",
+   "code": "if (s.check('-')) negative = true;",
+   "why": "The <code>-</code> stays in the input, and the next <code>expect(/[0-9]/)</code> fails pointing at it. In a loop, <code>while (s.check(','))</code> without consuming the comma runs forever (or the next rule trips on it).",
+   "fix": "If you are the one consuming, switch to <code>match</code>."
+  },
+  {
+   "title": "<code>match</code> where you meant <code>check</code>",
+   "code": "if (s.match('[')) return list();",
+   "why": "The <code>[</code> is consumed here, so <code>list()</code>, which begins with <code>expect('[')</code>, can no longer find it.",
+   "fix": "If another function will consume it, only peek: <code>check</code>."
+  },
+  {
+   "title": "<code>match</code> where you meant <code>expect</code>",
+   "code": "s.match(')');",
+   "why": "A missing required symbol silently passes: <code>(1+2</code> is accepted.",
+   "fix": "A required symbol is always <code>expect</code>."
+  },
+  {
+   "title": "Forgetting <code>expectEnd</code>",
+   "code": "time();\nreturn true;",
+   "why": "The parser recognizes a valid prefix and stops: <code>12:300</code> passes as a time.",
+   "fix": "Finish <code>parse</code> with <code>s.expectEnd()</code>."
+  },
+  {
+   "title": "RegExp with <code>*</code>",
+   "code": "s.match(/[0-9]*/)",
+   "why": "With no digits, it returns <code>''</code> instead of <code>null</code>. And <code>''</code> is falsy in an <code>if</code>, so you cannot tell “did not match” from “matched empty”.",
+   "fix": "Use <code>+</code>: “at least one”."
+  }
+ ],
+ "methods": [
+  {
+   "key": "Scanner.constructor",
+   "signature": "new Scanner(src: string)",
+   "kind": "creates",
+   "what": "Creates the cursor at the start of the text: <code>s.pos</code> starts at 0, and <code>s.src</code> holds the full input.",
+   "returns": "the cursor",
+   "use": "Once at the start of <code>parse</code>, and at the start of a <code>lex()</code> function.",
+   "example": "s = new Scanner(src);",
+   "care": "Assigning to <code>s.pos</code> rewinds the cursor (backtracking), though you rarely need it: deciding with <code>check</code> before consuming is usually enough."
+  },
+  {
+   "key": "Scanner.peek",
+   "signature": "peek(k = 0): string",
+   "kind": "peeks",
+   "what": "Returns the character at <code>pos + k</code> without moving the cursor.",
+   "returns": "a single character, or <code>''</code> past the end",
+   "use": "Choosing between alternatives by their first character, in a <code>switch</code>.",
+   "example": "switch (s.peek()) {\n  case 't': s.expect('true'); return true;\n  case 'f': s.expect('false'); return false;\n}",
+   "care": "At the end it returns <code>''</code>, and <code>' \\t'.includes('')</code> is true. Check <code>s.eof()</code> first."
+  },
+  {
+   "key": "Scanner.next",
+   "signature": "next(): string",
+   "kind": "consumes",
+   "what": "Consumes one character, whatever it is, and returns it.",
+   "returns": "the consumed character",
+   "use": "When an earlier <code>check</code> or <code>peek</code> has already guaranteed the character is valid.",
+   "example": "while (s.check(/[0-9]/)) digits += s.next();",
+   "care": "Does no validation: a wrong character is consumed anyway. At the end of input, throws <code>ParseError</code>."
+  },
+  {
+   "key": "Scanner.eof",
+   "signature": "eof(): boolean",
+   "kind": "peeks",
+   "what": "Tells whether the cursor has reached the end of the text.",
+   "returns": "<code>true</code> or <code>false</code>",
+   "use": "Stopping loops that run to the end, such as the main loop of a lexer.",
+   "example": "while (!s.eof()) {\n  // …\n}",
+   "care": "To require the end after parsing everything, prefer <code>expectEnd()</code>: it throws with the right message."
+  },
+  {
+   "key": "Scanner.check",
+   "signature": "check(p: string | RegExp): string | null",
+   "kind": "peeks",
+   "what": "Tests whether <code>p</code> matches at the current position, <b>without consuming</b>.",
+   "returns": "the text that would match, or <code>null</code>",
+   "use": "Deciding a loop or branch when <b>another function</b> will consume: the condition for <code>{ A }</code> and <code>A | B</code>.",
+   "example": "while (s.check(/[0-9]/)) digit();\nif (s.check('[')) return list();",
+   "care": "If nobody consumes after <code>check</code>, the cursor does not advance."
+  },
+  {
+   "key": "Scanner.match",
+   "signature": "match(p: string | RegExp): string | null",
+   "kind": "consumes if matched",
+   "what": "If <code>p</code> matches, consumes and returns the text. Otherwise returns <code>null</code> and leaves everything untouched.",
+   "returns": "the consumed text, or <code>null</code>",
+   "use": "<b>Optional</b> parts you consume yourself, such as <code>[ \"-\" ]</code>, and separators like the comma in <code>{ \",\" A }</code>.",
+   "example": "const negative = s.match('-') !== null;\nwhile (s.match(',')) items.push(element());",
+   "care": "On a required symbol, a missing token silently slips through. Use <code>expect</code> instead."
+  },
+  {
+   "key": "Scanner.expect",
+   "signature": "expect(p: string | RegExp, what?: string): string",
+   "kind": "consumes or throws",
+   "what": "Like <code>match</code>, but <b>required</b>: if <code>p</code> does not match, throws <code>ParseError</code> at the current position with the message “expected …, got …”.",
+   "returns": "the consumed text (never <code>null</code>)",
+   "use": "Every required symbol in the grammar: the <code>:</code> in a time, the closing <code>)</code>, the statement-ending <code>;</code>. This is the method you will use most.",
+   "example": "s.expect('(');\nconst v = expr();\ns.expect(')');\nconst n = Number(s.expect(/[0-9]+/, 'a number'));",
+   "care": "The second argument only improves the error message: “expected a number” instead of “expected /[0-9]+/”."
+  },
+  {
+   "key": "Scanner.skipWs",
+   "signature": "skipWs(): void",
+   "kind": "consumes",
+   "what": "Skips spaces, tabs, and line breaks.",
+   "returns": "nothing",
+   "use": "Before each symbol when the grammar allows whitespace between them. Even better, wrap it in a helper that skips whitespace and then matches.",
+   "example": "function tok(p: string | RegExp) {\n  s.skipWs();\n  return s.match(p);\n}",
+   "care": "Without a <code>skipWs()</code> before <code>expectEnd()</code>, trailing whitespace is rejected."
+  },
+  {
+   "key": "Scanner.expectEnd",
+   "signature": "expectEnd(): void",
+   "kind": "throws",
+   "what": "Requires the input to have ended. If anything remains, throws <code>ParseError</code> pointing at the first leftover character.",
+   "returns": "nothing",
+   "use": "Once, at the end of <code>parse</code>, after the start rule.",
+   "example": "s = new Scanner(src);\nconst v = expr();\ns.expectEnd();\nreturn v;",
+   "care": "Without it, <code>12:300</code> would pass as a valid time."
+  },
+  {
+   "key": "Scanner.error",
+   "signature": "error(msg: string, pos?: number): never",
+   "kind": "throws",
+   "what": "Throws <code>ParseError</code> with your message, at the current position by default.",
+   "returns": "never returns",
+   "use": "When no branch applies and the default message from <code>expect</code> does not say enough.",
+   "example": "if (s.check('[')) return list();\nif (s.check(/[-0-9]/)) return integer();\ns.error('expected an integer or a list');",
+   "care": "Pass <code>pos</code> to point elsewhere, such as the start of a name that turned out to be invalid."
+  }
+ ],
+ "tokenStream": [
+  {
+   "scanner": "peek(k)",
+   "scannerReturns": "character, or <code>''</code> at the end",
+   "tokenStream": "ts.peek(k): Token",
+   "difference": "The whole token; at the end, <code>{ type: 'eof' }</code>. Inspect <code>t.type</code> and <code>t.value</code>."
+  },
+  {
+   "scanner": "next()",
+   "scannerReturns": "the character",
+   "tokenStream": "ts.next(): Token",
+   "difference": "Consumes one token."
+  },
+  {
+   "scanner": "check(p)",
+   "scannerReturns": "text or <code>null</code>",
+   "tokenStream": "ts.check(type, value?): Token | null",
+   "difference": "Checks the type and, if provided, the value."
+  },
+  {
+   "scanner": "match(p)",
+   "scannerReturns": "text or <code>null</code>",
+   "tokenStream": "ts.match(type, value?): Token | null",
+   "difference": "Same role: optional tokens and separators."
+  },
+  {
+   "scanner": "expect(p, what?)",
+   "scannerReturns": "text",
+   "tokenStream": "ts.expect(type, value?): Token",
+   "difference": "Same role: required tokens."
+  },
+  {
+   "scanner": "skipWs()",
+   "scannerReturns": "",
+   "tokenStream": "(does not exist)",
+   "difference": "The lexer has already discarded whitespace."
+  },
+  {
+   "scanner": "eof(), expectEnd()",
+   "scannerReturns": "",
+   "tokenStream": "ts.eof(), ts.expectEnd()",
+   "difference": "Identical."
+  },
+  {
+   "scanner": "error(msg, pos?)",
+   "scannerReturns": "",
+   "tokenStream": "ts.error(msg, token or pos?)",
+   "difference": "Points at the token's start (default: the current token)."
+  }
+ ]
+}

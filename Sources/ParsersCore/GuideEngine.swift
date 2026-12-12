@@ -8,14 +8,23 @@ import JavaScriptCore
 public final class GuideEngine {
     private let context: JSContext
 
-    public init(directory: URL = ResourceLocator.directory) throws {
-        let source = try String(contentsOf: directory.appendingPathComponent("js/guide-engine.js"), encoding: .utf8)
+    public private(set) var language: AppLanguage
+
+    public init(jsDirectory: URL = ResourceLocator.jsDirectory, language: AppLanguage) throws {
+        self.language = language
+        let source = try String(contentsOf: jsDirectory.appendingPathComponent("guide-engine.js"), encoding: .utf8)
         context = JSContext()
         var failure: String?
         context.exceptionHandler = { _, exception in failure = exception?.toString() }
         context.evaluateScript(source, withSourceURL: URL(string: "guide-engine.js"))
         context.evaluateScript(Self.bridge, withSourceURL: URL(string: "guide-bridge.js"))
+        context.evaluateScript("Engine.setLang(\(Self.literal(language.rawValue)));")
         if let failure { throw GuideEngineError(message: failure) }
+    }
+
+    public func setLanguage(_ language: AppLanguage) {
+        self.language = language
+        context.evaluateScript("Engine.setLang(\(Self.literal(language.rawValue)));")
     }
 
     private var defined: Set<String> = []
@@ -34,7 +43,7 @@ public final class GuideEngine {
         context.exceptionHandler = { _, exception in failure = exception?.toString() }
         let json = context.evaluateScript("__out(\(expression))")?.toString()
         if let failure { throw GuideEngineError(message: failure) }
-        guard let data = json?.data(using: .utf8) else { throw GuideEngineError(message: "sem resultado") }
+        guard let data = json?.data(using: .utf8) else { throw GuideEngineError(message: language.pick("no result", "sem resultado")) }
         return try JSONDecoder().decode(T.self, from: data)
     }
 
@@ -82,8 +91,12 @@ public final class GuideEngine {
       }
     }
     function __trace(tokens, fn) { return Object.assign({ tokens }, fn(tokens)); }
-    const __fmt = (v) => Number.isNaN(v) ? 'indefinido' : !Number.isFinite(v) ? (v > 0 ? '∞' : '−∞')
-      : v.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+    const __fmt = (v) => {
+      const pt = Engine.getLang() === 'pt';
+      if (Number.isNaN(v)) return pt ? 'indefinido' : 'undefined';
+      if (!Number.isFinite(v)) return v > 0 ? '∞' : '−∞';
+      return v.toLocaleString(pt ? 'pt-BR' : 'en-US', { maximumFractionDigits: 6 });
+    };
     function __pratt(src, table) {
       const tokens = Engine.lex(src), log = [];
       const r = __try(() => Engine.pratt(tokens, table, log));
@@ -109,17 +122,18 @@ public struct GuideToken: Decodable, Sendable, Hashable {
     /// Como o original mostra o fim da entrada.
     public var display: String { type == .eof ? "$" : text }
 
-    /// Nome curto da categoria, embaixo da ficha.
-    public var kindLabel: String {
+    /// Short category label beneath a token chip.
+    public func kindLabel(for language: AppLanguage) -> String {
         switch type {
-        case .num: "número"
-        case .id: "nome"
-        case .op: "operador"
-        case .lparen, .rparen: "pontuação"
-        case .bad: "inválido"
-        case .eof: "fim"
+        case .num: language.pick("number", "número")
+        case .id: language.pick("name", "nome")
+        case .op: language.pick("operator", "operador")
+        case .lparen, .rparen: language.pick("punctuation", "pontuação")
+        case .bad: language.pick("invalid", "inválido")
+        case .eof: language.pick("end", "fim")
         }
     }
+
 }
 
 public struct GuideParseError: Decodable, Sendable, Hashable {
