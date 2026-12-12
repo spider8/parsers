@@ -178,9 +178,9 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   por `tools/write-js.mjs`, que aplica `tools/bilingual/<arquivo>.patch` depois. Editou
   `runtime.js` (ou outro) à mão, rode `node tools/write-js.mjs --diff runtime.js` para refazer
   o patch; sem isso a próxima extração apaga as mensagens em inglês.
-- **Nada tem idioma padrão no código.** Um `language: AppLanguage = .en` esquecido escondeu uma
-  tela inteira sem tradução (a análise de gramática dos diagramas de sintaxe) e deu um seletor
-  que mostrava o inglês com o app em português. Todo construtor e toda função que gera texto
+- **Nada tem idioma padrão no código.** Com `language: AppLanguage = .en` nos construtores, o
+  `RailroadView` chamava `EBNF.parse` sem idioma e as mensagens de erro da gramática saíam em
+  inglês com o app em português, sem nenhum aviso. Todo construtor e toda função que gera texto
   recebe o idioma; o compilador aponta quem esqueceu.
 - **A conferência de sobras precisa olhar código e dados de teste.** O teste que lia só o texto
   corrido deixou passar "nome", "soma" e "ola, mundo" nas entradas dos testes em inglês.
