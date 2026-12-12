@@ -167,3 +167,38 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   exercícios da barra lateral e no "Ver o rastro" do laboratório de Pratt, o rótulo ocupa a
   largura toda (`frame(maxWidth: .infinity)` + `contentShape`) e alterna o mesmo estado com
   `onTapGesture`. A setinha continua funcionando.
+
+## Dois idiomas (12 de dezembro de 2026)
+
+- **O português é extraído, o inglês é mantido à mão.** Os extratores geram `Resources/pt/*` e
+  o JavaScript de `Resources/js`; `Resources/en/*` é tradução. Mudou o conteúdo em português,
+  leve a mudança para o inglês: os testes de `BilingualTests` falham se os dois perderem a
+  mesma forma (capítulos, blocos, exercícios, ids, quantidade de testes e dicas).
+- **O JavaScript bilíngue é um patch sobre o extraído.** Os extratores escrevem `Resources/js`
+  por `tools/write-js.mjs`, que aplica `tools/bilingual/<arquivo>.patch` depois. Editou
+  `runtime.js` (ou outro) à mão, rode `node tools/write-js.mjs --diff runtime.js` para refazer
+  o patch; sem isso a próxima extração apaga as mensagens em inglês.
+- **Nada tem idioma padrão no código.** Um `language: AppLanguage = .en` esquecido escondeu uma
+  tela inteira sem tradução (a análise de gramática dos diagramas de sintaxe) e deu um seletor
+  que mostrava o inglês com o app em português. Todo construtor e toda função que gera texto
+  recebe o idioma; o compilador aponta quem esqueceu.
+- **A conferência de sobras precisa olhar código e dados de teste.** O teste que lia só o texto
+  corrido deixou passar "nome", "soma" e "ola, mundo" nas entradas dos testes em inglês.
+  `englishCodeAndTestDataHaveNoPortuguese` olha o JSON inteiro, menos ids e âncoras, que são
+  os mesmos nos dois idiomas porque rotas e progresso usam eles.
+- **A imagem das Boas-vindas é mais larga que a janela.** Os glifos têm tamanho fixo, então um
+  `overlay(alignment: .topTrailing)` nela ou no `ScrollView` põe o controle fora da tela. O
+  seletor de idioma fica centrado sob o subtítulo.
+- **Rótulo maiúsculo em inglês é mais longo.** "HOW IT’S BUILT" cortava na janela mínima; os
+  rótulos da ficha do capítulo agora quebram em duas linhas. Conferir a janela mínima em
+  inglês, não só em português.
+- **Menus do sistema seguem o macOS.** Arquivo, Editar, Janela e Ajuda vêm do AppKit no idioma
+  do sistema; só os menus do app (Navegar, Exercício, Idioma) seguem a escolha do app.
+- **O idioma inicial é o primeiro da lista do macOS.** No Mac do Anderson ela começa com
+  `en-BR`, então o app abre em inglês e o progresso em português (`progresso.json`) só aparece
+  depois de escolher Português no menu Idioma. O progresso em inglês vai para
+  `progress-en.json`; nenhum dos dois apaga o outro.
+- **Capturas por idioma:** `docs/screenshots/*.png` em inglês, `docs/screenshots/pt-BR/*.png`
+  em português. Na VM, `~/polimento/parsers/shoot.sh <en|pt> <nome> -route …` abre com
+  `-lang` e grava em `~/polimento/parsers/{en,pt-BR}`; o progresso de demonstração está em
+  `~/polimento/parsers/demo/`.
