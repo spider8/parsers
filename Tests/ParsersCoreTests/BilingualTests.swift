@@ -142,6 +142,39 @@ private func leftovers(_ language: AppLanguage, matching pattern: NSRegularExpre
     #expect(found.isEmpty, "\(found.prefix(10).joined(separator: "\n"))")
 }
 
+/// Todo texto de um valor JSON, código e dados de teste incluídos. Ids e âncoras ficam
+/// de fora: são os mesmos nos dois idiomas, porque as rotas e o progresso usam eles.
+private func allStrings(_ value: Any, path: String = "", into out: inout [(String, String)]) {
+    switch value {
+    case let dict as [String: Any]:
+        for (key, v) in dict where !["svg", "id", "anchor", "chapter", "link", "href"].contains(key) { allStrings(v, path: path + "/" + key, into: &out) }
+    case let list as [Any]:
+        for (i, v) in list.enumerated() { allStrings(v, path: "\(path)[\(i)]", into: &out) }
+    case let text as String:
+        out.append((path, text))
+    default:
+        break
+    }
+}
+
+@Test func englishCodeAndTestDataHaveNoPortuguese() throws {
+    // O teste acima pula código e entradas de teste; aqui entram eles, contra os nomes
+    // em português que os exemplos costumavam usar.
+    let names = try NSRegularExpression(
+        pattern: #"\b(não|esperava|nome|idade|soma|valor|pessoas|apelido|cidade|ola|olá|mundo|fim|linha|coluna|resultado|exemplo|comentário)\b"#,
+        options: [.caseInsensitive]
+    )
+    var found: [String] = []
+    for file in ["guide.json", "exercises.json", "library.json"] {
+        var texts: [(String, String)] = []
+        allStrings(try json(.en, file), into: &texts)
+        for (path, text) in texts where names.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
+            found.append("\(file)\(path): \(text.prefix(80))")
+        }
+    }
+    #expect(found.isEmpty, "\(found.prefix(10).joined(separator: "\n"))")
+}
+
 @Test func englishLibrarySourceHasNoPortugueseComments() throws {
     for file in ["scanner.ts", "scanner.d.ts"] {
         let text = try String(contentsOf: ResourceLocator.directory(for: .en).appendingPathComponent(file), encoding: .utf8)
