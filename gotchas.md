@@ -218,3 +218,18 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
 - **Código do capítulo de Pratt roda nos testes.** As sete formas e a implementação completa
   saem do `guide.json` e passam por `JavaScriptCore` em `GuideTests`; mudou um trecho, rode os
   testes antes de abrir o app.
+- **`PrattTrace` é o `full.js` em Swift.** A demo "Siga o laço" não roda JavaScript; o
+  teste `prattLoopDemoParsesLikeTheChapter` compara as duas versões em 32 entradas, erros
+  inclusive. Mexeu numa força ou numa mensagem do capítulo, mexa no `PrattTrace` também.
+- **Exercício novo não usa template literal.** O código dos exercícios mora dentro de um
+  `` R`…` `` no HTML; uma crase lá dentro fecha a string. Para montar a saída, use o ajudante
+  `node(...partes)`.
+- **Módulo novo desloca o `mod` de quem vem depois.** Inserir "Pratt a fundo" no índice 3
+  exigiu renumerar `mod` no HTML e no `en/exercises.json`, que é mantido à mão.
+- **O inicial tem que falhar pelo motivo certo.** O código inicial de um exercício deve
+  reprovar por `rejected`, `accepted`, `pos` ou `value`, nunca por exceção ou laço infinito.
+  No laço de Pratt, use `if (!bp || bp[0] < minBp) break`.
+- **A VM pode estar em uso por outra sessão.** Abra o app com `open -g`, capture com
+  `screencapture -l <janela>`, faça cópia de `progresso.json` e `progress-en.json` antes de
+  pôr o progresso de demonstração e devolva depois (confira o md5). Não desligue a VM nem
+  troque a tela; feche só o Parsers.
