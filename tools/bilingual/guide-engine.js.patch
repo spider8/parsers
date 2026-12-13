@@ -25,22 +25,22 @@
        if (t.type === 'num') lhs = { type: 'num', value: parseFloat(t.text), text: t.text };
        else if (t.type === 'id') lhs = { type: 'id', name: t.text };
        else if (t.type === 'lparen') {
--        say(depth + 1, 'abre "(": começa de novo com força 0');
-+        say(depth + 1, isPt() ? 'abre "(": começa de novo com força 0' : 'opens "(": restarts at binding power 0');
-         lhs = expr(0, depth + 1);
+-        say(depth + 1, 'nud de "(": começa de novo com minBp 0');
++        say(depth + 1, isPt() ? 'nud de "(": começa de novo com minBp 0' : 'nud of "(": restarts at minBp 0');
+         lhs = parseExpr(0, depth + 1);
 -        if (peek().type !== 'rparen') throw new ParseError(`esperava ")" e encontrei ${show(peek())}`, peek());
 +        if (peek().type !== 'rparen') throw new ParseError(isPt() ? `esperava ")" e encontrei ${show(peek())}` : `expected ")" and got ${show(peek())}`, peek());
          next();
        } else if (t.type === 'op' && t.text === '-') {
--        say(depth + 1, `"-" prefixo: o operando é expr(${PREFIX_BP})`);
-+        say(depth + 1, isPt() ? `"-" prefixo: o operando é expr(${PREFIX_BP})` : `prefix "-": operand is expr(${PREFIX_BP})`);
-         lhs = { type: 'neg', arg: expr(PREFIX_BP, depth + 1) };
+-        say(depth + 1, `nud de "-" prefixo: o operando é parseExpr(${PREFIX_BP})`);
++        say(depth + 1, isPt() ? `nud de "-" prefixo: o operando é parseExpr(${PREFIX_BP})` : `nud of prefix "-": operand is parseExpr(${PREFIX_BP})`);
+         lhs = { type: 'neg', arg: parseExpr(PREFIX_BP, depth + 1) };
        } else {
 -        throw new ParseError(`esperava um número, um nome ou "(" e encontrei ${show(t)}`, t);
 +        throw new ParseError(isPt() ? `esperava um número, um nome ou "(" e encontrei ${show(t)}` : `expected a number, identifier, or "(" and got ${show(t)}`, t);
        }
--      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, `operando ${lhs.text || lhs.name}`);
-+      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, (isPt() ? 'operando ' : 'operand ') + (lhs.text || lhs.name));
+-      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, `nud: operando ${lhs.text || lhs.name}`);
++      if (lhs.type === 'num' || lhs.type === 'id') say(depth + 1, (isPt() ? 'nud: operando ' : 'nud: operand ') + (lhs.text || lhs.name));
  
        for (;;) {
          const op = peek();
@@ -50,20 +50,20 @@
 +        if (!bp) throw new ParseError(isPt() ? `operador desconhecido ${show(op)}` : `unknown operator ${show(op)}`, op);
          const [l, r] = bp;
          if (l < minBp) {
--          say(depth + 1, `vê "${op.text}" (força ${l} < ${minBp}): devolve o que tem`);
-+          say(depth + 1, isPt() ? `vê "${op.text}" (força ${l} < ${minBp}): devolve o que tem` : `sees "${op.text}" (power ${l} < ${minBp}): returns lhs`);
+-          say(depth + 1, `vê "${op.text}" (lbp ${l} < minBp ${minBp}): devolve o que tem`);
++          say(depth + 1, isPt() ? `vê "${op.text}" (lbp ${l} < minBp ${minBp}): devolve o que tem` : `sees "${op.text}" (lbp ${l} < minBp ${minBp}): returns what it has`);
            break;
          }
          next();
--        say(depth + 1, `vê "${op.text}" (força ${l} ≥ ${minBp}): consome e chama expr(${r})`);
-+        say(depth + 1, isPt() ? `vê "${op.text}" (força ${l} ≥ ${minBp}): consome e chama expr(${r})` : `sees "${op.text}" (power ${l} ≥ ${minBp}): consumes and calls expr(${r})`);
-         const rhs = expr(r, depth + 1);
+-        say(depth + 1, `vê "${op.text}" (lbp ${l} ≥ minBp ${minBp}): led consome e chama parseExpr(${r})`);
++        say(depth + 1, isPt() ? `vê "${op.text}" (lbp ${l} ≥ minBp ${minBp}): led consome e chama parseExpr(${r})` : `sees "${op.text}" (lbp ${l} ≥ minBp ${minBp}): led consumes and calls parseExpr(${r})`);
+         const rhs = parseExpr(r, depth + 1);
          lhs = { type: 'bin', op: op.text, left: lhs, right: rhs };
        }
 @@ -96,7 +101,7 @@
      }
  
-     const ast = expr(0, 0);
+     const ast = parseExpr(0, 0);
 -    if (peek().type !== 'eof') throw new ParseError(`sobrou ${show(peek())} depois do fim da expressão`, peek());
 +    if (peek().type !== 'eof') throw new ParseError(isPt() ? `sobrou ${show(peek())} depois do fim da expressão` : `unexpected ${show(peek())} after end of expression`, peek());
      return ast;

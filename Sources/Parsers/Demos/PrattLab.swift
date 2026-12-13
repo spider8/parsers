@@ -68,7 +68,7 @@ struct PrattLab: View {
                     .padding(10)
                     .inset()
             } label: {
-                Text(app.l("Show expr() call trace", "Ver o rastro das chamadas de expr()"))
+                Text(app.l("Show parseExpr() call trace", "Ver o rastro das chamadas de parseExpr()"))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation { showTrace.toggle() } }

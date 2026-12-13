@@ -17,7 +17,7 @@ import Testing
     let standard = engine.pratt("1 + 2 * 3 ^ 2 ^ 2 - 4")
     #expect(standard.parenthesized == "(1 + (2 * (3 ^ (2 ^ 2)))) - 4")
     #expect(standard.value == "159")
-    #expect(standard.log.first?.text == "expr(0)")
+    #expect(standard.log.first?.text == "parseExpr(0)")
 
     var table = OperatorTable.standard
     table.entries["+"]!.lvl = 3
