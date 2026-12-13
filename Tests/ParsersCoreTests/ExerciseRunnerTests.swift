@@ -36,9 +36,9 @@ private func outcomes(_ code: String, _ exercise: Exercise, tests: [ExerciseTest
 @Test(arguments: AppLanguage.allCases)
 func bookLoads(_ language: AppLanguage) {
     let book = book(for: language)
-    #expect(book.exercises.count == 19)
-    #expect(book.modules.count == 5)
-    #expect(book.exercises.reduce(0) { $0 + $1.tests.count } == 539)
+    #expect(book.exercises.count == 25)
+    #expect(book.modules.count == 6)
+    #expect(book.exercises.reduce(0) { $0 + $1.tests.count } == 686)
     #expect(book.reference.count == 9)
 }
 

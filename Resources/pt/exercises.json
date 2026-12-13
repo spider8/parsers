@@ -3,6 +3,7 @@
   "Primeiros passos",
   "Recursão e estrutura",
   "Expressões",
+  "Pratt a fundo",
   "Linguagens de verdade",
   "Técnicas de produção"
  ],
@@ -1324,15 +1325,15 @@
    "summary": "Sete níveis de precedência, operadores de dois caracteres, um ternário que associa à direita e comparações <b>não associativas</b>. Uma função por nível funciona, mas existe um jeito mais compacto.",
    "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\nexpr       = ou [ \"?\" expr \":\" expr ] ;\nou         = e { \"||\" e } ;\ne          = igualdade { \"&&\" igualdade } ;\nigualdade  = comparacao { ( \"==\" | \"!=\" ) comparacao } ;\ncomparacao = soma [ ( \"<=\" | \">=\" | \"<\" | \">\" ) soma ] ;\nsoma       = produto { ( \"+\" | \"-\" ) produto } ;\nproduto    = unario { ( \"*\" | \"/\" | \"%\" ) unario } ;\nunario     = ( \"!\" | \"-\" ) unario | primario ;\nprimario   = numero | \"true\" | \"false\" | \"(\" expr \")\" ;\nnumero     = digito { digito } ;\ndigito     = \"0\"..\"9\" ;",
    "returns": "O valor (<code>number</code> ou <code>boolean</code>) com a semântica do JavaScript, sendo que <code>==</code> se comporta como <code>===</code> e <code>!=</code> como <code>!==</code>. <code>1 &lt; 2 &lt; 3</code> precisa ser <b>rejeitado</b>: a regra <code>comparacao</code> aceita no máximo um operador.",
-   "theory": "<p>Uma função por nível dá sete funções quase iguais. O <b>parser de Pratt</b> (ou <i>precedence climbing</i>) troca todas por uma só, guiada por uma tabela de <i>binding power</i>:</p><pre class=\"src\">function expr(minBp: number): Valor {\n  let esq = prefixo();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const dir = expr(BP[op] + 1);   // +1: associa à esquerda\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}</pre><p>Associar à direita é chamar <code>expr(BP[op])</code>, sem o <code>+1</code>. E a comparação não associativa? Depois de aplicar uma comparação, se o próximo operador do mesmo laço também for de comparação, é erro.</p><p>Ao casar operadores, tente os de dois caracteres primeiro (<code>&lt;=</code> antes de <code>&lt;</code>): é a regra do <b>maior casamento</b>.</p>",
+   "theory": "<p>Uma função por nível dá sete funções quase iguais. O <b>parser de Pratt</b> (ou <i>precedence climbing</i>) troca todas por uma só, guiada por uma tabela de <i>binding power</i>:</p><pre class=\"src\">function parseExpr(minBp: number): Valor {\n  let left = nud();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const right = parseExpr(BP[op] + 1);   // +1: associa à esquerda\n    left = aplica(op, left, right);\n  }\n  return left;\n}</pre><p>É o laço do capítulo Pratt com um número só por operador, como no Crockford e no clox: o lbp é <code>BP[op]</code>, e o rbp, <code>BP[op] + 1</code>. <code>nud()</code> lê o que abre uma expressão; o led é o corpo do laço depois de consumir o operador. Associar à direita é chamar <code>parseExpr(BP[op])</code>, sem o <code>+1</code>. E a comparação não associativa? Depois de aplicar uma comparação, se o próximo operador do mesmo laço também for de comparação, é erro.</p><p>Ao casar operadores, tente os de dois caracteres primeiro (<code>&lt;=</code> antes de <code>&lt;</code>): é a regra do <b>maior casamento</b>.</p>",
    "hints": [
     "A RegExp <code>OP</code> do código inicial já lista os operadores longos primeiro. <code>s.check(OP)</code> devolve o operador sem consumir.",
-    "O ternário é um operador infixo especial: ao ver <code>?</code>, leia <code>expr(0)</code>, exija <code>:</code> e leia o ramo final com <code>expr(BP['?'])</code>, sem <code>+1</code>.",
-    "Prefixos: <code>!</code> e <code>-</code> leem o operando com <code>expr(8)</code>, que é mais forte que todos os infixos e por isso não engole nenhum deles."
+    "O ternário é um operador infixo especial: ao ver <code>?</code>, leia <code>parseExpr(0)</code>, exija <code>:</code> e leia o ramo final com <code>parseExpr(BP['?'])</code>, sem <code>+1</code>.",
+    "Prefixos: <code>!</code> e <code>-</code> leem o operando com <code>parseExpr(8)</code>, que é mais forte que todos os infixos e por isso não engole nenhum deles."
    ],
    "sample": "1 + 2 * 3 == 7 ? -4 : 0",
-   "starter": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power de cada operador infixo: maior = liga mais forte\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // o operador, sem consumir (ou null)\n}\n\nfunction expr(minBp: number): Valor {\n  let esq = prefixo();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternário \"?\" (leia expr(0), exija \":\", leia o ramo final)\n    // TODO: comparação não associativa\n    const dir = expr(BP[op] + 1);\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}\n\nfunction prefixo(): Valor {\n  s.skipWs();\n  // TODO: \"!\" e \"-\" unários, \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
-   "solution": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction expr(minBp: number): Valor {\n  let esq = prefixo();\n  let ultimaFoiCmp = false;\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const sim = expr(0);\n      s.skipWs();\n      s.expect(':');\n      const nao = expr(BP['?']);          // sem +1: associa à direita\n      esq = esq ? sim : nao;\n      continue;\n    }\n    if (CMP.has(op) && ultimaFoiCmp) s.error('comparações não são associativas: use parênteses', pos);\n    ultimaFoiCmp = CMP.has(op);\n    const dir = expr(BP[op] + 1);\n    esq = aplica(op, esq, dir);\n  }\n  return esq;\n}\n\nfunction prefixo(): Valor {\n  s.skipWs();\n  if (s.match('!')) return !expr(8);\n  if (s.match('-')) return -expr(8);\n  if (s.match('(')) {\n    const v = expr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "starter": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power de cada operador infixo: maior = liga mais forte\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // o operador, sem consumir (ou null)\n}\n\nfunction parseExpr(minBp: number): Valor {\n  let left = nud();\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternário \"?\" (leia parseExpr(0), exija \":\", leia o ramo final)\n    // TODO: comparação não associativa\n    const right = parseExpr(BP[op] + 1);\n    left = aplica(op, left, right);\n  }\n  return left;\n}\n\nfunction nud(): Valor {\n  s.skipWs();\n  // TODO: \"!\" e \"-\" unários, \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "solution": "let s: Scanner;\n\n// o resultado pode ser um número ou um booleano\ntype Valor = number | boolean;\n\nfunction parse(src: string): Valor {\n  s = new Scanner(src);\n  const v = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction espiaOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction parseExpr(minBp: number): Valor {\n  let left = nud();\n  let ultimaFoiCmp = false;\n  for (;;) {\n    const op = espiaOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const sim = parseExpr(0);\n      s.skipWs();\n      s.expect(':');\n      const nao = parseExpr(BP['?']);          // sem +1: associa à direita\n      left = left ? sim : nao;\n      continue;\n    }\n    if (CMP.has(op) && ultimaFoiCmp) s.error('comparações não são associativas: use parênteses', pos);\n    ultimaFoiCmp = CMP.has(op);\n    const right = parseExpr(BP[op] + 1);\n    left = aplica(op, left, right);\n  }\n  return left;\n}\n\nfunction nud(): Valor {\n  s.skipWs();\n  if (s.match('!')) return !parseExpr(8);\n  if (s.match('-')) return -parseExpr(8);\n  if (s.match('(')) {\n    const v = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'um valor'));\n}\n\nfunction aplica(op: string, a: any, b: any): Valor {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
    "tests": [
     {
      "in": "1 + 2 * 3 == 7",
@@ -2011,8 +2012,1032 @@
    "mundo": "Num parser de Pratt, acesso, índice e chamada são só operadores pós-fixos com a precedência mais alta. No parser do TypeScript, este laço mora em <code>parseMemberExpressionRest</code> e <code>parseCallExpressionRest</code>."
   },
   {
-   "id": "calculadora",
+   "id": "pratt-nucleo",
    "mod": 3,
+   "title": "O laço do Pratt",
+   "concept": "lbp, rbp e minBp",
+   "tags": [
+    "Pratt",
+    "binding power"
+   ],
+   "summary": "Quatro operadores, dois níveis e nenhuma função por nível. Escreva o laço de <code>parseExpr(minBp)</code>, o coração do parser de Pratt, e devolva a árvore como S-expressão: <code>1 + 2 * 3</code> vira <code>(+ 1 (* 2 3))</code>.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* a gramática não diz quem liga mais forte: quem diz é a tabela INFIX *)\nexpr     = operando { ( \"+\" | \"-\" | \"*\" | \"/\" ) operando } ;\noperando = numero | \"(\" expr \")\" ;\nnumero   = digito { digito } ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "A árvore como S-expressão, num texto: cada nó é <code>(operador esquerda direita)</code> e um número é ele mesmo.<pre class=\"src\">1 + 2 * 3     → \"(+ 1 (* 2 3))\"\n8 - 3 - 2     → \"(- (- 8 3) 2)\"\n(1 + 2) * 3   → \"(* (+ 1 2) 3)\"</pre>O parêntese não vira nó: só muda quem fica com quem. A função <code>node</code> do código inicial monta o texto.",
+   "theory": "<p>Cada operador tem dois números. O <b>lbp</b> (<i>left binding power</i>) diz com que força ele puxa a expressão à sua esquerda; o <b>rbp</b>, com que força puxa a da direita. Na tabela, <code>'+': [10, 11]</code>.</p><p><code>parseExpr(minBp)</code> lê um operando (o <b>nud</b>) e depois entra num laço. A cada volta, espia o próximo operador e faz uma pergunta só: ele puxa para a esquerda com pelo menos <code>minBp</code>?</p><pre class=\"src\">function parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] &lt; minBp) break;   // fraco demais: devolve\n    s.next();\n    left = led(op, left);               // op venceu: vira pai de left\n  }\n  return left;\n}</pre><p>Se sim, ele fica com o <code>left</code> e o <b>led</b> lê o lado direito chamando <code>parseExpr(rbp)</code>. Se não, a chamada devolve o que montou e quem a chamou decide. O <code>minBp</code> de uma chamada é o rbp do operador que ficou esperando à esquerda: o teste é sempre o operador da esquerda contra o da direita.</p><p>Em <code>1 + 2 * 3</code>, o <code>+</code> chama <code>parseExpr(11)</code>. Lá dentro o <code>*</code> chega com lbp 20, ganha, e o <code>2</code> fica com ele. Em <code>8 - 3 - 2</code>, o segundo <code>-</code> chega com lbp 10 numa chamada de minBp 11, perde, e a chamada devolve só o <code>3</code>: por isso o rbp é 11 e não 10. A associação à esquerda sai desse +1.</p>",
+   "hints": [
+    "O laço tem três passos: espiar com <code>peekOp()</code>, comparar <code>INFIX[op][0]</code> com <code>minBp</code> e, se o operador vencer, consumir com <code>s.next()</code> e trocar <code>left</code> pelo que <code>led(op, left)</code> devolver.",
+    "A condição de saída: <code>if (!bp || bp[0] &lt; minBp) break;</code>. O <code>!bp</code> cobre o fim da entrada e qualquer caractere que não seja operador, como o <code>)</code>.",
+    "O <code>led</code> já está pronto e chama <code>parseExpr(INFIX[op][1])</code>. Se a sua árvore sai inteira aninhada para a direita, o laço está continuando quando deveria devolver."
+   ],
+   "sample": "1 + 2 * 3 - 4",
+   "starter": "let s: Scanner;\n\n// [lbp, rbp]: quanto o operador puxa para a esquerda e para a direita\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// monta um nó da S-expressão: node('+', '1', '2') é \"(+ 1 2)\"\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\n// o próximo operador, sem consumir (ou null)\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  // TODO: o laço. Enquanto o próximo operador puxar para a esquerda\n  // com pelo menos minBp, consuma o operador e deixe o led montar o nó.\n  return left;\n}\n\n// nud: o que um token faz no começo de uma expressão\nfunction nud(): string {\n  s.skipWs();\n  if (s.match('(')) {\n    const inner = parseExpr(0);   // recomeça do zero\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'um número');\n}\n\n// led: o que um operador faz depois de uma expressão pronta\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "solution": "let s: Scanner;\n\n// [lbp, rbp]: quanto o operador puxa para a esquerda e para a direita\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// monta um nó da S-expressão: node('+', '1', '2') é \"(+ 1 2)\"\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\n// o próximo operador, sem consumir (ou null)\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;    // fraco demais: devolve o que tem\n    s.next();\n    left = led(op, left);                // op venceu: vira pai de left\n  }\n  return left;\n}\n\n// nud: o que um token faz no começo de uma expressão\nfunction nud(): string {\n  s.skipWs();\n  if (s.match('(')) {\n    const inner = parseExpr(0);   // recomeça do zero\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'um número');\n}\n\n// led: o que um operador faz depois de uma expressão pronta\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "tests": [
+    {
+     "in": "1",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 + 2",
+     "out": "(+ 1 2)",
+     "outShort": "\"(+ 1 2)\"",
+     "outPretty": "\"(+ 1 2)\""
+    },
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "1 * 2 + 3",
+     "out": "(+ (* 1 2) 3)",
+     "outShort": "\"(+ (* 1 2) 3)\"",
+     "outPretty": "\"(+ (* 1 2) 3)\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "8 / 4 / 2",
+     "out": "(/ (/ 8 4) 2)",
+     "outShort": "\"(/ (/ 8 4) 2)\"",
+     "outPretty": "\"(/ (/ 8 4) 2)\""
+    },
+    {
+     "in": "1 + 2 * 3 - 4",
+     "out": "(- (+ 1 (* 2 3)) 4)",
+     "outShort": "\"(- (+ 1 (* 2 3)) 4)\"",
+     "outPretty": "\"(- (+ 1 (* 2 3)) 4)\""
+    },
+    {
+     "in": "(1 + 2) * 3",
+     "out": "(* (+ 1 2) 3)",
+     "outShort": "\"(* (+ 1 2) 3)\"",
+     "outPretty": "\"(* (+ 1 2) 3)\""
+    },
+    {
+     "in": "2 * (3 + 4) * 5",
+     "out": "(* (* 2 (+ 3 4)) 5)",
+     "outShort": "\"(* (* 2 (+ 3 4)) 5)\"",
+     "outPretty": "\"(* (* 2 (+ 3 4)) 5)\""
+    },
+    {
+     "in": "((7))",
+     "out": "7",
+     "outShort": "\"7\"",
+     "outPretty": "\"7\""
+    },
+    {
+     "in": "10*20+30",
+     "out": "(+ (* 10 20) 30)",
+     "outShort": "\"(+ (* 10 20) 30)\"",
+     "outPretty": "\"(+ (* 10 20) 30)\""
+    },
+    {
+     "in": "  1 +  2 ",
+     "out": "(+ 1 2)",
+     "outShort": "\"(+ 1 2)\"",
+     "outPretty": "\"(+ 1 2)\""
+    },
+    {
+     "in": "1 - 2 + 3 * 4 / 5",
+     "out": "(+ (- 1 2) (/ (* 3 4) 5))",
+     "outShort": "\"(+ (- 1 2) (/ (* 3 4) 5))\"",
+     "outPretty": "\"(+ (- 1 2) (/ (* 3 4) 5))\""
+    },
+    {
+     "in": "1 * 2 * 3 * 4",
+     "out": "(* (* (* 1 2) 3) 4)",
+     "outShort": "\"(* (* (* 1 2) 3) 4)\"",
+     "outPretty": "\"(* (* (* 1 2) 3) 4)\""
+    },
+    {
+     "in": "1 - (2 - 3)",
+     "out": "(- 1 (- 2 3))",
+     "outShort": "\"(- 1 (- 2 3))\"",
+     "outPretty": "\"(- 1 (- 2 3))\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1 + 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "* 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 + * 2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 )",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 2,
+   "mundo": "O rust-analyzer analisa as expressões de Rust com este laço e uma tabela de pares, como a deste exercício. Alex Kladov, que escreveu esse parser, explica a técnica no texto abaixo.",
+   "links": [
+    [
+     "Simple but Powerful Pratt Parsing",
+     "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+     "Alex Kladov: o laço, os pares de binding power e o minBp, em Rust."
+    ]
+   ]
+  },
+  {
+   "id": "pratt-direita",
+   "mod": 3,
+   "title": "Direita e prefixo",
+   "concept": "pares invertidos e nud de prefixo",
+   "tags": [
+    "Pratt",
+    "associa à direita",
+    "prefixo"
+   ],
+   "summary": "Acrescente a potência, que associa à direita (<code>2 ^ 3 ^ 2</code> é <code>2 ^ (3 ^ 2)</code>), e o menos prefixo, que fica entre <code>*</code> e <code>^</code>: <code>-2 ^ 2</code> é <code>-(2 ^ 2)</code>, mas <code>-2 * 3</code> é <code>(-2) * 3</code>. O laço não muda.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* quem liga mais forte: ^ (31, 30), - prefixo (25), * / (20, 21), + - (10, 11) *)\nexpr     = operando { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operando } ;\noperando = \"-\" operando | numero | \"(\" expr \")\" ;\nnumero   = digito { digito } ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "A árvore como S-expressão. O menos prefixo tem um filho só:<pre class=\"src\">2 ^ 3 ^ 2   → \"(^ 2 (^ 3 2))\"\n-2 ^ 2      → \"(- (^ 2 2))\"\n-2 * 3      → \"(* (- 2) 3)\"</pre>",
+   "theory": "<p>A associação mora no par. Com <code>[10, 11]</code>, o rbp é maior que o lbp: o próximo operador igual perde para a chamada de dentro, e a árvore cresce para a esquerda. Inverta o par e a árvore cresce para a direita:</p><pre class=\"src\">'^': [31, 30]    // rbp menor que lbp: associa à direita</pre><p>Em <code>2 ^ 3 ^ 2</code>, o primeiro <code>^</code> chama <code>parseExpr(30)</code>. O segundo chega com lbp 31, que é maior que 30, e fica lá dentro, com o <code>3</code>.</p><p>O prefixo não tem nada à esquerda, então ele não é um led: é um <b>nud</b>. O nud do <code>-</code> consome o sinal e lê o operando com <code>parseExpr(25)</code>:</p><pre class=\"src\">if (s.match('-')) return node('-', parseExpr(25));</pre><p>O 25 decide tudo. Dentro dessa chamada, o <code>^</code> (lbp 31) entra e o <code>*</code> (lbp 20) não: <code>-2 ^ 2</code> é <code>(- (^ 2 2))</code> e <code>-2 * 3</code> é <code>(* (- 2) 3)</code>. O mesmo <code>-</code> tem um nud (prefixo) e um led (subtração); quem escolhe é a posição em que ele aparece.</p>",
+   "hints": [
+    "Na tabela <code>INFIX</code>, <code>'^': [31, 30]</code>. Mais nada muda no laço nem no led.",
+    "O prefixo entra no <code>nud</code>, antes do parêntese e do número: <code>for (const op in PREFIX) if (s.match(op)) return node(op, parseExpr(PREFIX[op]));</code>",
+    "Se <code>-2 * 3</code> sai <code>(- (* 2 3))</code>, o rbp do prefixo está baixo demais. Ele precisa ficar acima do lbp de <code>*</code> (20) e abaixo do de <code>^</code> (31)."
+   ],
+   "sample": "2 * -3 ^ 2 ^ 2",
+   "starter": "let s: Scanner;\n\n// [lbp, rbp]: quanto o operador puxa para a esquerda e para a direita\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  // TODO: \"^\" associa à direita\n};\n// rbp de cada operador prefixo\nconst PREFIX: Record<string, number> = {\n  // TODO: \"-\" prefixo, acima de \"*\" e abaixo de \"^\"\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/^]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;\n    s.next();\n    left = led(op, left);\n  }\n  return left;\n}\n\nfunction nud(): string {\n  s.skipWs();\n  // TODO: um operador prefixo lê o operando com parseExpr(rbp)\n  if (s.match('(')) {\n    const inner = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'um número');\n}\n\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "solution": "let s: Scanner;\n\n// [lbp, rbp]: quanto o operador puxa para a esquerda e para a direita\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],                 // rbp menor que lbp: associa à direita\n};\n// rbp de cada operador prefixo\nconst PREFIX: Record<string, number> = {\n  '-': 25,                       // acima de * (20), abaixo de ^ (31)\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/^]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;\n    s.next();\n    left = led(op, left);\n  }\n  return left;\n}\n\nfunction nud(): string {\n  s.skipWs();\n  for (const op in PREFIX) {\n    if (s.match(op)) return node(op, parseExpr(PREFIX[op]));\n  }\n  if (s.match('(')) {\n    const inner = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'um número');\n}\n\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "tests": [
+    {
+     "in": "2 ^ 3",
+     "out": "(^ 2 3)",
+     "outShort": "\"(^ 2 3)\"",
+     "outPretty": "\"(^ 2 3)\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 * 3 ^ 2",
+     "out": "(* 2 (^ 3 2))",
+     "outShort": "\"(* 2 (^ 3 2))\"",
+     "outPretty": "\"(* 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 ^ 3 * 4",
+     "out": "(* (^ 2 3) 4)",
+     "outShort": "\"(* (^ 2 3) 4)\"",
+     "outPretty": "\"(* (^ 2 3) 4)\""
+    },
+    {
+     "in": "-1",
+     "out": "(- 1)",
+     "outShort": "\"(- 1)\"",
+     "outPretty": "\"(- 1)\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "-2 * 3",
+     "out": "(* (- 2) 3)",
+     "outShort": "\"(* (- 2) 3)\"",
+     "outPretty": "\"(* (- 2) 3)\""
+    },
+    {
+     "in": "2 ^ -1",
+     "out": "(^ 2 (- 1))",
+     "outShort": "\"(^ 2 (- 1))\"",
+     "outPretty": "\"(^ 2 (- 1))\""
+    },
+    {
+     "in": "--1",
+     "out": "(- (- 1))",
+     "outShort": "\"(- (- 1))\"",
+     "outPretty": "\"(- (- 1))\""
+    },
+    {
+     "in": "2 * -3 ^ 2",
+     "out": "(* 2 (- (^ 3 2)))",
+     "outShort": "\"(* 2 (- (^ 3 2)))\"",
+     "outPretty": "\"(* 2 (- (^ 3 2)))\""
+    },
+    {
+     "in": "1 - -1",
+     "out": "(- 1 (- 1))",
+     "outShort": "\"(- 1 (- 1))\"",
+     "outPretty": "\"(- 1 (- 1))\""
+    },
+    {
+     "in": "(-2) ^ 2",
+     "out": "(^ (- 2) 2)",
+     "outShort": "\"(^ (- 2) 2)\"",
+     "outPretty": "\"(^ (- 2) 2)\""
+    },
+    {
+     "in": "1 - 2 - 3",
+     "out": "(- (- 1 2) 3)",
+     "outShort": "\"(- (- 1 2) 3)\"",
+     "outPretty": "\"(- (- 1 2) 3)\""
+    },
+    {
+     "in": "2 ^ 2 ^ -1 ^ 2",
+     "out": "(^ 2 (^ 2 (- (^ 1 2))))",
+     "outShort": "\"(^ 2 (^ 2 (- (^ 1 2))))\"",
+     "outPretty": "\"(^ 2 (^ 2 (- (^ 1 2))))\""
+    },
+    {
+     "in": "-(1 + 2)",
+     "out": "(- (+ 1 2))",
+     "outShort": "\"(- (+ 1 2))\"",
+     "outPretty": "\"(- (+ 1 2))\""
+    },
+    {
+     "in": "1 + 2 ^ 3 * 4",
+     "out": "(+ 1 (* (^ 2 3) 4))",
+     "outShort": "\"(+ 1 (* (^ 2 3) 4))\"",
+     "outPretty": "\"(+ 1 (* (^ 2 3) 4))\""
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2 ^",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "^ 2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "2 ^ ^ 3",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1 --",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "2 ^ (3",
+     "reject": true,
+     "pos": 6
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Em Python, <code>-2 ** 2</code> é <code>-4</code>: a potência liga mais que o menos prefixo, como aqui. Em JavaScript, <code>-2 ** 2</code> é erro de sintaxe, justamente para ninguém ter que lembrar dessa regra."
+  },
+  {
+   "id": "pratt-tabela",
+   "mod": 3,
+   "title": "nud e led em tabela",
+   "concept": "o laço que não conhece operador",
+   "tags": [
+    "Pratt",
+    "nud",
+    "led"
+   ],
+   "summary": "Tire os operadores de dentro do parser. Cada token ganha, numa tabela, o que faz no começo de uma expressão (<code>NUD</code>) e o que faz depois dela (<code>LED</code>). O laço não muda mais: acrescentar <code>%</code> ou o <code>!</code> de negação é uma linha de registro.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* ^ (31, 30); - e ! prefixos (25); * / % (20, 21); + - (10, 11) *)\nexpr     = operando { ( \"+\" | \"-\" | \"*\" | \"/\" | \"%\" | \"^\" ) operando } ;\noperando = ( \"-\" | \"!\" ) operando | numero | \"(\" expr \")\" ;\nnumero   = digito { digito } ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "A árvore como S-expressão, com os prefixos de um filho só:<pre class=\"src\">!1 + 2      → \"(+ (! 1) 2)\"\n7 % 4 % 2   → \"(% (% 7 4) 2)\"\n-2 ^ 2      → \"(- (^ 2 2))\"</pre>",
+   "theory": "<p>Nos dois exercícios anteriores, o <code>nud</code> e o <code>led</code> eram funções com um <code>if</code> por operador. Pratt propôs outra coisa: guardar a função <b>no token</b>. Cada símbolo tem até duas entradas, uma em <code>NUD</code> (o que ele faz no começo de uma expressão) e outra em <code>LED</code> (o que faz depois de uma expressão pronta, junto com o lbp):</p><pre class=\"src\">LED['+'] = { lbp: 10, led: (left) =&gt; node('+', left, parseExpr(11)) };\nNUD['-'] = () =&gt; node('-', parseExpr(25));</pre><p>O laço só consulta as tabelas, e o <code>-</code> aparece nas duas: nud de prefixo, led de subtração. Escrever duas funções de registro, <code>prefix(op, rbp)</code> e <code>infix(op, lbp, rbp)</code>, deixa a gramática de expressões inteira numa lista de linhas no topo do arquivo. É o desenho do artigo de Pratt de 1973, e o do parser de JavaScript de Douglas Crockford.</p>",
+   "hints": [
+    "<code>prefix</code> registra uma função em <code>NUD[op]</code> que lê o operando com <code>parseExpr(rbp)</code> e devolve <code>node(op, operando)</code>.",
+    "<code>infix</code> registra <code>LED[op] = { lbp, led: (left) =&gt; node(op, left, parseExpr(rbp)) }</code>. O laço já lê <code>entry.lbp</code> e chama <code>entry.led(left, at)</code>.",
+    "Os registros no topo já estão escritos. Se nada funciona, confira se as funções que você registrou chamam <code>parseExpr</code> com o rbp, não com o lbp."
+   ],
+   "sample": "!(1 + 2) % 3 ^ -2",
+   "starter": "let s: Scanner;\n\n// nud: recebe o token que abriu a expressão\ntype Nud = (tok: string) => string;\n// led: recebe a expressão da esquerda e a posição do operador\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  // TODO: registre em NUD[op] uma função que lê o operando com parseExpr(rbp)\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  // TODO: registre em LED[op] o lbp e uma função que lê o lado direito com parseExpr(rbp)\n}\n\n// a gramática de expressões inteira mora aqui\nNUD['num'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21); infix('%', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25); prefix('!', 25);\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[-+*\\/%^!()]/;\n\n// o laço não conhece nenhum operador: tudo vem das tabelas\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[/[0-9]/.test(tok) ? 'num' : tok];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\n// nud: recebe o token que abriu a expressão\ntype Nud = (tok: string) => string;\n// led: recebe a expressão da esquerda e a posição do operador\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\n// a gramática de expressões inteira mora aqui\nNUD['num'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21); infix('%', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25); prefix('!', 25);\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[-+*\\/%^!()]/;\n\n// o laço não conhece nenhum operador: tudo vem das tabelas\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[/[0-9]/.test(tok) ? 'num' : tok];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "1 + 2 % 3",
+     "out": "(+ 1 (% 2 3))",
+     "outShort": "\"(+ 1 (% 2 3))\"",
+     "outPretty": "\"(+ 1 (% 2 3))\""
+    },
+    {
+     "in": "7 % 4 % 2",
+     "out": "(% (% 7 4) 2)",
+     "outShort": "\"(% (% 7 4) 2)\"",
+     "outPretty": "\"(% (% 7 4) 2)\""
+    },
+    {
+     "in": "!1 + 2",
+     "out": "(+ (! 1) 2)",
+     "outShort": "\"(+ (! 1) 2)\"",
+     "outPretty": "\"(+ (! 1) 2)\""
+    },
+    {
+     "in": "!-1",
+     "out": "(! (- 1))",
+     "outShort": "\"(! (- 1))\"",
+     "outPretty": "\"(! (- 1))\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 * !0",
+     "out": "(* 2 (! 0))",
+     "outShort": "\"(* 2 (! 0))\"",
+     "outPretty": "\"(* 2 (! 0))\""
+    },
+    {
+     "in": "(1 + 2) % 3",
+     "out": "(% (+ 1 2) 3)",
+     "outShort": "\"(% (+ 1 2) 3)\"",
+     "outPretty": "\"(% (+ 1 2) 3)\""
+    },
+    {
+     "in": "!(1 + 2)",
+     "out": "(! (+ 1 2))",
+     "outShort": "\"(! (+ 1 2))\"",
+     "outPretty": "\"(! (+ 1 2))\""
+    },
+    {
+     "in": "1 - -1",
+     "out": "(- 1 (- 1))",
+     "outShort": "\"(- 1 (- 1))\"",
+     "outPretty": "\"(- 1 (- 1))\""
+    },
+    {
+     "in": "6 / 3 * 2 % 5",
+     "out": "(% (* (/ 6 3) 2) 5)",
+     "outShort": "\"(% (* (/ 6 3) 2) 5)\"",
+     "outPretty": "\"(% (* (/ 6 3) 2) 5)\""
+    },
+    {
+     "in": "!!1",
+     "out": "(! (! 1))",
+     "outShort": "\"(! (! 1))\"",
+     "outPretty": "\"(! (! 1))\""
+    },
+    {
+     "in": "42",
+     "out": "42",
+     "outShort": "\"42\"",
+     "outPretty": "\"42\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "!",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 !",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 % % 2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "(1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 2,
+   "mundo": "O JSLint, de Douglas Crockford, é construído assim: cada símbolo é um objeto com <code>nud</code>, <code>led</code> e <code>lbp</code>, e a gramática de JavaScript inteira é uma lista de registros como a do topo deste código.",
+   "links": [
+    [
+     "Top Down Operator Precedence",
+     "https://crockford.com/javascript/tdop/tdop.html",
+     "Douglas Crockford monta um parser de JavaScript com tabelas de nud e led."
+    ],
+    [
+     "Top Down Operator Precedence (Pratt, 1973)",
+     "https://tdop.github.io/",
+     "O artigo original de Vaughan Pratt, transcrito."
+    ]
+   ]
+  },
+  {
+   "id": "pratt-led",
+   "mod": 3,
+   "title": "Led que não é binário",
+   "concept": "pós-fixo, chamada, índice e membro",
+   "tags": [
+    "Pratt",
+    "led",
+    "pós-fixo"
+   ],
+   "summary": "Um led não precisa ler um lado direito. O fatorial <code>x!</code> não lê nada; a chamada <code>f(x, y)</code> lê uma lista e exige <code>)</code>; o índice <code>a[i]</code> lê uma expressão e exige <code>]</code>; o membro <code>a.b</code> lê um nome. Registre os quatro na tabela de leds.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* ( [ . com lbp 40; ! pós-fixo com 35; ^ (31, 30); - prefixo 25 *)\nexpr     = operando { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operando } ;\noperando = \"-\" operando | posfixo ;\nposfixo  = primario { \"!\" | \".\" nome | \"[\" expr \"]\" | \"(\" [ expr { \",\" expr } ] \")\" } ;\nprimario = numero | nome | \"(\" expr \")\" ;\nnome     = letra { letra | digito } ;\nnumero   = digito { digito } ;\nletra    = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "A árvore como S-expressão, no formato do capítulo Pratt:<pre class=\"src\">x!            → \"(x !)\"\nf(1, y)       → \"(call f 1 y)\"\na[i]          → \"(idx a i)\"\na.b           → \"(. a b)\"\na.b[0](x).c   → \"(. (call (idx (. a b) 0) x) c)\"</pre>",
+   "theory": "<p>O led recebe o <code>left</code> pronto e pode fazer o que quiser antes de devolver o nó. O de um binário lê o lado direito com <code>parseExpr(rbp)</code>. O do fatorial não lê nada:</p><pre class=\"src\">LED['!'] = { lbp: 35, led: (left) =&gt; node(left, '!') };</pre><p>O da chamada lê argumentos separados por vírgula, cada um com <code>parseExpr(0)</code>, e exige o <code>)</code>. O zero é de propósito: dentro dos parênteses tudo cabe, até outra chamada. O do índice lê <code>parseExpr(0)</code> e exige <code>]</code>. O do membro lê um nome, sem chamar <code>parseExpr</code>.</p><p>O <code>(</code> aparece de novo nas duas tabelas: como nud, agrupa; como led, chama. O lbp alto (40) faz a chamada e o acesso ligarem mais que tudo, então <code>-f(x)</code> é <code>(- (call f x))</code> e <code>a.b.c</code> se aninha para a esquerda sem esforço. Nenhum led tem rbp: o pós-fixo não tem lado direito para disputar.</p>",
+   "hints": [
+    "<code>postfix(op, lbp)</code> é como <code>infix</code>, mas o led só devolve <code>node(left, op)</code>.",
+    "Na chamada: <code>const parts = ['call', left]</code>; se o próximo não for <code>)</code>, leia um <code>parseExpr(0)</code> e depois <code>while (s.match(','))</code> leia outro. Chame <code>s.skipWs()</code> antes de cada <code>s.match</code> e do <code>s.expect(')')</code> final.",
+    "No membro, depois do <code>.</code> venha um nome: <code>s.skipWs(); const name = s.expect(/[A-Za-z_]\\w*/, 'um nome');</code>. Em <code>a.1</code>, o erro sai na posição 2."
+   ],
+   "sample": "users[0].name(x, -y)!",
+   "starter": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nfunction postfix(op: string, lbp: number) {\n  // TODO: um led que não lê nada à direita: node(left, op)\n}\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25);\npostfix('!', 35);\n// TODO: LED['('] (chamada), LED['['] (índice) e LED['.'] (membro), com lbp 40\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|[-+*\\/^!()\\[\\].,]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nfunction postfix(op: string, lbp: number) {\n  LED[op] = { lbp, led: (left) => node(left, op) };\n}\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25);\npostfix('!', 35);\n\n// o mesmo \"(\" que agrupa como nud chama como led\nLED['('] = { lbp: 40, led: (left) => {\n  const parts = ['call', left];\n  s.skipWs();\n  if (!s.check(')')) {\n    parts.push(parseExpr(0));          // dentro dos parênteses, tudo cabe\n    s.skipWs();\n    while (s.match(',')) {\n      parts.push(parseExpr(0));\n      s.skipWs();\n    }\n  }\n  s.expect(')');\n  return node(...parts);\n} };\nLED['['] = { lbp: 40, led: (left) => {\n  const index = parseExpr(0);\n  s.skipWs();\n  s.expect(']');\n  return node('idx', left, index);\n} };\nLED['.'] = { lbp: 40, led: (left) => {\n  s.skipWs();\n  const name = s.expect(/[A-Za-z_]\\w*/, 'um nome');\n  return node('.', left, name);\n} };\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|[-+*\\/^!()\\[\\].,]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "x!",
+     "out": "(x !)",
+     "outShort": "\"(x !)\"",
+     "outPretty": "\"(x !)\""
+    },
+    {
+     "in": "3!!",
+     "out": "((3 !) !)",
+     "outShort": "\"((3 !) !)\"",
+     "outPretty": "\"((3 !) !)\""
+    },
+    {
+     "in": "-x!",
+     "out": "(- (x !))",
+     "outShort": "\"(- (x !))\"",
+     "outPretty": "\"(- (x !))\""
+    },
+    {
+     "in": "2 ^ 3!",
+     "out": "(^ 2 (3 !))",
+     "outShort": "\"(^ 2 (3 !))\"",
+     "outPretty": "\"(^ 2 (3 !))\""
+    },
+    {
+     "in": "n! * 2",
+     "out": "(* (n !) 2)",
+     "outShort": "\"(* (n !) 2)\"",
+     "outPretty": "\"(* (n !) 2)\""
+    },
+    {
+     "in": "f()",
+     "out": "(call f)",
+     "outShort": "\"(call f)\"",
+     "outPretty": "\"(call f)\""
+    },
+    {
+     "in": "f(x)",
+     "out": "(call f x)",
+     "outShort": "\"(call f x)\"",
+     "outPretty": "\"(call f x)\""
+    },
+    {
+     "in": "f(1, 2 + 3)",
+     "out": "(call f 1 (+ 2 3))",
+     "outShort": "\"(call f 1 (+ 2 3))\"",
+     "outPretty": "\"(call f 1 (+ 2 3))\""
+    },
+    {
+     "in": "f(x)(y)",
+     "out": "(call (call f x) y)",
+     "outShort": "\"(call (call f x) y)\"",
+     "outPretty": "\"(call (call f x) y)\""
+    },
+    {
+     "in": "f (x)",
+     "out": "(call f x)",
+     "outShort": "\"(call f x)\"",
+     "outPretty": "\"(call f x)\""
+    },
+    {
+     "in": "a[i + 1] * 2",
+     "out": "(* (idx a (+ i 1)) 2)",
+     "outShort": "\"(* (idx a (+ i 1)) 2)\"",
+     "outPretty": "\"(* (idx a (+ i 1)) 2)\""
+    },
+    {
+     "in": "a[b[c]]",
+     "out": "(idx a (idx b c))",
+     "outShort": "\"(idx a (idx b c))\"",
+     "outPretty": "\"(idx a (idx b c))\""
+    },
+    {
+     "in": "a.b.c",
+     "out": "(. (. a b) c)",
+     "outShort": "\"(. (. a b) c)\"",
+     "outPretty": "\"(. (. a b) c)\""
+    },
+    {
+     "in": "a.b[0](x).c",
+     "out": "(. (call (idx (. a b) 0) x) c)",
+     "outShort": "\"(. (call (idx (. a b) 0) x) c)\"",
+     "outPretty": "\"(. (call (idx (. a b) 0) x) c)\""
+    },
+    {
+     "in": "-f(x)",
+     "out": "(- (call f x))",
+     "outShort": "\"(- (call f x))\"",
+     "outPretty": "\"(- (call f x))\""
+    },
+    {
+     "in": "f(g(x), -y)",
+     "out": "(call f (call g x) (- y))",
+     "outShort": "\"(call f (call g x) (- y))\"",
+     "outPretty": "\"(call f (call g x) (- y))\""
+    },
+    {
+     "in": "(a + b).c",
+     "out": "(. (+ a b) c)",
+     "outShort": "\"(. (+ a b) c)\"",
+     "outPretty": "\"(. (+ a b) c)\""
+    },
+    {
+     "in": "m[0]!",
+     "out": "((idx m 0) !)",
+     "outShort": "\"((idx m 0) !)\"",
+     "outPretty": "\"((idx m 0) !)\""
+    },
+    {
+     "in": "_x1.y_2",
+     "out": "(. _x1 y_2)",
+     "outShort": "\"(. _x1 y_2)\"",
+     "outPretty": "\"(. _x1 y_2)\""
+    },
+    {
+     "in": "a.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a.1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a[1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "f(1 2)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": ".a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a[]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "!x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 3,
+   "mundo": "No parser do TypeScript e no do Clang, acesso e chamada ficam num laço de sufixos escrito à mão. Num Pratt, como o do rust-analyzer, eles são leds com a força mais alta da tabela, e o laço de sufixos deixa de existir."
+  },
+  {
+   "id": "pratt-ternario",
+   "mod": 3,
+   "title": "Ternário e atribuição",
+   "concept": "leds que exigem um token e conferem o alvo",
+   "tags": [
+    "Pratt",
+    "associa à direita",
+    "não associativo"
+   ],
+   "summary": "Três leds com regras próprias. O ternário <code>a ? b : c</code> lê o meio com tudo e exige <code>:</code>; a atribuição <code>a = b = c</code> associa à direita e só aceita um nome à esquerda; as comparações não encadeiam: <code>a &lt; b &lt; c</code> é erro.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* = (2, 1); ? (4, 3); comparações (6, 7); + - (10, 11); * / (20, 21); - prefixo 25 *)\nexpr       = ternario [ \"=\" expr ] ;      (* à esquerda do \"=\", só um nome *)\nternario   = comparacao [ \"?\" expr \":\" ternario ] ;\ncomparacao = soma [ ( \"==\" | \"!=\" | \"<=\" | \">=\" | \"<\" | \">\" ) soma ] ;\nsoma       = operando { ( \"+\" | \"-\" | \"*\" | \"/\" ) operando } ;\noperando   = \"-\" operando | numero | nome | \"(\" expr \")\" ;\nnome       = letra { letra | digito } ;\nnumero     = digito { digito } ;\nletra      = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigito     = \"0\"..\"9\" ;",
+   "returns": "A árvore como S-expressão:<pre class=\"src\">a ? b : c ? d : e   → \"(? a b (? c d e))\"\na = b = 1 + 2       → \"(= a (= b (+ 1 2)))\"\nx = a &lt; b ? 1 : 2   → \"(= x (? (&lt; a b) 1 2))\"</pre>Rejeite com a posição do problema: <code>1 = 2</code> na posição do <code>=</code> (2), <code>a &lt; b &lt; c</code> na do segundo <code>&lt;</code> (6).",
+   "theory": "<p>O <b>ternário</b> é um led que lê duas expressões. O meio fica entre <code>?</code> e <code>:</code>, delimitado dos dois lados, então é lido com <code>parseExpr(0)</code>: cabe até uma atribuição. O fim é lido com o rbp do <code>?</code>, que é 3, menor que o lbp 4: outro <code>?</code> no fim fica lá dentro, e o ternário associa à direita.</p><pre class=\"src\">LED['?'] = { lbp: 4, led: (left) =&gt; {\n  const then = parseExpr(0);\n  s.skipWs();\n  s.expect(':');\n  return node('?', left, then, parseExpr(3));\n} };</pre><p>A <b>atribuição</b> é <code>[2, 1]</code>, a força mais baixa da tabela, e associa à direita. Antes de ler o valor, o led confere o alvo: <code>1 = 2</code> é um erro de sintaxe, apontado no <code>=</code>. A posição chega no segundo argumento do led.</p><p>As <b>comparações</b> são <code>[6, 7]</code>, mas não podem encadear. Depois de ler o lado direito, o led olha o próximo token: se for outra comparação, é erro. Nem toda linguagem decide assim: Python lê <code>a &lt; b &lt; c</code> como <code>a &lt; b and b &lt; c</code>, e C e JavaScript comparam o booleano com <code>c</code>.</p>",
+   "hints": [
+    "Para conferir o alvo da atribuição, basta saber se <code>left</code> é um nome: <code>/^[A-Za-z_]\\w*$/.test(left)</code>. Se não for, <code>s.error('...', at)</code>.",
+    "Nas comparações, troque o <code>infix</code> por um led que lê <code>parseExpr(7)</code> e depois faz <code>s.skipWs()</code> e <code>s.check(COMPARE)</code>. Se casar, o erro vai na posição atual.",
+    "No ternário, o <code>s.expect(':')</code> precisa de um <code>s.skipWs()</code> antes. Em <code>a ? b</code>, o erro sai na posição 5, no fim."
+   ],
+   "sample": "x = a <= b ? y = 1 : -z",
+   "starter": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nconst COMPARE = /==|!=|<=|>=|<|>/;\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\nprefix('-', 25);\n// TODO: comparações não encadeiam\nfor (const op of ['==', '!=', '<=', '>=', '<', '>']) infix(op, 6, 7);\n// TODO: LED['?'] com lbp 4 (meio com parseExpr(0), fim com parseExpr(3))\n// TODO: LED['='] com lbp 2, rbp 1, e só um nome à esquerda\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// os de dois caracteres antes: \"<=\" antes de \"<\"\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|==|!=|<=|>=|[-+*\\/<>=?:()]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nconst COMPARE = /==|!=|<=|>=|<|>/;\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\nprefix('-', 25);\n\n// comparação: lê o lado direito e recusa outra comparação logo depois\nfor (const op of ['==', '!=', '<=', '>=', '<', '>']) {\n  LED[op] = { lbp: 6, led: (left) => {\n    const right = parseExpr(7);\n    s.skipWs();\n    if (s.check(COMPARE)) s.error('comparações não encadeiam: use parênteses');\n    return node(op, left, right);\n  } };\n}\n\nLED['?'] = { lbp: 4, led: (left) => {\n  const then = parseExpr(0);          // entre ? e : tudo cabe\n  s.skipWs();\n  s.expect(':');\n  return node('?', left, then, parseExpr(3));   // 3 < 4: associa à direita\n} };\n\nLED['='] = { lbp: 2, led: (left, at) => {\n  if (!/^[A-Za-z_]\\w*$/.test(left)) s.error('o lado esquerdo de \"=\" não recebe atribuição', at);\n  return node('=', left, parseExpr(1));          // 1 < 2: associa à direita\n} };\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// os de dois caracteres antes: \"<=\" antes de \"<\"\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|==|!=|<=|>=|[-+*\\/<>=?:()]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('esperava um operando', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "a ? b : c",
+     "out": "(? a b c)",
+     "outShort": "\"(? a b c)\"",
+     "outPretty": "\"(? a b c)\""
+    },
+    {
+     "in": "a ? b : c ? d : e",
+     "out": "(? a b (? c d e))",
+     "outShort": "\"(? a b (? c d e))\"",
+     "outPretty": "\"(? a b (? c d e))\""
+    },
+    {
+     "in": "a ? b ? c : d : e",
+     "out": "(? a (? b c d) e)",
+     "outShort": "\"(? a (? b c d) e)\"",
+     "outPretty": "\"(? a (? b c d) e)\""
+    },
+    {
+     "in": "a = b",
+     "out": "(= a b)",
+     "outShort": "\"(= a b)\"",
+     "outPretty": "\"(= a b)\""
+    },
+    {
+     "in": "a = b = 1 + 2",
+     "out": "(= a (= b (+ 1 2)))",
+     "outShort": "\"(= a (= b (+ 1 2)))\"",
+     "outPretty": "\"(= a (= b (+ 1 2)))\""
+    },
+    {
+     "in": "x = a < b ? 1 : 2",
+     "out": "(= x (? (< a b) 1 2))",
+     "outShort": "\"(= x (? (< a b) 1 2))\"",
+     "outPretty": "\"(= x (? (< a b) 1 2))\""
+    },
+    {
+     "in": "a ? b = 1 : c",
+     "out": "(? a (= b 1) c)",
+     "outShort": "\"(? a (= b 1) c)\"",
+     "outPretty": "\"(? a (= b 1) c)\""
+    },
+    {
+     "in": "a <= b",
+     "out": "(<= a b)",
+     "outShort": "\"(<= a b)\"",
+     "outPretty": "\"(<= a b)\""
+    },
+    {
+     "in": "1 + 2 < 3 * 4",
+     "out": "(< (+ 1 2) (* 3 4))",
+     "outShort": "\"(< (+ 1 2) (* 3 4))\"",
+     "outPretty": "\"(< (+ 1 2) (* 3 4))\""
+    },
+    {
+     "in": "(a < b) < c",
+     "out": "(< (< a b) c)",
+     "outShort": "\"(< (< a b) c)\"",
+     "outPretty": "\"(< (< a b) c)\""
+    },
+    {
+     "in": "-a == b",
+     "out": "(== (- a) b)",
+     "outShort": "\"(== (- a) b)\"",
+     "outPretty": "\"(== (- a) b)\""
+    },
+    {
+     "in": "a = -1",
+     "out": "(= a (- 1))",
+     "outShort": "\"(= a (- 1))\"",
+     "outPretty": "\"(= a (- 1))\""
+    },
+    {
+     "in": "x = y == z",
+     "out": "(= x (== y z))",
+     "outShort": "\"(= x (== y z))\"",
+     "outPretty": "\"(= x (== y z))\""
+    },
+    {
+     "in": "a != b ? c : d",
+     "out": "(? (!= a b) c d)",
+     "outShort": "\"(? (!= a b) c d)\"",
+     "outPretty": "\"(? (!= a b) c d)\""
+    },
+    {
+     "in": "(a)",
+     "out": "a",
+     "outShort": "\"a\"",
+     "outPretty": "\"a\""
+    },
+    {
+     "in": "1 = 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a + b = c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a < b < c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a < b == c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a ? b",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "a ? : b",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a = ",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a = 1 = 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "-a = 1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "a ? b : c : d",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "a < b ? c : d = e",
+     "reject": true,
+     "pos": 14
+    },
+    {
+     "in": "a >= b <= c",
+     "reject": true,
+     "pos": 7
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Cada linguagem decide <code>a &lt; b &lt; c</code> de um jeito. Python lê <code>a &lt; b and b &lt; c</code>; Rust recusa e pede parênteses, como aqui; C aceita e compara o booleano com <code>c</code>. A atribuição que associa à direita vem do C, e é ela que faz <code>a = b = 0</code> funcionar em JavaScript.",
+   "links": [
+    [
+     "Crafting Interpreters: Compiling Expressions",
+     "https://craftinginterpreters.com/compiling-expressions.html",
+     "Bob Nystrom monta o Pratt do clox, com uma regra por token e a atribuição tratada no nud do nome."
+    ]
+   ]
+  },
+  {
+   "id": "shunting",
+   "mod": 3,
+   "title": "Shunting-yard",
+   "concept": "a mesma tabela, sem recursão",
+   "tags": [
+    "shunting-yard",
+    "pilha"
+   ],
+   "summary": "O algoritmo de Dijkstra (1961) resolve a mesma precedência sem nenhuma chamada recursiva: uma pilha de operandos, outra de operadores. Use a tabela de pares do Pratt e escreva a regra que decide quando o operador do topo sai da pilha.",
+   "grammar": "(* espaços podem aparecer entre quaisquer símbolos *)\n(* ^ (31, 30); - prefixo 25; * / (20, 21); + - (10, 11) *)\nexpr     = operando { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operando } ;\noperando = \"-\" operando | numero | \"(\" expr \")\" ;\nnumero   = digito { digito } ;\ndigito   = \"0\"..\"9\" ;",
+   "returns": "A mesma árvore do exercício “Direita e prefixo”, como S-expressão:<pre class=\"src\">1 + 2 * 3   → \"(+ 1 (* 2 3))\"\n-2 ^ 2      → \"(- (^ 2 2))\"\n2 ^ 3 ^ 2   → \"(^ 2 (^ 3 2))\"</pre>",
+   "theory": "<p>O shunting-yard lê os tokens da esquerda para a direita. Operandos vão para uma pilha; operadores, para outra. Ao chegar um operador binário, a pergunta é a do Pratt, feita ao contrário: o operador do topo da pilha fica com o operando do meio, ou o recém-chegado fica com ele?</p><pre class=\"src\">// o topo sai se puxa para a direita mais forte do que op puxa para a esquerda\nwhile (topo.rbp &gt; INFIX[op][0]) reduce();</pre><p>Sair é <code>reduce()</code>: o operador do topo pega os operandos do topo e vira um nó na pilha de operandos. Com <code>+</code> no topo (rbp 11) e chegando outro <code>+</code> (lbp 10), 11 &gt; 10: o primeiro sai, e a árvore cresce para a esquerda. Com <code>^</code> no topo (rbp 30) e chegando outro <code>^</code> (lbp 31), o topo fica: associa à direita. É a mesma tabela, com a mesma comparação, sem pilha de chamadas.</p><p>O <code>(</code> entra na pilha de operadores com rbp −1: nenhum operador consegue tirá-lo, só o <code>)</code>. O prefixo entra com o seu rbp, 25, e sai como um nó de um filho. A desvantagem aparece com <code>?:</code>, chamadas e índices: cada um vira um caso especial no laço, onde no Pratt seria só mais um led.</p>",
+   "hints": [
+    "A regra fica antes de empilhar o operador binário: <code>while (operators.length &gt; 0 &amp;&amp; top().rbp &gt; lbp) reduce();</code>",
+    "Confira com <code>8 - 3 - 2</code>: quando o segundo <code>-</code> chega (lbp 10), o primeiro está no topo com rbp 11. Como 11 &gt; 10, ele sai e vira <code>(- 8 3)</code> antes do segundo entrar.",
+    "O resto do laço já está pronto: <code>)</code> reduz até achar o <code>(</code>, e o fim da entrada reduz tudo o que sobrou."
+   ],
+   "sample": "2 * -(3 + 4) ^ 2 ^ 2",
+   "starter": "let s: Scanner;\n\n// a mesma tabela do Pratt\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],\n};\nconst PREFIX_RBP = 25;\n\n// um operador esperando na pilha\ntype Pending = { op: string; rbp: number; unary: boolean };\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const operands: string[] = [];\n  const operators: Pending[] = [];\n  const top = () => operators[operators.length - 1];\n\n  // tira o operador do topo e monta o nó com os operandos do topo\n  function reduce() {\n    const { op, unary } = operators.pop()!;\n    const right = operands.pop()!;\n    operands.push(unary ? node(op, right) : node(op, operands.pop()!, right));\n  }\n\n  let wantOperand = true;   // no começo, depois de um operador e depois de \"(\"\n  for (;;) {\n    s.skipWs();\n    if (wantOperand) {\n      if (s.match('(')) operators.push({ op: '(', rbp: -1, unary: false });\n      else if (s.match('-')) operators.push({ op: '-', rbp: PREFIX_RBP, unary: true });\n      else {\n        operands.push(s.expect(/[0-9]+/, 'um número'));\n        wantOperand = false;\n      }\n      continue;\n    }\n    const op = s.check(/[-+*\\/^]/);\n    if (op !== null) {\n      const [lbp, rbp] = INFIX[op];\n      // TODO: antes de empilhar, reduza os operadores do topo que\n      // puxam para a direita mais forte do que op puxa para a esquerda\n      s.next();\n      operators.push({ op, rbp, unary: false });\n      wantOperand = true;\n    } else if (s.check(')') && operators.some((o) => o.op === '(')) {\n      while (top().op !== '(') reduce();\n      operators.pop();\n      s.next();\n    } else {\n      break;\n    }\n  }\n  while (operators.length > 0) {\n    if (top().op === '(') s.expect(')');\n    reduce();\n  }\n  s.expectEnd();\n  return operands[0];\n}\n",
+   "solution": "let s: Scanner;\n\n// a mesma tabela do Pratt\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],\n};\nconst PREFIX_RBP = 25;\n\n// um operador esperando na pilha\ntype Pending = { op: string; rbp: number; unary: boolean };\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const operands: string[] = [];\n  const operators: Pending[] = [];\n  const top = () => operators[operators.length - 1];\n\n  // tira o operador do topo e monta o nó com os operandos do topo\n  function reduce() {\n    const { op, unary } = operators.pop()!;\n    const right = operands.pop()!;\n    operands.push(unary ? node(op, right) : node(op, operands.pop()!, right));\n  }\n\n  let wantOperand = true;   // no começo, depois de um operador e depois de \"(\"\n  for (;;) {\n    s.skipWs();\n    if (wantOperand) {\n      if (s.match('(')) operators.push({ op: '(', rbp: -1, unary: false });\n      else if (s.match('-')) operators.push({ op: '-', rbp: PREFIX_RBP, unary: true });\n      else {\n        operands.push(s.expect(/[0-9]+/, 'um número'));\n        wantOperand = false;\n      }\n      continue;\n    }\n    const op = s.check(/[-+*\\/^]/);\n    if (op !== null) {\n      const [lbp, rbp] = INFIX[op];\n      // o topo sai se puxa para a direita mais forte do que op puxa para a esquerda\n      while (operators.length > 0 && top().rbp > lbp) reduce();\n      s.next();\n      operators.push({ op, rbp, unary: false });\n      wantOperand = true;\n    } else if (s.check(')') && operators.some((o) => o.op === '(')) {\n      while (top().op !== '(') reduce();\n      operators.pop();\n      s.next();\n    } else {\n      break;\n    }\n  }\n  while (operators.length > 0) {\n    if (top().op === '(') s.expect(')');\n    reduce();\n  }\n  s.expectEnd();\n  return operands[0];\n}\n",
+   "tests": [
+    {
+     "in": "1",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "1 * 2 + 3",
+     "out": "(+ (* 1 2) 3)",
+     "outShort": "\"(+ (* 1 2) 3)\"",
+     "outPretty": "\"(+ (* 1 2) 3)\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "-2 * 3",
+     "out": "(* (- 2) 3)",
+     "outShort": "\"(* (- 2) 3)\"",
+     "outPretty": "\"(* (- 2) 3)\""
+    },
+    {
+     "in": "2 ^ -1",
+     "out": "(^ 2 (- 1))",
+     "outShort": "\"(^ 2 (- 1))\"",
+     "outPretty": "\"(^ 2 (- 1))\""
+    },
+    {
+     "in": "(1 + 2) * 3",
+     "out": "(* (+ 1 2) 3)",
+     "outShort": "\"(* (+ 1 2) 3)\"",
+     "outPretty": "\"(* (+ 1 2) 3)\""
+    },
+    {
+     "in": "2 * -3 ^ 2",
+     "out": "(* 2 (- (^ 3 2)))",
+     "outShort": "\"(* 2 (- (^ 3 2)))\"",
+     "outPretty": "\"(* 2 (- (^ 3 2)))\""
+    },
+    {
+     "in": "--1",
+     "out": "(- (- 1))",
+     "outShort": "\"(- (- 1))\"",
+     "outPretty": "\"(- (- 1))\""
+    },
+    {
+     "in": "((1))",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 - (2 - 3)",
+     "out": "(- 1 (- 2 3))",
+     "outShort": "\"(- 1 (- 2 3))\"",
+     "outPretty": "\"(- 1 (- 2 3))\""
+    },
+    {
+     "in": "2 * (3 + 4) ^ 2",
+     "out": "(* 2 (^ (+ 3 4) 2))",
+     "outShort": "\"(* 2 (^ (+ 3 4) 2))\"",
+     "outPretty": "\"(* 2 (^ (+ 3 4) 2))\""
+    },
+    {
+     "in": "1 + 2 * 3 - 4",
+     "out": "(- (+ 1 (* 2 3)) 4)",
+     "outShort": "\"(- (+ 1 (* 2 3)) 4)\"",
+     "outPretty": "\"(- (+ 1 (* 2 3)) 4)\""
+    },
+    {
+     "in": "8 / 4 / 2",
+     "out": "(/ (/ 8 4) 2)",
+     "outShort": "\"(/ (/ 8 4) 2)\"",
+     "outPretty": "\"(/ (/ 8 4) 2)\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "(1 + 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "1 )",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "* 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(1 2)",
+     "reject": true,
+     "pos": 3
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Dijkstra descreveu o algoritmo em 1961, para o compilador de ALGOL 60 do Mathematisch Centrum, em Amsterdã. Sem montar nós, empilhando cada operador direto na saída, ele converte uma expressão para notação polonesa reversa, a das calculadoras HP.",
+   "links": [
+    [
+     "Shunting yard algorithm",
+     "https://en.wikipedia.org/wiki/Shunting_yard_algorithm",
+     "O algoritmo passo a passo, com a versão que gera notação polonesa reversa."
+    ]
+   ]
+  },
+  {
+   "id": "calculadora",
+   "mod": 4,
    "title": "Lexer e tokens",
    "concept": "separar léxico de sintaxe",
    "tags": [
@@ -2226,7 +3251,7 @@
   },
   {
    "id": "json",
-   "mod": 3,
+   "mod": 4,
    "title": "JSON completo",
    "concept": "uma especificação de verdade",
    "tags": [
@@ -2583,7 +3608,7 @@
   },
   {
    "id": "sql",
-   "mod": 3,
+   "mod": 4,
    "title": "SELECT de SQL",
    "concept": "palavras-chave e AST",
    "tags": [
@@ -3277,7 +4302,7 @@
   },
   {
    "id": "regex",
-   "mod": 3,
+   "mod": 4,
    "title": "Parser de regex",
    "concept": "concatenação sem operador",
    "tags": [
@@ -3984,7 +5009,7 @@
   },
   {
    "id": "setas",
-   "mod": 4,
+   "mod": 5,
    "title": "Tentativa e retorno",
    "concept": "backtracking quando um símbolo não basta",
    "tags": [
@@ -4345,7 +5370,7 @@
   },
   {
    "id": "mini",
-   "mod": 4,
+   "mod": 5,
    "title": "Mini-linguagem",
    "concept": "AST e interpretador",
    "tags": [
@@ -4661,7 +5686,7 @@
   },
   {
    "id": "panico",
-   "mod": 4,
+   "mod": 5,
    "title": "Recuperação de erros",
    "concept": "modo pânico e sincronização",
    "tags": [

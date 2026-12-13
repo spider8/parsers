@@ -63,7 +63,7 @@ enum Catalog {
         "gramaticas": ["subtracao", "precedencia", "potencia"],
         "descida-recursiva": ["literais", "binario", "numero", "parenteses", "setas"],
         "ll1": ["comandos"],
-        "pratt": ["operadores", "posfixo"],
+        "pratt": ["pratt-nucleo", "pratt-direita", "pratt-tabela", "pratt-led", "pratt-ternario", "shunting", "operadores"],
         "peg": ["setas"],
         "producao": ["listas", "panico"],
         "mundo-real": ["json", "sql", "mini"],

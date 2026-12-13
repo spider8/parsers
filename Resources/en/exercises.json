@@ -3,6 +3,7 @@
   "First steps",
   "Recursion and structure",
   "Expressions",
+  "Pratt in depth",
   "Real languages",
   "Production techniques"
  ],
@@ -1324,15 +1325,15 @@
    "summary": "Seven levels of precedence, two-character operators, a right-associative ternary, and <b>non-associative</b> comparisons. One function per level works, but there is a more compact way.",
    "grammar": "(* spaces may appear between any symbols *)\nexpr       = or [ \"?\" expr \":\" expr ] ;\nor         = and { \"||\" and } ;\nand        = equality { \"&&\" equality } ;\nequality   = comparison { ( \"==\" | \"!=\" ) comparison } ;\ncomparison = sum [ ( \"<=\" | \">=\" | \"<\" | \">\" ) sum ] ;\nsum        = product { ( \"+\" | \"-\" ) product } ;\nproduct    = unary { ( \"*\" | \"/\" | \"%\" ) unary } ;\nunary      = ( \"!\" | \"-\" ) unary | primary ;\nprimary    = number | \"true\" | \"false\" | \"(\" expr \")\" ;\nnumber     = digit { digit } ;\ndigit      = \"0\"..\"9\" ;",
    "returns": "The value (<code>number</code> or <code>boolean</code>) with JavaScript semantics, except that <code>==</code> behaves like <code>===</code> and <code>!=</code> like <code>!==</code>. <code>1 &lt; 2 &lt; 3</code> must be <b>rejected</b>: the <code>comparison</code> rule accepts at most one operator.",
-   "theory": "<p>One function per level produces seven nearly identical functions. A <b>Pratt parser</b> (or <i>precedence climbing</i>) replaces all of them with a single function driven by a <i>binding power</i> table:</p><pre class=\"src\">function expr(minBp: number): Value {\n  let left = prefix();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const right = expr(BP[op] + 1);   // +1: left-associative\n    left = apply(op, left, right);\n  }\n  return left;\n}</pre><p>Right-associativity means calling <code>expr(BP[op])</code> without the <code>+1</code>. And non-associative comparisons? After applying a comparison, if the next operator in the same loop is also a comparison, report an error.</p><p>When matching operators, try two-character ones first (<code>&lt;=</code> before <code>&lt;</code>): that is the <b>longest match</b> rule.</p>",
+   "theory": "<p>One function per level produces seven nearly identical functions. A <b>Pratt parser</b> (or <i>precedence climbing</i>) replaces all of them with a single function driven by a <i>binding power</i> table:</p><pre class=\"src\">function parseExpr(minBp: number): Value {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] &lt; minBp) break;\n    s.match(op);\n    const right = parseExpr(BP[op] + 1);   // +1: left-associative\n    left = apply(op, left, right);\n  }\n  return left;\n}</pre><p>It is the loop from the Pratt chapter with a single number per operator, as in Crockford's parser and in clox: the lbp is <code>BP[op]</code>, and the rbp is <code>BP[op] + 1</code>. <code>nud()</code> reads whatever opens an expression; the led is the body of the loop after the operator is consumed. Right-associativity means calling <code>parseExpr(BP[op])</code> without the <code>+1</code>. And non-associative comparisons? After applying a comparison, if the next operator in the same loop is also a comparison, report an error.</p><p>When matching operators, try two-character ones first (<code>&lt;=</code> before <code>&lt;</code>): that is the <b>longest match</b> rule.</p>",
    "hints": [
     "The <code>OP</code> RegExp in the starter code already lists the longer operators first. <code>s.check(OP)</code> returns the operator without consuming it.",
-    "The ternary is a special infix operator: when you see <code>?</code>, read <code>expr(0)</code>, expect <code>:</code>, and read the final branch with <code>expr(BP['?'])</code>, without <code>+1</code>.",
-    "Prefixes: <code>!</code> and <code>-</code> read their operand with <code>expr(8)</code>, which binds tighter than every infix operator and therefore doesn't swallow any of them."
+    "The ternary is a special infix operator: when you see <code>?</code>, read <code>parseExpr(0)</code>, expect <code>:</code>, and read the final branch with <code>parseExpr(BP['?'])</code>, without <code>+1</code>.",
+    "Prefixes: <code>!</code> and <code>-</code> read their operand with <code>parseExpr(8)</code>, which binds tighter than every infix operator and therefore doesn't swallow any of them."
    ],
    "sample": "1 + 2 * 3 == 7 ? -4 : 0",
-   "starter": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power of each infix operator: higher = binds tighter\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // the operator, without consuming (or null)\n}\n\nfunction expr(minBp: number): Value {\n  let left = prefix();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternary \"?\" (read expr(0), expect \":\", read the final branch)\n    // TODO: non-associative comparison\n    const right = expr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction prefix(): Value {\n  s.skipWs();\n  // TODO: unary \"!\" and \"-\", \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
-   "solution": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = expr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction expr(minBp: number): Value {\n  let left = prefix();\n  let lastWasCmp = false;\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const yes = expr(0);\n      s.skipWs();\n      s.expect(':');\n      const no = expr(BP['?']);          // no +1: right-associative\n      left = left ? yes : no;\n      continue;\n    }\n    if (CMP.has(op) && lastWasCmp) s.error('comparisons are non-associative: use parentheses', pos);\n    lastWasCmp = CMP.has(op);\n    const right = expr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction prefix(): Value {\n  s.skipWs();\n  if (s.match('!')) return !expr(8);\n  if (s.match('-')) return -expr(8);\n  if (s.match('(')) {\n    const v = expr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "starter": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\n// binding power of each infix operator: higher = binds tighter\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);          // the operator, without consuming (or null)\n}\n\nfunction parseExpr(minBp: number): Value {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    s.match(op);\n    // TODO: ternary \"?\" (read parseExpr(0), expect \":\", read the final branch)\n    // TODO: non-associative comparison\n    const right = parseExpr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction nud(): Value {\n  s.skipWs();\n  // TODO: unary \"!\" and \"-\", \"true\", \"false\", \"(\" expr \")\"\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
+   "solution": "let s: Scanner;\n\n// the result can be a number or a boolean\ntype Value = number | boolean;\n\nfunction parse(src: string): Value {\n  s = new Scanner(src);\n  const v = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return v;\n}\n\nconst BP = {\n  '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4,\n  '<': 5, '>': 5, '<=': 5, '>=': 5,\n  '+': 6, '-': 6, '*': 7, '/': 7, '%': 7,\n};\nconst OP = /\\|\\||&&|==|!=|<=|>=|[<>+\\-*\\/%?]/;\nconst CMP = new Set(['<', '>', '<=', '>=']);\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(OP);\n}\n\nfunction parseExpr(minBp: number): Value {\n  let left = nud();\n  let lastWasCmp = false;\n  for (;;) {\n    const op = peekOp();\n    if (!op || BP[op] < minBp) break;\n    const pos = s.pos;\n    s.match(op);\n    if (op === '?') {\n      const yes = parseExpr(0);\n      s.skipWs();\n      s.expect(':');\n      const no = parseExpr(BP['?']);          // no +1: right-associative\n      left = left ? yes : no;\n      continue;\n    }\n    if (CMP.has(op) && lastWasCmp) s.error('comparisons are non-associative: use parentheses', pos);\n    lastWasCmp = CMP.has(op);\n    const right = parseExpr(BP[op] + 1);\n    left = apply(op, left, right);\n  }\n  return left;\n}\n\nfunction nud(): Value {\n  s.skipWs();\n  if (s.match('!')) return !parseExpr(8);\n  if (s.match('-')) return -parseExpr(8);\n  if (s.match('(')) {\n    const v = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return v;\n  }\n  if (s.match('true')) return true;\n  if (s.match('false')) return false;\n  return Number(s.expect(/[0-9]+/, 'a value'));\n}\n\nfunction apply(op: string, a: any, b: any): Value {\n  switch (op) {\n    case '||': return a || b;    case '&&': return a && b;\n    case '==': return a === b;   case '!=': return a !== b;\n    case '<':  return a < b;     case '>':  return a > b;\n    case '<=': return a <= b;    case '>=': return a >= b;\n    case '+':  return a + b;     case '-':  return a - b;\n    case '*':  return a * b;     case '/':  return a / b;\n    case '%':  return a % b;\n  }\n}\n",
    "tests": [
     {
      "in": "1 + 2 * 3 == 7",
@@ -2011,8 +2012,1032 @@
    "mundo": "In a Pratt parser, member access, indexing, and calls are just postfix operators with the highest precedence. In the TypeScript parser, this loop lives in <code>parseMemberExpressionRest</code> and <code>parseCallExpressionRest</code>."
   },
   {
-   "id": "calculadora",
+   "id": "pratt-nucleo",
    "mod": 3,
+   "title": "The Pratt loop",
+   "concept": "lbp, rbp, and minBp",
+   "tags": [
+    "Pratt",
+    "binding power"
+   ],
+   "summary": "Four operators, two levels, and no function per level. Write the loop of <code>parseExpr(minBp)</code>, the heart of a Pratt parser, and return the tree as an S-expression: <code>1 + 2 * 3</code> becomes <code>(+ 1 (* 2 3))</code>.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* the grammar does not say what binds tighter: the INFIX table does *)\nexpr    = operand { ( \"+\" | \"-\" | \"*\" | \"/\" ) operand } ;\noperand = number | \"(\" expr \")\" ;\nnumber  = digit { digit } ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The tree as an S-expression, in a string: each node is <code>(operator left right)</code> and a number is itself.<pre class=\"src\">1 + 2 * 3     → \"(+ 1 (* 2 3))\"\n8 - 3 - 2     → \"(- (- 8 3) 2)\"\n(1 + 2) * 3   → \"(* (+ 1 2) 3)\"</pre>Parentheses do not become a node: they only change who gets what. The <code>node</code> function in the starter code builds the string.",
+   "theory": "<p>Each operator has two numbers. The <b>lbp</b> (<i>left binding power</i>) says how hard it pulls the expression on its left; the <b>rbp</b>, how hard it pulls the one on its right. In the table, <code>'+': [10, 11]</code>.</p><p><code>parseExpr(minBp)</code> reads an operand (the <b>nud</b>) and then enters a loop. Each time around, it peeks at the next operator and asks a single question: does it pull to the left with at least <code>minBp</code>?</p><pre class=\"src\">function parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] &lt; minBp) break;   // too weak: return\n    s.next();\n    left = led(op, left);               // op won: it becomes left's parent\n  }\n  return left;\n}</pre><p>If it does, it takes <code>left</code>, and the <b>led</b> reads the right side by calling <code>parseExpr(rbp)</code>. If not, the call returns what it built and the caller decides. A call's <code>minBp</code> is the rbp of the operator waiting on the left: the test is always the left operator against the right one.</p><p>In <code>1 + 2 * 3</code>, the <code>+</code> calls <code>parseExpr(11)</code>. Inside, the <code>*</code> arrives with lbp 20, wins, and takes the <code>2</code>. In <code>8 - 3 - 2</code>, the second <code>-</code> arrives with lbp 10 in a call with minBp 11, loses, and the call returns only the <code>3</code>: that is why the rbp is 11 and not 10. Left-associativity comes from that +1.</p>",
+   "hints": [
+    "The loop has three steps: peek with <code>peekOp()</code>, compare <code>INFIX[op][0]</code> with <code>minBp</code> and, if the operator wins, consume it with <code>s.next()</code> and replace <code>left</code> with whatever <code>led(op, left)</code> returns.",
+    "The exit condition: <code>if (!bp || bp[0] &lt; minBp) break;</code>. The <code>!bp</code> covers the end of the input and any character that is not an operator, such as <code>)</code>.",
+    "The <code>led</code> is already done and calls <code>parseExpr(INFIX[op][1])</code>. If your tree comes out nested all the way to the right, the loop keeps going when it should return."
+   ],
+   "sample": "1 + 2 * 3 - 4",
+   "starter": "let s: Scanner;\n\n// [lbp, rbp]: how hard the operator pulls to the left and to the right\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// builds an S-expression node: node('+', '1', '2') is \"(+ 1 2)\"\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\n// the next operator, without consuming it (or null)\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  // TODO: the loop. While the next operator pulls to the left with\n  // at least minBp, consume it and let the led build the node.\n  return left;\n}\n\n// nud: what a token does at the start of an expression\nfunction nud(): string {\n  s.skipWs();\n  if (s.match('(')) {\n    const inner = parseExpr(0);   // starts over from zero\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'a number');\n}\n\n// led: what an operator does after a finished expression\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "solution": "let s: Scanner;\n\n// [lbp, rbp]: how hard the operator pulls to the left and to the right\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// builds an S-expression node: node('+', '1', '2') is \"(+ 1 2)\"\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\n// the next operator, without consuming it (or null)\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;    // too weak: return what we have\n    s.next();\n    left = led(op, left);                // op won: it becomes left's parent\n  }\n  return left;\n}\n\n// nud: what a token does at the start of an expression\nfunction nud(): string {\n  s.skipWs();\n  if (s.match('(')) {\n    const inner = parseExpr(0);   // starts over from zero\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'a number');\n}\n\n// led: what an operator does after a finished expression\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "tests": [
+    {
+     "in": "1",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 + 2",
+     "out": "(+ 1 2)",
+     "outShort": "\"(+ 1 2)\"",
+     "outPretty": "\"(+ 1 2)\""
+    },
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "1 * 2 + 3",
+     "out": "(+ (* 1 2) 3)",
+     "outShort": "\"(+ (* 1 2) 3)\"",
+     "outPretty": "\"(+ (* 1 2) 3)\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "8 / 4 / 2",
+     "out": "(/ (/ 8 4) 2)",
+     "outShort": "\"(/ (/ 8 4) 2)\"",
+     "outPretty": "\"(/ (/ 8 4) 2)\""
+    },
+    {
+     "in": "1 + 2 * 3 - 4",
+     "out": "(- (+ 1 (* 2 3)) 4)",
+     "outShort": "\"(- (+ 1 (* 2 3)) 4)\"",
+     "outPretty": "\"(- (+ 1 (* 2 3)) 4)\""
+    },
+    {
+     "in": "(1 + 2) * 3",
+     "out": "(* (+ 1 2) 3)",
+     "outShort": "\"(* (+ 1 2) 3)\"",
+     "outPretty": "\"(* (+ 1 2) 3)\""
+    },
+    {
+     "in": "2 * (3 + 4) * 5",
+     "out": "(* (* 2 (+ 3 4)) 5)",
+     "outShort": "\"(* (* 2 (+ 3 4)) 5)\"",
+     "outPretty": "\"(* (* 2 (+ 3 4)) 5)\""
+    },
+    {
+     "in": "((7))",
+     "out": "7",
+     "outShort": "\"7\"",
+     "outPretty": "\"7\""
+    },
+    {
+     "in": "10*20+30",
+     "out": "(+ (* 10 20) 30)",
+     "outShort": "\"(+ (* 10 20) 30)\"",
+     "outPretty": "\"(+ (* 10 20) 30)\""
+    },
+    {
+     "in": "  1 +  2 ",
+     "out": "(+ 1 2)",
+     "outShort": "\"(+ 1 2)\"",
+     "outPretty": "\"(+ 1 2)\""
+    },
+    {
+     "in": "1 - 2 + 3 * 4 / 5",
+     "out": "(+ (- 1 2) (/ (* 3 4) 5))",
+     "outShort": "\"(+ (- 1 2) (/ (* 3 4) 5))\"",
+     "outPretty": "\"(+ (- 1 2) (/ (* 3 4) 5))\""
+    },
+    {
+     "in": "1 * 2 * 3 * 4",
+     "out": "(* (* (* 1 2) 3) 4)",
+     "outShort": "\"(* (* (* 1 2) 3) 4)\"",
+     "outPretty": "\"(* (* (* 1 2) 3) 4)\""
+    },
+    {
+     "in": "1 - (2 - 3)",
+     "out": "(- 1 (- 2 3))",
+     "outShort": "\"(- 1 (- 2 3))\"",
+     "outPretty": "\"(- 1 (- 2 3))\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "(1 + 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "* 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 + * 2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 )",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 2,
+   "mundo": "rust-analyzer parses Rust expressions with this loop and a table of pairs like the one in this exercise. Alex Kladov, who wrote that parser, explains the technique in the article below.",
+   "links": [
+    [
+     "Simple but Powerful Pratt Parsing",
+     "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+     "Alex Kladov: the loop, binding power pairs, and minBp, in Rust."
+    ]
+   ]
+  },
+  {
+   "id": "pratt-direita",
+   "mod": 3,
+   "title": "Right side and prefix",
+   "concept": "flipped pairs and a prefix nud",
+   "tags": [
+    "Pratt",
+    "right-associative",
+    "prefix"
+   ],
+   "summary": "Add exponentiation, which is right-associative (<code>2 ^ 3 ^ 2</code> is <code>2 ^ (3 ^ 2)</code>), and prefix minus, which sits between <code>*</code> and <code>^</code>: <code>-2 ^ 2</code> is <code>-(2 ^ 2)</code>, but <code>-2 * 3</code> is <code>(-2) * 3</code>. The loop does not change.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* what binds tighter: ^ (31, 30), prefix - (25), * / (20, 21), + - (10, 11) *)\nexpr    = operand { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operand } ;\noperand = \"-\" operand | number | \"(\" expr \")\" ;\nnumber  = digit { digit } ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The tree as an S-expression. Prefix minus has a single child:<pre class=\"src\">2 ^ 3 ^ 2   → \"(^ 2 (^ 3 2))\"\n-2 ^ 2      → \"(- (^ 2 2))\"\n-2 * 3      → \"(* (- 2) 3)\"</pre>",
+   "theory": "<p>Associativity lives in the pair. With <code>[10, 11]</code>, the rbp is greater than the lbp: the next equal operator loses to the inner call, and the tree grows to the left. Flip the pair and the tree grows to the right:</p><pre class=\"src\">'^': [31, 30]    // rbp below lbp: right-associative</pre><p>In <code>2 ^ 3 ^ 2</code>, the first <code>^</code> calls <code>parseExpr(30)</code>. The second arrives with lbp 31, which is greater than 30, and stays inside, with the <code>3</code>.</p><p>A prefix operator has nothing on its left, so it is not a led: it is a <b>nud</b>. The nud of <code>-</code> consumes the sign and reads the operand with <code>parseExpr(25)</code>:</p><pre class=\"src\">if (s.match('-')) return node('-', parseExpr(25));</pre><p>The 25 decides everything. Inside that call, <code>^</code> (lbp 31) gets in and <code>*</code> (lbp 20) does not: <code>-2 ^ 2</code> is <code>(- (^ 2 2))</code> and <code>-2 * 3</code> is <code>(* (- 2) 3)</code>. The same <code>-</code> has a nud (prefix) and a led (subtraction); where it appears picks which one runs.</p>",
+   "hints": [
+    "In the <code>INFIX</code> table, <code>'^': [31, 30]</code>. Nothing else changes in the loop or in the led.",
+    "The prefix goes in <code>nud</code>, before the parenthesis and the number: <code>for (const op in PREFIX) if (s.match(op)) return node(op, parseExpr(PREFIX[op]));</code>",
+    "If <code>-2 * 3</code> comes out as <code>(- (* 2 3))</code>, the prefix rbp is too low. It must be above the lbp of <code>*</code> (20) and below that of <code>^</code> (31)."
+   ],
+   "sample": "2 * -3 ^ 2 ^ 2",
+   "starter": "let s: Scanner;\n\n// [lbp, rbp]: how hard the operator pulls to the left and to the right\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  // TODO: \"^\" is right-associative\n};\n// rbp of each prefix operator\nconst PREFIX: Record<string, number> = {\n  // TODO: prefix \"-\", above \"*\" and below \"^\"\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/^]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;\n    s.next();\n    left = led(op, left);\n  }\n  return left;\n}\n\nfunction nud(): string {\n  s.skipWs();\n  // TODO: a prefix operator reads its operand with parseExpr(rbp)\n  if (s.match('(')) {\n    const inner = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'a number');\n}\n\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "solution": "let s: Scanner;\n\n// [lbp, rbp]: how hard the operator pulls to the left and to the right\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],                 // rbp below lbp: right-associative\n};\n// rbp of each prefix operator\nconst PREFIX: Record<string, number> = {\n  '-': 25,                       // above * (20), below ^ (31)\n};\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction peekOp(): string | null {\n  s.skipWs();\n  return s.check(/[-+*\\/^]/);\n}\n\nfunction parseExpr(minBp: number): string {\n  let left = nud();\n  for (;;) {\n    const op = peekOp();\n    const bp = op ? INFIX[op] : undefined;\n    if (!bp || bp[0] < minBp) break;\n    s.next();\n    left = led(op, left);\n  }\n  return left;\n}\n\nfunction nud(): string {\n  s.skipWs();\n  for (const op in PREFIX) {\n    if (s.match(op)) return node(op, parseExpr(PREFIX[op]));\n  }\n  if (s.match('(')) {\n    const inner = parseExpr(0);\n    s.skipWs();\n    s.expect(')');\n    return inner;\n  }\n  return s.expect(/[0-9]+/, 'a number');\n}\n\nfunction led(op: string, left: string): string {\n  const right = parseExpr(INFIX[op][1]);\n  return node(op, left, right);\n}\n",
+   "tests": [
+    {
+     "in": "2 ^ 3",
+     "out": "(^ 2 3)",
+     "outShort": "\"(^ 2 3)\"",
+     "outPretty": "\"(^ 2 3)\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 * 3 ^ 2",
+     "out": "(* 2 (^ 3 2))",
+     "outShort": "\"(* 2 (^ 3 2))\"",
+     "outPretty": "\"(* 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 ^ 3 * 4",
+     "out": "(* (^ 2 3) 4)",
+     "outShort": "\"(* (^ 2 3) 4)\"",
+     "outPretty": "\"(* (^ 2 3) 4)\""
+    },
+    {
+     "in": "-1",
+     "out": "(- 1)",
+     "outShort": "\"(- 1)\"",
+     "outPretty": "\"(- 1)\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "-2 * 3",
+     "out": "(* (- 2) 3)",
+     "outShort": "\"(* (- 2) 3)\"",
+     "outPretty": "\"(* (- 2) 3)\""
+    },
+    {
+     "in": "2 ^ -1",
+     "out": "(^ 2 (- 1))",
+     "outShort": "\"(^ 2 (- 1))\"",
+     "outPretty": "\"(^ 2 (- 1))\""
+    },
+    {
+     "in": "--1",
+     "out": "(- (- 1))",
+     "outShort": "\"(- (- 1))\"",
+     "outPretty": "\"(- (- 1))\""
+    },
+    {
+     "in": "2 * -3 ^ 2",
+     "out": "(* 2 (- (^ 3 2)))",
+     "outShort": "\"(* 2 (- (^ 3 2)))\"",
+     "outPretty": "\"(* 2 (- (^ 3 2)))\""
+    },
+    {
+     "in": "1 - -1",
+     "out": "(- 1 (- 1))",
+     "outShort": "\"(- 1 (- 1))\"",
+     "outPretty": "\"(- 1 (- 1))\""
+    },
+    {
+     "in": "(-2) ^ 2",
+     "out": "(^ (- 2) 2)",
+     "outShort": "\"(^ (- 2) 2)\"",
+     "outPretty": "\"(^ (- 2) 2)\""
+    },
+    {
+     "in": "1 - 2 - 3",
+     "out": "(- (- 1 2) 3)",
+     "outShort": "\"(- (- 1 2) 3)\"",
+     "outPretty": "\"(- (- 1 2) 3)\""
+    },
+    {
+     "in": "2 ^ 2 ^ -1 ^ 2",
+     "out": "(^ 2 (^ 2 (- (^ 1 2))))",
+     "outShort": "\"(^ 2 (^ 2 (- (^ 1 2))))\"",
+     "outPretty": "\"(^ 2 (^ 2 (- (^ 1 2))))\""
+    },
+    {
+     "in": "-(1 + 2)",
+     "out": "(- (+ 1 2))",
+     "outShort": "\"(- (+ 1 2))\"",
+     "outPretty": "\"(- (+ 1 2))\""
+    },
+    {
+     "in": "1 + 2 ^ 3 * 4",
+     "out": "(+ 1 (* (^ 2 3) 4))",
+     "outShort": "\"(+ 1 (* (^ 2 3) 4))\"",
+     "outPretty": "\"(+ 1 (* (^ 2 3) 4))\""
+    },
+    {
+     "in": "-",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "2 ^",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "^ 2",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "2 ^ ^ 3",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "1 --",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "2 ^ (3",
+     "reject": true,
+     "pos": 6
+    }
+   ],
+   "nivel": 2,
+   "mundo": "In Python, <code>-2 ** 2</code> is <code>-4</code>: exponentiation binds tighter than prefix minus, as it does here. In JavaScript, <code>-2 ** 2</code> is a syntax error, precisely so nobody has to remember this rule."
+  },
+  {
+   "id": "pratt-tabela",
+   "mod": 3,
+   "title": "nud and led in a table",
+   "concept": "a loop that knows no operator",
+   "tags": [
+    "Pratt",
+    "nud",
+    "led"
+   ],
+   "summary": "Take the operators out of the parser. In a table, each token gets what it does at the start of an expression (<code>NUD</code>) and what it does after one (<code>LED</code>). The loop never changes again: adding <code>%</code> or the <code>!</code> for negation is one line of registration.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* ^ (31, 30); prefix - and ! (25); * / % (20, 21); + - (10, 11) *)\nexpr    = operand { ( \"+\" | \"-\" | \"*\" | \"/\" | \"%\" | \"^\" ) operand } ;\noperand = ( \"-\" | \"!\" ) operand | number | \"(\" expr \")\" ;\nnumber  = digit { digit } ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The tree as an S-expression, with single-child prefix nodes:<pre class=\"src\">!1 + 2      → \"(+ (! 1) 2)\"\n7 % 4 % 2   → \"(% (% 7 4) 2)\"\n-2 ^ 2      → \"(- (^ 2 2))\"</pre>",
+   "theory": "<p>In the two previous exercises, <code>nud</code> and <code>led</code> were functions with one <code>if</code> per operator. Pratt proposed something else: store the function <b>in the token</b>. Each symbol has up to two entries, one in <code>NUD</code> (what it does at the start of an expression) and another in <code>LED</code> (what it does after a finished expression, along with its lbp):</p><pre class=\"src\">LED['+'] = { lbp: 10, led: (left) =&gt; node('+', left, parseExpr(11)) };\nNUD['-'] = () =&gt; node('-', parseExpr(25));</pre><p>The loop only looks up the tables, and <code>-</code> shows up in both: a prefix nud, a subtraction led. Writing two registration functions, <code>prefix(op, rbp)</code> and <code>infix(op, lbp, rbp)</code>, puts the whole expression grammar in a list of lines at the top of the file. That is the design of Pratt's 1973 paper, and of Douglas Crockford's JavaScript parser.</p>",
+   "hints": [
+    "<code>prefix</code> registers a function in <code>NUD[op]</code> that reads the operand with <code>parseExpr(rbp)</code> and returns <code>node(op, operand)</code>.",
+    "<code>infix</code> registers <code>LED[op] = { lbp, led: (left) =&gt; node(op, left, parseExpr(rbp)) }</code>. The loop already reads <code>entry.lbp</code> and calls <code>entry.led(left, at)</code>.",
+    "The registrations at the top are already written. If nothing works, check that the functions you registered call <code>parseExpr</code> with the rbp, not the lbp."
+   ],
+   "sample": "!(1 + 2) % 3 ^ -2",
+   "starter": "let s: Scanner;\n\n// nud: receives the token that opened the expression\ntype Nud = (tok: string) => string;\n// led: receives the expression on the left and the operator's position\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  // TODO: register in NUD[op] a function that reads the operand with parseExpr(rbp)\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  // TODO: register in LED[op] the lbp and a function that reads the right side with parseExpr(rbp)\n}\n\n// the whole expression grammar lives here\nNUD['num'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21); infix('%', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25); prefix('!', 25);\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[-+*\\/%^!()]/;\n\n// the loop knows no operator: everything comes from the tables\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[/[0-9]/.test(tok) ? 'num' : tok];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\n// nud: receives the token that opened the expression\ntype Nud = (tok: string) => string;\n// led: receives the expression on the left and the operator's position\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\n// the whole expression grammar lives here\nNUD['num'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21); infix('%', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25); prefix('!', 25);\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[-+*\\/%^!()]/;\n\n// the loop knows no operator: everything comes from the tables\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[/[0-9]/.test(tok) ? 'num' : tok];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "1 + 2 % 3",
+     "out": "(+ 1 (% 2 3))",
+     "outShort": "\"(+ 1 (% 2 3))\"",
+     "outPretty": "\"(+ 1 (% 2 3))\""
+    },
+    {
+     "in": "7 % 4 % 2",
+     "out": "(% (% 7 4) 2)",
+     "outShort": "\"(% (% 7 4) 2)\"",
+     "outPretty": "\"(% (% 7 4) 2)\""
+    },
+    {
+     "in": "!1 + 2",
+     "out": "(+ (! 1) 2)",
+     "outShort": "\"(+ (! 1) 2)\"",
+     "outPretty": "\"(+ (! 1) 2)\""
+    },
+    {
+     "in": "!-1",
+     "out": "(! (- 1))",
+     "outShort": "\"(! (- 1))\"",
+     "outPretty": "\"(! (- 1))\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "2 * !0",
+     "out": "(* 2 (! 0))",
+     "outShort": "\"(* 2 (! 0))\"",
+     "outPretty": "\"(* 2 (! 0))\""
+    },
+    {
+     "in": "(1 + 2) % 3",
+     "out": "(% (+ 1 2) 3)",
+     "outShort": "\"(% (+ 1 2) 3)\"",
+     "outPretty": "\"(% (+ 1 2) 3)\""
+    },
+    {
+     "in": "!(1 + 2)",
+     "out": "(! (+ 1 2))",
+     "outShort": "\"(! (+ 1 2))\"",
+     "outPretty": "\"(! (+ 1 2))\""
+    },
+    {
+     "in": "1 - -1",
+     "out": "(- 1 (- 1))",
+     "outShort": "\"(- 1 (- 1))\"",
+     "outPretty": "\"(- 1 (- 1))\""
+    },
+    {
+     "in": "6 / 3 * 2 % 5",
+     "out": "(% (* (/ 6 3) 2) 5)",
+     "outShort": "\"(% (* (/ 6 3) 2) 5)\"",
+     "outPretty": "\"(% (* (/ 6 3) 2) 5)\""
+    },
+    {
+     "in": "!!1",
+     "out": "(! (! 1))",
+     "outShort": "\"(! (! 1))\"",
+     "outPretty": "\"(! (! 1))\""
+    },
+    {
+     "in": "42",
+     "out": "42",
+     "outShort": "\"42\"",
+     "outPretty": "\"42\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "!",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "1 !",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": ")",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "1 % % 2",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "(1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    }
+   ],
+   "nivel": 2,
+   "mundo": "Douglas Crockford's JSLint is built this way: each symbol is an object with <code>nud</code>, <code>led</code>, and <code>lbp</code>, and the whole JavaScript grammar is a list of registrations like the one at the top of this code.",
+   "links": [
+    [
+     "Top Down Operator Precedence",
+     "https://crockford.com/javascript/tdop/tdop.html",
+     "Douglas Crockford builds a JavaScript parser with nud and led tables."
+    ],
+    [
+     "Top Down Operator Precedence (Pratt, 1973)",
+     "https://tdop.github.io/",
+     "Vaughan Pratt's original paper, transcribed."
+    ]
+   ]
+  },
+  {
+   "id": "pratt-led",
+   "mod": 3,
+   "title": "Leds that are not binary",
+   "concept": "postfix, call, index, and member",
+   "tags": [
+    "Pratt",
+    "led",
+    "postfix"
+   ],
+   "summary": "A led does not have to read a right side. The factorial <code>x!</code> reads nothing; the call <code>f(x, y)</code> reads a list and requires <code>)</code>; the index <code>a[i]</code> reads an expression and requires <code>]</code>; the member <code>a.b</code> reads a name. Register all four in the led table.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* ( [ . with lbp 40; postfix ! with 35; ^ (31, 30); prefix - 25 *)\nexpr    = operand { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operand } ;\noperand = \"-\" operand | postfix ;\npostfix = primary { \"!\" | \".\" name | \"[\" expr \"]\" | \"(\" [ expr { \",\" expr } ] \")\" } ;\nprimary = number | name | \"(\" expr \")\" ;\nname    = letter { letter | digit } ;\nnumber  = digit { digit } ;\nletter  = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The tree as an S-expression, in the format of the Pratt chapter:<pre class=\"src\">x!            → \"(x !)\"\nf(1, y)       → \"(call f 1 y)\"\na[i]          → \"(idx a i)\"\na.b           → \"(. a b)\"\na.b[0](x).c   → \"(. (call (idx (. a b) 0) x) c)\"</pre>",
+   "theory": "<p>The led receives the finished <code>left</code> and may do whatever it wants before returning the node. A binary led reads the right side with <code>parseExpr(rbp)</code>. The factorial's reads nothing:</p><pre class=\"src\">LED['!'] = { lbp: 35, led: (left) =&gt; node(left, '!') };</pre><p>The call's led reads comma-separated arguments, each with <code>parseExpr(0)</code>, and requires the <code>)</code>. The zero is on purpose: inside the parentheses anything fits, even another call. The index's led reads <code>parseExpr(0)</code> and requires <code>]</code>. The member's reads a name, without calling <code>parseExpr</code>.</p><p>The <code>(</code> shows up again in both tables: as a nud it groups; as a led it calls. The high lbp (40) makes calls and access bind tighter than everything, so <code>-f(x)</code> is <code>(- (call f x))</code> and <code>a.b.c</code> nests to the left with no effort. No led here has an rbp: a postfix operator has no right side to fight over.</p>",
+   "hints": [
+    "<code>postfix(op, lbp)</code> is like <code>infix</code>, but the led just returns <code>node(left, op)</code>.",
+    "In the call: <code>const parts = ['call', left]</code>; if the next token is not <code>)</code>, read a <code>parseExpr(0)</code> and then, <code>while (s.match(','))</code>, read another. Call <code>s.skipWs()</code> before each <code>s.match</code> and before the final <code>s.expect(')')</code>.",
+    "In the member, a name follows the <code>.</code>: <code>s.skipWs(); const name = s.expect(/[A-Za-z_]\\w*/, 'a name');</code>. In <code>a.1</code>, the error is at position 2."
+   ],
+   "sample": "users[0].name(x, -y)!",
+   "starter": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nfunction postfix(op: string, lbp: number) {\n  // TODO: a led that reads nothing on the right: node(left, op)\n}\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25);\npostfix('!', 35);\n// TODO: LED['('] (call), LED['['] (index), and LED['.'] (member), with lbp 40\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|[-+*\\/^!()\\[\\].,]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nfunction postfix(op: string, lbp: number) {\n  LED[op] = { lbp, led: (left) => node(left, op) };\n}\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\ninfix('^', 31, 30);\nprefix('-', 25);\npostfix('!', 35);\n\n// the same \"(\" that groups as a nud calls as a led\nLED['('] = { lbp: 40, led: (left) => {\n  const parts = ['call', left];\n  s.skipWs();\n  if (!s.check(')')) {\n    parts.push(parseExpr(0));          // inside the parentheses, anything fits\n    s.skipWs();\n    while (s.match(',')) {\n      parts.push(parseExpr(0));\n      s.skipWs();\n    }\n  }\n  s.expect(')');\n  return node(...parts);\n} };\nLED['['] = { lbp: 40, led: (left) => {\n  const index = parseExpr(0);\n  s.skipWs();\n  s.expect(']');\n  return node('idx', left, index);\n} };\nLED['.'] = { lbp: 40, led: (left) => {\n  s.skipWs();\n  const name = s.expect(/[A-Za-z_]\\w*/, 'a name');\n  return node('.', left, name);\n} };\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|[-+*\\/^!()\\[\\].,]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "x!",
+     "out": "(x !)",
+     "outShort": "\"(x !)\"",
+     "outPretty": "\"(x !)\""
+    },
+    {
+     "in": "3!!",
+     "out": "((3 !) !)",
+     "outShort": "\"((3 !) !)\"",
+     "outPretty": "\"((3 !) !)\""
+    },
+    {
+     "in": "-x!",
+     "out": "(- (x !))",
+     "outShort": "\"(- (x !))\"",
+     "outPretty": "\"(- (x !))\""
+    },
+    {
+     "in": "2 ^ 3!",
+     "out": "(^ 2 (3 !))",
+     "outShort": "\"(^ 2 (3 !))\"",
+     "outPretty": "\"(^ 2 (3 !))\""
+    },
+    {
+     "in": "n! * 2",
+     "out": "(* (n !) 2)",
+     "outShort": "\"(* (n !) 2)\"",
+     "outPretty": "\"(* (n !) 2)\""
+    },
+    {
+     "in": "f()",
+     "out": "(call f)",
+     "outShort": "\"(call f)\"",
+     "outPretty": "\"(call f)\""
+    },
+    {
+     "in": "f(x)",
+     "out": "(call f x)",
+     "outShort": "\"(call f x)\"",
+     "outPretty": "\"(call f x)\""
+    },
+    {
+     "in": "f(1, 2 + 3)",
+     "out": "(call f 1 (+ 2 3))",
+     "outShort": "\"(call f 1 (+ 2 3))\"",
+     "outPretty": "\"(call f 1 (+ 2 3))\""
+    },
+    {
+     "in": "f(x)(y)",
+     "out": "(call (call f x) y)",
+     "outShort": "\"(call (call f x) y)\"",
+     "outPretty": "\"(call (call f x) y)\""
+    },
+    {
+     "in": "f (x)",
+     "out": "(call f x)",
+     "outShort": "\"(call f x)\"",
+     "outPretty": "\"(call f x)\""
+    },
+    {
+     "in": "a[i + 1] * 2",
+     "out": "(* (idx a (+ i 1)) 2)",
+     "outShort": "\"(* (idx a (+ i 1)) 2)\"",
+     "outPretty": "\"(* (idx a (+ i 1)) 2)\""
+    },
+    {
+     "in": "a[b[c]]",
+     "out": "(idx a (idx b c))",
+     "outShort": "\"(idx a (idx b c))\"",
+     "outPretty": "\"(idx a (idx b c))\""
+    },
+    {
+     "in": "a.b.c",
+     "out": "(. (. a b) c)",
+     "outShort": "\"(. (. a b) c)\"",
+     "outPretty": "\"(. (. a b) c)\""
+    },
+    {
+     "in": "a.b[0](x).c",
+     "out": "(. (call (idx (. a b) 0) x) c)",
+     "outShort": "\"(. (call (idx (. a b) 0) x) c)\"",
+     "outPretty": "\"(. (call (idx (. a b) 0) x) c)\""
+    },
+    {
+     "in": "-f(x)",
+     "out": "(- (call f x))",
+     "outShort": "\"(- (call f x))\"",
+     "outPretty": "\"(- (call f x))\""
+    },
+    {
+     "in": "f(g(x), -y)",
+     "out": "(call f (call g x) (- y))",
+     "outShort": "\"(call f (call g x) (- y))\"",
+     "outPretty": "\"(call f (call g x) (- y))\""
+    },
+    {
+     "in": "(a + b).c",
+     "out": "(. (+ a b) c)",
+     "outShort": "\"(. (+ a b) c)\"",
+     "outPretty": "\"(. (+ a b) c)\""
+    },
+    {
+     "in": "m[0]!",
+     "out": "((idx m 0) !)",
+     "outShort": "\"((idx m 0) !)\"",
+     "outPretty": "\"((idx m 0) !)\""
+    },
+    {
+     "in": "_x1.y_2",
+     "out": "(. _x1 y_2)",
+     "outShort": "\"(. _x1 y_2)\"",
+     "outPretty": "\"(. _x1 y_2)\""
+    },
+    {
+     "in": "a.",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a.1",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(1,)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a[1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "f(1 2)",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": ".a",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a[]",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "f(",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "!x",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "a b",
+     "reject": true,
+     "pos": 2
+    }
+   ],
+   "nivel": 3,
+   "mundo": "In the TypeScript parser and in Clang, member access and calls live in a hand-written suffix loop. In a Pratt parser, like rust-analyzer's, they are leds with the highest binding power in the table, and the suffix loop goes away."
+  },
+  {
+   "id": "pratt-ternario",
+   "mod": 3,
+   "title": "Ternary and assignment",
+   "concept": "leds that require a token and check their target",
+   "tags": [
+    "Pratt",
+    "right-associative",
+    "non-associative"
+   ],
+   "summary": "Three leds with rules of their own. The ternary <code>a ? b : c</code> reads its middle with anything allowed and requires <code>:</code>; assignment <code>a = b = c</code> is right-associative and only accepts a name on its left; comparisons do not chain: <code>a &lt; b &lt; c</code> is an error.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* = (2, 1); ? (4, 3); comparisons (6, 7); + - (10, 11); * / (20, 21); prefix - 25 *)\nexpr       = ternary [ \"=\" expr ] ;      (* only a name on the left of \"=\" *)\nternary    = comparison [ \"?\" expr \":\" ternary ] ;\ncomparison = sum [ ( \"==\" | \"!=\" | \"<=\" | \">=\" | \"<\" | \">\" ) sum ] ;\nsum        = operand { ( \"+\" | \"-\" | \"*\" | \"/\" ) operand } ;\noperand    = \"-\" operand | number | name | \"(\" expr \")\" ;\nname       = letter { letter | digit } ;\nnumber     = digit { digit } ;\nletter     = \"a\"..\"z\" | \"A\"..\"Z\" | \"_\" ;\ndigit      = \"0\"..\"9\" ;",
+   "returns": "The tree as an S-expression:<pre class=\"src\">a ? b : c ? d : e   → \"(? a b (? c d e))\"\na = b = 1 + 2       → \"(= a (= b (+ 1 2)))\"\nx = a &lt; b ? 1 : 2   → \"(= x (? (&lt; a b) 1 2))\"</pre>Reject at the position of the problem: <code>1 = 2</code> at the <code>=</code> (2), <code>a &lt; b &lt; c</code> at the second <code>&lt;</code> (6).",
+   "theory": "<p>The <b>ternary</b> is a led that reads two expressions. The middle sits between <code>?</code> and <code>:</code>, delimited on both sides, so it is read with <code>parseExpr(0)</code>: even an assignment fits. The end is read with the rbp of <code>?</code>, which is 3, lower than its lbp of 4: another <code>?</code> at the end stays inside, and the ternary is right-associative.</p><pre class=\"src\">LED['?'] = { lbp: 4, led: (left) =&gt; {\n  const then = parseExpr(0);\n  s.skipWs();\n  s.expect(':');\n  return node('?', left, then, parseExpr(3));\n} };</pre><p><b>Assignment</b> is <code>[2, 1]</code>, the lowest binding power in the table, and right-associative. Before reading the value, the led checks the target: <code>1 = 2</code> is a syntax error, reported at the <code>=</code>. The position arrives as the led's second argument.</p><p><b>Comparisons</b> are <code>[6, 7]</code>, but they cannot chain. After reading the right side, the led looks at the next token: if it is another comparison, that is an error. Not every language decides this way: Python reads <code>a &lt; b &lt; c</code> as <code>a &lt; b and b &lt; c</code>, and C and JavaScript compare the boolean with <code>c</code>.</p>",
+   "hints": [
+    "To check the assignment target, all you need to know is whether <code>left</code> is a name: <code>/^[A-Za-z_]\\w*$/.test(left)</code>. If it is not, <code>s.error('...', at)</code>.",
+    "For comparisons, replace <code>infix</code> with a led that reads <code>parseExpr(7)</code> and then does <code>s.skipWs()</code> and <code>s.check(COMPARE)</code>. If that matches, the error goes at the current position.",
+    "In the ternary, <code>s.expect(':')</code> needs an <code>s.skipWs()</code> before it. In <code>a ? b</code>, the error is at position 5, at the end."
+   ],
+   "sample": "x = a <= b ? y = 1 : -z",
+   "starter": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nconst COMPARE = /==|!=|<=|>=|<|>/;\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\nprefix('-', 25);\n// TODO: comparisons do not chain\nfor (const op of ['==', '!=', '<=', '>=', '<', '>']) infix(op, 6, 7);\n// TODO: LED['?'] with lbp 4 (middle with parseExpr(0), end with parseExpr(3))\n// TODO: LED['='] with lbp 2, rbp 1, and only a name on the left\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// two-character operators first: \"<=\" before \"<\"\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|==|!=|<=|>=|[-+*\\/<>=?:()]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "solution": "let s: Scanner;\n\ntype Nud = (tok: string) => string;\ntype Led = (left: string, at: number) => string;\n\nconst NUD: Record<string, Nud> = {};\nconst LED: Record<string, { lbp: number; led: Led }> = {};\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction prefix(op: string, rbp: number) {\n  NUD[op] = () => node(op, parseExpr(rbp));\n}\n\nfunction infix(op: string, lbp: number, rbp: number) {\n  LED[op] = { lbp, led: (left) => node(op, left, parseExpr(rbp)) };\n}\n\nconst COMPARE = /==|!=|<=|>=|<|>/;\n\nNUD['num'] = (tok) => tok;\nNUD['name'] = (tok) => tok;\nNUD['('] = () => {\n  const inner = parseExpr(0);\n  s.skipWs();\n  s.expect(')');\n  return inner;\n};\ninfix('+', 10, 11); infix('-', 10, 11);\ninfix('*', 20, 21); infix('/', 20, 21);\nprefix('-', 25);\n\n// comparison: reads the right side and refuses another comparison right after\nfor (const op of ['==', '!=', '<=', '>=', '<', '>']) {\n  LED[op] = { lbp: 6, led: (left) => {\n    const right = parseExpr(7);\n    s.skipWs();\n    if (s.check(COMPARE)) s.error('comparisons do not chain: use parentheses');\n    return node(op, left, right);\n  } };\n}\n\nLED['?'] = { lbp: 4, led: (left) => {\n  const then = parseExpr(0);          // between ? and : anything fits\n  s.skipWs();\n  s.expect(':');\n  return node('?', left, then, parseExpr(3));   // 3 < 4: right-associative\n} };\n\nLED['='] = { lbp: 2, led: (left, at) => {\n  if (!/^[A-Za-z_]\\w*$/.test(left)) s.error('the left side of \"=\" cannot be assigned to', at);\n  return node('=', left, parseExpr(1));          // 1 < 2: right-associative\n} };\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const tree = parseExpr(0);\n  s.skipWs();\n  s.expectEnd();\n  return tree;\n}\n\n// two-character operators first: \"<=\" before \"<\"\nconst TOKEN = /[0-9]+|[A-Za-z_]\\w*|==|!=|<=|>=|[-+*\\/<>=?:()]/;\n\nfunction kind(tok: string): string {\n  if (/[0-9]/.test(tok[0])) return 'num';\n  if (/[A-Za-z_]/.test(tok[0])) return 'name';\n  return tok;\n}\n\nfunction parseExpr(minBp: number): string {\n  s.skipWs();\n  const start = s.pos;\n  const tok = s.match(TOKEN);\n  const nud = tok === null ? undefined : NUD[kind(tok)];\n  if (!nud) s.error('expected an operand', start);\n  let left = nud(tok);\n  for (;;) {\n    s.skipWs();\n    const at = s.pos;\n    const op = s.check(TOKEN);\n    const entry = op === null ? undefined : LED[op];\n    if (!entry || entry.lbp < minBp) break;\n    s.match(op);\n    left = entry.led(left, at);\n  }\n  return left;\n}\n",
+   "tests": [
+    {
+     "in": "a ? b : c",
+     "out": "(? a b c)",
+     "outShort": "\"(? a b c)\"",
+     "outPretty": "\"(? a b c)\""
+    },
+    {
+     "in": "a ? b : c ? d : e",
+     "out": "(? a b (? c d e))",
+     "outShort": "\"(? a b (? c d e))\"",
+     "outPretty": "\"(? a b (? c d e))\""
+    },
+    {
+     "in": "a ? b ? c : d : e",
+     "out": "(? a (? b c d) e)",
+     "outShort": "\"(? a (? b c d) e)\"",
+     "outPretty": "\"(? a (? b c d) e)\""
+    },
+    {
+     "in": "a = b",
+     "out": "(= a b)",
+     "outShort": "\"(= a b)\"",
+     "outPretty": "\"(= a b)\""
+    },
+    {
+     "in": "a = b = 1 + 2",
+     "out": "(= a (= b (+ 1 2)))",
+     "outShort": "\"(= a (= b (+ 1 2)))\"",
+     "outPretty": "\"(= a (= b (+ 1 2)))\""
+    },
+    {
+     "in": "x = a < b ? 1 : 2",
+     "out": "(= x (? (< a b) 1 2))",
+     "outShort": "\"(= x (? (< a b) 1 2))\"",
+     "outPretty": "\"(= x (? (< a b) 1 2))\""
+    },
+    {
+     "in": "a ? b = 1 : c",
+     "out": "(? a (= b 1) c)",
+     "outShort": "\"(? a (= b 1) c)\"",
+     "outPretty": "\"(? a (= b 1) c)\""
+    },
+    {
+     "in": "a <= b",
+     "out": "(<= a b)",
+     "outShort": "\"(<= a b)\"",
+     "outPretty": "\"(<= a b)\""
+    },
+    {
+     "in": "1 + 2 < 3 * 4",
+     "out": "(< (+ 1 2) (* 3 4))",
+     "outShort": "\"(< (+ 1 2) (* 3 4))\"",
+     "outPretty": "\"(< (+ 1 2) (* 3 4))\""
+    },
+    {
+     "in": "(a < b) < c",
+     "out": "(< (< a b) c)",
+     "outShort": "\"(< (< a b) c)\"",
+     "outPretty": "\"(< (< a b) c)\""
+    },
+    {
+     "in": "-a == b",
+     "out": "(== (- a) b)",
+     "outShort": "\"(== (- a) b)\"",
+     "outPretty": "\"(== (- a) b)\""
+    },
+    {
+     "in": "a = -1",
+     "out": "(= a (- 1))",
+     "outShort": "\"(= a (- 1))\"",
+     "outPretty": "\"(= a (- 1))\""
+    },
+    {
+     "in": "x = y == z",
+     "out": "(= x (== y z))",
+     "outShort": "\"(= x (== y z))\"",
+     "outPretty": "\"(= x (== y z))\""
+    },
+    {
+     "in": "a != b ? c : d",
+     "out": "(? (!= a b) c d)",
+     "outShort": "\"(? (!= a b) c d)\"",
+     "outPretty": "\"(? (!= a b) c d)\""
+    },
+    {
+     "in": "(a)",
+     "out": "a",
+     "outShort": "\"a\"",
+     "outPretty": "\"a\""
+    },
+    {
+     "in": "1 = 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "a + b = c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a < b < c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a < b == c",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "a ? b",
+     "reject": true,
+     "pos": 5
+    },
+    {
+     "in": "a ? : b",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a = ",
+     "reject": true,
+     "pos": 4
+    },
+    {
+     "in": "a = 1 = 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "-a = 1",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "a ? b : c : d",
+     "reject": true,
+     "pos": 10
+    },
+    {
+     "in": "a < b ? c : d = e",
+     "reject": true,
+     "pos": 14
+    },
+    {
+     "in": "a >= b <= c",
+     "reject": true,
+     "pos": 7
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Each language decides <code>a &lt; b &lt; c</code> its own way. Python reads <code>a &lt; b and b &lt; c</code>; Rust refuses and asks for parentheses, as here; C accepts it and compares the boolean with <code>c</code>. Right-associative assignment comes from C, and it is what makes <code>a = b = 0</code> work in JavaScript.",
+   "links": [
+    [
+     "Crafting Interpreters: Compiling Expressions",
+     "https://craftinginterpreters.com/compiling-expressions.html",
+     "Bob Nystrom builds clox's Pratt parser, with one rule per token and assignment handled in the name's nud."
+    ]
+   ]
+  },
+  {
+   "id": "shunting",
+   "mod": 3,
+   "title": "Shunting-yard",
+   "concept": "the same table, without recursion",
+   "tags": [
+    "shunting-yard",
+    "stack"
+   ],
+   "summary": "Dijkstra's algorithm (1961) resolves the same precedence without a single recursive call: one stack of operands, another of operators. Use Pratt's table of pairs and write the rule that decides when the top operator leaves the stack.",
+   "grammar": "(* whitespace may appear between any symbols *)\n(* ^ (31, 30); prefix - 25; * / (20, 21); + - (10, 11) *)\nexpr    = operand { ( \"+\" | \"-\" | \"*\" | \"/\" | \"^\" ) operand } ;\noperand = \"-\" operand | number | \"(\" expr \")\" ;\nnumber  = digit { digit } ;\ndigit   = \"0\"..\"9\" ;",
+   "returns": "The same tree as in “Right side and prefix”, as an S-expression:<pre class=\"src\">1 + 2 * 3   → \"(+ 1 (* 2 3))\"\n-2 ^ 2      → \"(- (^ 2 2))\"\n2 ^ 3 ^ 2   → \"(^ 2 (^ 3 2))\"</pre>",
+   "theory": "<p>Shunting-yard reads tokens from left to right. Operands go on one stack; operators, on another. When a binary operator arrives, the question is Pratt's, asked the other way around: does the operator on top of the stack take the operand in the middle, or does the newcomer?</p><pre class=\"src\">// the top leaves if it pulls right harder than op pulls left\nwhile (top.rbp &gt; INFIX[op][0]) reduce();</pre><p>Leaving is <code>reduce()</code>: the top operator takes the top operands and becomes a node on the operand stack. With <code>+</code> on top (rbp 11) and another <code>+</code> arriving (lbp 10), 11 &gt; 10: the first one leaves, and the tree grows to the left. With <code>^</code> on top (rbp 30) and another <code>^</code> arriving (lbp 31), the top stays: right-associative. Same table, same comparison, no call stack.</p><p><code>(</code> goes on the operator stack with rbp −1: no operator can remove it, only <code>)</code>. The prefix goes on with its rbp, 25, and leaves as a single-child node. The drawback shows up with <code>?:</code>, calls, and indexing: each one becomes a special case in the loop, where in Pratt it would be just another led.</p>",
+   "hints": [
+    "The rule goes right before pushing the binary operator: <code>while (operators.length &gt; 0 &amp;&amp; top().rbp &gt; lbp) reduce();</code>",
+    "Check it with <code>8 - 3 - 2</code>: when the second <code>-</code> arrives (lbp 10), the first is on top with rbp 11. Since 11 &gt; 10, it leaves and becomes <code>(- 8 3)</code> before the second one goes in.",
+    "The rest of the loop is already done: <code>)</code> reduces until it finds the <code>(</code>, and the end of the input reduces whatever is left."
+   ],
+   "sample": "2 * -(3 + 4) ^ 2 ^ 2",
+   "starter": "let s: Scanner;\n\n// the same table as Pratt\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],\n};\nconst PREFIX_RBP = 25;\n\n// an operator waiting on the stack\ntype Pending = { op: string; rbp: number; unary: boolean };\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const operands: string[] = [];\n  const operators: Pending[] = [];\n  const top = () => operators[operators.length - 1];\n\n  // pops the top operator and builds the node from the top operands\n  function reduce() {\n    const { op, unary } = operators.pop()!;\n    const right = operands.pop()!;\n    operands.push(unary ? node(op, right) : node(op, operands.pop()!, right));\n  }\n\n  let wantOperand = true;   // at the start, after an operator, and after \"(\"\n  for (;;) {\n    s.skipWs();\n    if (wantOperand) {\n      if (s.match('(')) operators.push({ op: '(', rbp: -1, unary: false });\n      else if (s.match('-')) operators.push({ op: '-', rbp: PREFIX_RBP, unary: true });\n      else {\n        operands.push(s.expect(/[0-9]+/, 'a number'));\n        wantOperand = false;\n      }\n      continue;\n    }\n    const op = s.check(/[-+*\\/^]/);\n    if (op !== null) {\n      const [lbp, rbp] = INFIX[op];\n      // TODO: before pushing, reduce the top operators that pull\n      // to the right harder than op pulls to the left\n      s.next();\n      operators.push({ op, rbp, unary: false });\n      wantOperand = true;\n    } else if (s.check(')') && operators.some((o) => o.op === '(')) {\n      while (top().op !== '(') reduce();\n      operators.pop();\n      s.next();\n    } else {\n      break;\n    }\n  }\n  while (operators.length > 0) {\n    if (top().op === '(') s.expect(')');\n    reduce();\n  }\n  s.expectEnd();\n  return operands[0];\n}\n",
+   "solution": "let s: Scanner;\n\n// the same table as Pratt\nconst INFIX: Record<string, [number, number]> = {\n  '+': [10, 11], '-': [10, 11],\n  '*': [20, 21], '/': [20, 21],\n  '^': [31, 30],\n};\nconst PREFIX_RBP = 25;\n\n// an operator waiting on the stack\ntype Pending = { op: string; rbp: number; unary: boolean };\n\nfunction node(...parts: string[]): string {\n  return '(' + parts.join(' ') + ')';\n}\n\nfunction parse(src: string): string {\n  s = new Scanner(src);\n  const operands: string[] = [];\n  const operators: Pending[] = [];\n  const top = () => operators[operators.length - 1];\n\n  // pops the top operator and builds the node from the top operands\n  function reduce() {\n    const { op, unary } = operators.pop()!;\n    const right = operands.pop()!;\n    operands.push(unary ? node(op, right) : node(op, operands.pop()!, right));\n  }\n\n  let wantOperand = true;   // at the start, after an operator, and after \"(\"\n  for (;;) {\n    s.skipWs();\n    if (wantOperand) {\n      if (s.match('(')) operators.push({ op: '(', rbp: -1, unary: false });\n      else if (s.match('-')) operators.push({ op: '-', rbp: PREFIX_RBP, unary: true });\n      else {\n        operands.push(s.expect(/[0-9]+/, 'a number'));\n        wantOperand = false;\n      }\n      continue;\n    }\n    const op = s.check(/[-+*\\/^]/);\n    if (op !== null) {\n      const [lbp, rbp] = INFIX[op];\n      // the top leaves if it pulls right harder than op pulls left\n      while (operators.length > 0 && top().rbp > lbp) reduce();\n      s.next();\n      operators.push({ op, rbp, unary: false });\n      wantOperand = true;\n    } else if (s.check(')') && operators.some((o) => o.op === '(')) {\n      while (top().op !== '(') reduce();\n      operators.pop();\n      s.next();\n    } else {\n      break;\n    }\n  }\n  while (operators.length > 0) {\n    if (top().op === '(') s.expect(')');\n    reduce();\n  }\n  s.expectEnd();\n  return operands[0];\n}\n",
+   "tests": [
+    {
+     "in": "1",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 + 2 * 3",
+     "out": "(+ 1 (* 2 3))",
+     "outShort": "\"(+ 1 (* 2 3))\"",
+     "outPretty": "\"(+ 1 (* 2 3))\""
+    },
+    {
+     "in": "1 * 2 + 3",
+     "out": "(+ (* 1 2) 3)",
+     "outShort": "\"(+ (* 1 2) 3)\"",
+     "outPretty": "\"(+ (* 1 2) 3)\""
+    },
+    {
+     "in": "8 - 3 - 2",
+     "out": "(- (- 8 3) 2)",
+     "outShort": "\"(- (- 8 3) 2)\"",
+     "outPretty": "\"(- (- 8 3) 2)\""
+    },
+    {
+     "in": "2 ^ 3 ^ 2",
+     "out": "(^ 2 (^ 3 2))",
+     "outShort": "\"(^ 2 (^ 3 2))\"",
+     "outPretty": "\"(^ 2 (^ 3 2))\""
+    },
+    {
+     "in": "-2 ^ 2",
+     "out": "(- (^ 2 2))",
+     "outShort": "\"(- (^ 2 2))\"",
+     "outPretty": "\"(- (^ 2 2))\""
+    },
+    {
+     "in": "-2 * 3",
+     "out": "(* (- 2) 3)",
+     "outShort": "\"(* (- 2) 3)\"",
+     "outPretty": "\"(* (- 2) 3)\""
+    },
+    {
+     "in": "2 ^ -1",
+     "out": "(^ 2 (- 1))",
+     "outShort": "\"(^ 2 (- 1))\"",
+     "outPretty": "\"(^ 2 (- 1))\""
+    },
+    {
+     "in": "(1 + 2) * 3",
+     "out": "(* (+ 1 2) 3)",
+     "outShort": "\"(* (+ 1 2) 3)\"",
+     "outPretty": "\"(* (+ 1 2) 3)\""
+    },
+    {
+     "in": "2 * -3 ^ 2",
+     "out": "(* 2 (- (^ 3 2)))",
+     "outShort": "\"(* 2 (- (^ 3 2)))\"",
+     "outPretty": "\"(* 2 (- (^ 3 2)))\""
+    },
+    {
+     "in": "--1",
+     "out": "(- (- 1))",
+     "outShort": "\"(- (- 1))\"",
+     "outPretty": "\"(- (- 1))\""
+    },
+    {
+     "in": "((1))",
+     "out": "1",
+     "outShort": "\"1\"",
+     "outPretty": "\"1\""
+    },
+    {
+     "in": "1 - (2 - 3)",
+     "out": "(- 1 (- 2 3))",
+     "outShort": "\"(- 1 (- 2 3))\"",
+     "outPretty": "\"(- 1 (- 2 3))\""
+    },
+    {
+     "in": "2 * (3 + 4) ^ 2",
+     "out": "(* 2 (^ (+ 3 4) 2))",
+     "outShort": "\"(* 2 (^ (+ 3 4) 2))\"",
+     "outPretty": "\"(* 2 (^ (+ 3 4) 2))\""
+    },
+    {
+     "in": "1 + 2 * 3 - 4",
+     "out": "(- (+ 1 (* 2 3)) 4)",
+     "outShort": "\"(- (+ 1 (* 2 3)) 4)\"",
+     "outPretty": "\"(- (+ 1 (* 2 3)) 4)\""
+    },
+    {
+     "in": "8 / 4 / 2",
+     "out": "(/ (/ 8 4) 2)",
+     "outShort": "\"(/ (/ 8 4) 2)\"",
+     "outPretty": "\"(/ (/ 8 4) 2)\""
+    },
+    {
+     "in": "1 +",
+     "reject": true,
+     "pos": 3
+    },
+    {
+     "in": "(1 + 2",
+     "reject": true,
+     "pos": 6
+    },
+    {
+     "in": "1 )",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "1 2",
+     "reject": true,
+     "pos": 2
+    },
+    {
+     "in": "* 1",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "",
+     "reject": true,
+     "pos": 0
+    },
+    {
+     "in": "()",
+     "reject": true,
+     "pos": 1
+    },
+    {
+     "in": "(1 2)",
+     "reject": true,
+     "pos": 3
+    }
+   ],
+   "nivel": 3,
+   "mundo": "Dijkstra described the algorithm in 1961, for the ALGOL 60 compiler at the Mathematisch Centrum in Amsterdam. Without building nodes, pushing each operator straight to the output, it converts an expression to reverse Polish notation, the one HP calculators use.",
+   "links": [
+    [
+     "Shunting yard algorithm",
+     "https://en.wikipedia.org/wiki/Shunting_yard_algorithm",
+     "The algorithm step by step, including the version that produces reverse Polish notation."
+    ]
+   ]
+  },
+  {
+   "id": "calculadora",
+   "mod": 4,
    "title": "Lexer and tokens",
    "concept": "separating lexing from syntax",
    "tags": [
@@ -2226,7 +3251,7 @@
   },
   {
    "id": "json",
-   "mod": 3,
+   "mod": 4,
    "title": "Full JSON",
    "concept": "a real-world specification",
    "tags": [
@@ -2583,7 +3608,7 @@
   },
   {
    "id": "sql",
-   "mod": 3,
+   "mod": 4,
    "title": "SQL SELECT",
    "concept": "keywords and AST",
    "tags": [
@@ -3277,7 +4302,7 @@
   },
   {
    "id": "regex",
-   "mod": 3,
+   "mod": 4,
    "title": "Regex parser",
    "concept": "concatenation without an operator",
    "tags": [
@@ -3984,7 +5009,7 @@
   },
   {
    "id": "setas",
-   "mod": 4,
+   "mod": 5,
    "title": "Try and backtrack",
    "concept": "backtracking when one symbol is not enough",
    "tags": [
@@ -4345,7 +5370,7 @@
   },
   {
    "id": "mini",
-   "mod": 4,
+   "mod": 5,
    "title": "Mini-language",
    "concept": "AST and interpreter",
    "tags": [
@@ -4661,7 +5686,7 @@
   },
   {
    "id": "panico",
-   "mod": 4,
+   "mod": 5,
    "title": "Error recovery",
    "concept": "panic mode and synchronization",
    "tags": [
