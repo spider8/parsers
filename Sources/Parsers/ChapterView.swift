@@ -337,6 +337,10 @@ struct GuideTableView: View {
                     Divider().overlay(Theme.hairline)
                 }
             }
+            // A rolagem lateral mede a altura pelo tamanho ideal da grade; sem isto a grade se
+            // redistribui nos 760 pt, as células quebram em outro lugar e a tabela sai cortada
+            // em cima e embaixo.
+            .fixedSize()
             .padding(16)
             .frame(minWidth: 760, alignment: .leading)
         }
@@ -354,20 +358,20 @@ private struct TableCell: View {
     let cell: GuideTable.Cell
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let tone = cell.tone {
-                Circle().fill(color(tone)).frame(width: 6, height: 6).offset(y: -1)
-            }
-            if cell.header {
-                Text(RichText.plain(cell.html))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-            } else {
-                RichTextView(html: cell.html, size: 13)
+        CappedWidth(max: 220) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let tone = cell.tone {
+                    Circle().fill(color(tone)).frame(width: 6, height: 6).offset(y: -1)
+                }
+                if cell.header {
+                    Text(RichText.plain(cell.html))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                } else {
+                    RichTextView(html: cell.html, size: 13)
+                }
             }
         }
-        .frame(maxWidth: 220, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func color(_ tone: GuideTable.Cell.Tone) -> Color {
@@ -376,6 +380,22 @@ private struct TableCell: View {
         case .fair: Theme.warn
         case .bad: Theme.fail
         }
+    }
+}
+
+/// Como `.frame(maxWidth:)`, mas propõe a largura máxima também quando a proposta é livre. A
+/// grade mede as células pelo tamanho ideal; com `.frame(maxWidth:)` o texto era medido numa
+/// linha só e desenhado em três, por cima da linha de baixo.
+private struct CappedWidth: Layout {
+    let max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = min(proposal.width ?? max, max)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
 
