@@ -202,3 +202,19 @@ Coisas que custaram tempo neste projeto e a regra que evita repetir.
   em português. Na VM, `~/polimento/parsers/shoot.sh <en|pt> <nome> -route …` abre com
   `-lang` e grava em `~/polimento/parsers/{en,pt-BR}`; o progresso de demonstração está em
   `~/polimento/parsers/demo/`.
+
+## Pratt a fundo (13 de dezembro de 2026)
+
+- **Tabela larga cortava a primeira e a última linha.** Dentro do `ScrollView` horizontal, a
+  tabela era medida pelo tamanho ideal e desenhada a 760 pt; o `Grid` ficava mais alto que o
+  espaço e perdia cabeçalho e rodapé. Regra: o `Grid` de `GuideTableView` leva `.fixedSize()`.
+- **`.frame(maxWidth:)` não limita nada sob proposta `nil`.** Com o `fixedSize`, a célula de
+  três linhas passou a invadir a de baixo. A largura máxima da célula é o `CappedWidth` de
+  `ChapterView.swift`, um `Layout` que propõe `min(proposta, 220)` e deixa a altura livre.
+- **Legenda de figura estática tem largura.** Com Menlo 11 a partir de x≈476, cabem uns 30
+  caracteres antes da borda do desenho. Medir na VM depois de mexer numa.
+- **Âncora do inglês é a do português.** O teste de paridade compara as âncoras; ao trocar o
+  capítulo inglês, copie as âncoras dos títulos do `pt/guide.json`.
+- **Código do capítulo de Pratt roda nos testes.** As sete formas e a implementação completa
+  saem do `guide.json` e passam por `JavaScriptCore` em `GuideTests`; mudou um trecho, rode os
+  testes antes de abrir o app.
