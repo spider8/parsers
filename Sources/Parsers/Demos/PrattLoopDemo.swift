@@ -1,129 +1,174 @@
 import ParsersCore
 import SwiftUI
 
-/// "Siga o laço", do protótipo: o parser de Pratt um evento por vez, com min_bp, a pilha de
-/// chamadas, a decisão do laço e a árvore parcial em S-expressão.
+/// "Siga o laço": a implementação completa do capítulo um passo por vez. A pilha mostra cada
+/// chamada viva de parseExpr com o seu minBp, o left que já montou e o que está esperando; ao
+/// lado, a comparação lbp ≥ minBp que decide se o laço continua.
 struct PrattLoopDemo: View {
     @Environment(AppModel.self) private var app
-    @State private var source = "1 + 2 * 3"
+    @State private var source = "1 + 2 * 3 - 4"
     @State private var step = 0
 
+    private static let presets = ["1 + 2 * 3 - 4", "-2 ^ 2", "(1 + 2) * 3", "a = b = c", "f(x, y)", "a ? b : c", "x!"]
+
     var body: some View {
-        let run = Workbench.run(source, options: .init(technique: .pratt, language: app.language))
-        let events = run.events
-        let event = events.indices.contains(step) ? events[step] : events.last
+        let run = PrattTrace.run(source, language: app.language)
+        let current = run.steps[min(step, run.steps.count - 1)]
+        let finished = current.kind == .done || current.kind == .error
         VStack(alignment: .leading, spacing: 14) {
-            DemoInput(text: $source, presets: ["1 + 2 * 3", "1 * 2 + 3", "1 - 2 - 3", "2 ^ 3 ^ 2"], label: app.l("Expression to parse", "Expressão a analisar"))
+            DemoInput(text: $source, presets: Self.presets, label: app.l("Expression to parse", "Expressão a analisar"))
 
-            if let event {
-                VStack(alignment: .leading, spacing: 8) {
-                    PanelLabel(app.l("Token queue", "Fila de tokens"), note: app.l("the ring marks the token the loop is looking at", "o anel marca o token que o laço está olhando"))
-                    FlowLayout(spacing: 6) {
-                        ForEach(Array(run.tokens.enumerated()), id: \.offset) { i, token in
-                            TokenChip(text: token.text, caption: caption(token), color: color(token), state: state(i, event: event, last: step == events.count - 1))
-                        }
+            VStack(alignment: .leading, spacing: 8) {
+                PanelLabel(app.l("Tokens", "Tokens"), note: app.l("below each one read: what the parser did with it", "embaixo de cada um já lido: o que o parser fez com ele"))
+                FlowLayout(spacing: 6) {
+                    ForEach(Array(run.tokens.enumerated()), id: \.offset) { i, token in
+                        TokenChip(
+                            text: token.kind == .end ? "$" : token.text,
+                            caption: caption(i, token, run: run, consumed: current.consumed),
+                            color: color(token),
+                            state: finished ? .normal : i < current.consumed ? .done : i == current.consumed ? .current : .normal
+                        )
                     }
                 }
-
-                HStack(spacing: 0) {
-                    stat(app.l("Step", "Passo"), "\(step + 1)", detail: app.l("of \(events.count)", "de \(events.count)"))
-                    divider
-                    stat("min_bp", minPower(event).map(String.init) ?? "—")
-                    divider
-                    stat(app.l("Next", "Próximo"), next(run, event))
-                    divider
-                    stat(app.l("Calls on stack", "Chamadas na pilha"), "\(event.stack.count)")
-                }
-                .padding(.vertical, 4)
-
-                HStack(alignment: .top, spacing: 12) {
-                    DemoPanel {
-                        PanelLabel(app.l("Decision", "Decisão"))
-                        if let decision = event.decision {
-                            Text(decision.text(for: app.language))
-                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(decision.descends ? Theme.pass : Theme.warn)
-                        }
-                        RichTextView(html: event.message, size: 13, color: event.isError ? Theme.fail : Theme.secondary)
-                    }
-                    DemoPanel {
-                        PanelLabel(app.l("Tree so far", "Árvore até aqui"))
-                        Text(run.sExpression(at: event))
-                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(Theme.text)
-                            .textSelection(.enabled)
-                        if !event.stack.isEmpty {
-                            Text(event.stack.joined(separator: " › "))
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 8) {
-                    Button(app.l("Next step", "Próximo passo")) { step = min(step + 1, events.count - 1) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(step >= events.count - 1)
-                    Button(app.l("Run to end", "Até o fim")) { step = events.count - 1 }
-                        .disabled(step >= events.count - 1)
-                    Button(app.l("Reset", "Reiniciar")) { step = 0 }
-                        .disabled(step == 0)
-                }
-                .controlSize(.regular)
             }
+
+            StepperBar(index: $step, count: run.steps.count, message: current.message, kind: stepKind(current.kind))
+
+            HStack(alignment: .top, spacing: 12) {
+                DemoPanel {
+                    PanelLabel(app.l("Live calls", "Chamadas vivas"), note: app.l("the last one is running", "a última é a que está rodando"))
+                    if current.frames.isEmpty {
+                        Text(current.kind == .error ? app.l("the parse stopped", "a análise parou") : app.l("every call has returned", "todas as chamadas voltaram"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondary)
+                    }
+                    ForEach(Array(current.frames.enumerated()), id: \.offset) { depth, frame in
+                        FrameCard(frame: frame, running: depth == current.frames.count - 1)
+                            .padding(.leading, CGFloat(depth) * 14)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                DemoPanel {
+                    PanelLabel(app.l("The loop decides", "O laço decide"))
+                    decision(current)
+                    PanelLabel(app.l("Tree so far", "Árvore até aqui"))
+                    Text(current.tree)
+                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(current.kind == .error ? Theme.fail : Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .frame(width: 250)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: source) { step = 0 }
     }
 
-    private var divider: some View {
-        Rectangle().fill(Theme.hairline).frame(width: 1, height: 34).padding(.horizontal, 16)
+    @ViewBuilder
+    private func decision(_ step: PrattTrace.Step) -> some View {
+        if let comparison = step.comparison {
+            Text(comparison.text(for: app.language))
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                .foregroundStyle(comparison.continues ? Theme.pass : Theme.warn)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(idle(step.kind))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
-    private func stat(_ title: String, _ value: String, detail: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabelText(title)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value).font(.system(size: 17, weight: .bold, design: .monospaced)).foregroundStyle(Theme.text)
-                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(Theme.secondary) }
+    private func idle(_ kind: PrattTrace.Step.Kind) -> String {
+        switch kind {
+        case .call: app.l("A new call starts with a nud, without comparing anything.", "Uma chamada nova começa pelo nud, sem comparar nada.")
+        case .nud: app.l("The nud runs before the loop: no comparison yet.", "O nud roda antes do laço: ainda sem comparação.")
+        case .led: app.l("The led is done; the loop looks at the next token.", "O led terminou; o laço olha o próximo token.")
+        case .close: app.l("A closing token that some nud or led expected.", "Um token de fechamento que algum nud ou led esperava.")
+        case .done: app.l("Nothing left to compare.", "Nada mais a comparar.")
+        case .error: app.l("The parse stopped with an error.", "A análise parou com erro.")
+        case .compare: ""
+        }
+    }
+
+    private func stepKind(_ kind: PrattTrace.Step.Kind) -> StepKind {
+        switch kind {
+        case .done: .accept
+        case .error: .error
+        default: .other
+        }
+    }
+
+    /// Lido, o token mostra o papel que ganhou; ainda não lido, só a categoria.
+    private func caption(_ i: Int, _ token: PrattTrace.Token, run: PrattTrace.Run, consumed: Int) -> String {
+        if i < consumed, let role = run.roles[i] {
+            switch role {
+            case .nud:
+                if let bp = PrattTrace.prefix[token.text], token.kind == .op { return "nud \(bp)" }
+                return "nud"
+            case .led:
+                if let bp = PrattTrace.infix[token.text], PrattTrace.postfix[token.text] == nil { return "led \(bp.left)·\(bp.right)" }
+                return "led \(PrattTrace.leftPower(token.text) ?? 0)"
+            case .punctuation:
+                if token.kind == .name { return app.l("name", "nome") }
+                return token.text == "," ? app.l("separates", "separa") : app.l("closes", "fecha")
             }
         }
-    }
-
-    private func caption(_ token: Workbench.Token) -> String {
-        guard token.kind == .op, let bp = Workbench.Options(language: app.language).bindingPower(token.text) else { return token.label(for: app.language) }
-        return "\(bp.left)·\(bp.right)"
-    }
-
-    private func color(_ token: Workbench.Token) -> Color {
         switch token.kind {
-        case .number: TokenPalette.number
-        case .op: TokenPalette.op
-        case .open, .close: TokenPalette.punctuation
-        case .invalid: Theme.fail
-        case .end: Theme.secondary
+        case .number: return "num"
+        case .name: return app.l("name", "nome")
+        case .op: return "op"
+        case .end: return app.l("end", "fim")
+        case .invalid: return "?"
         }
     }
 
-    /// O token olhado é o que acabou de ser consumido, ou o próximo quando o laço só espiou.
-    private func state(_ i: Int, event: Workbench.Event, last: Bool) -> TokenChip.State {
-        if last { return .normal }
-        let looked = event.advancesToken ? event.consumed - 1 : event.consumed
-        if i == looked { return .current }
-        return i < looked ? .done : .normal
+    private func color(_ token: PrattTrace.Token) -> Color {
+        switch token.kind {
+        case .number: TokenPalette.number
+        case .name: TokenPalette.identifier
+        case .op: ["(", ")", "[", "]", ",", ":", "."].contains(token.text) ? TokenPalette.punctuation : TokenPalette.op
+        case .end: Theme.secondary
+        case .invalid: Theme.fail
+        }
     }
+}
 
-    private func minPower(_ event: Workbench.Event) -> Int? {
-        guard let top = event.stack.last, let open = top.firstIndex(of: "("), let close = top.lastIndex(of: ")") else { return nil }
-        return Int(top[top.index(after: open)..<close])
-    }
+/// Uma chamada viva de parseExpr: o minBp, quem chamou, o left e o que ela está fazendo.
+private struct FrameCard: View {
+    @Environment(AppModel.self) private var app
+    let frame: PrattTrace.Frame
+    let running: Bool
 
-    private func next(_ run: Workbench.Run, _ event: Workbench.Event) -> String {
-        if let decision = event.decision { return "\(decision.op) → \(decision.leftPower)" }
-        guard run.tokens.indices.contains(event.consumed) else { return "—" }
-        let token = run.tokens[event.consumed]
-        if token.kind == .end { return "$" }
-        if let bp = Workbench.Options(language: app.language).bindingPower(token.text), token.kind == .op { return "\(token.text) → \(bp.left)" }
-        return token.text
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("parseExpr(\(frame.minBp))")
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundStyle(running ? Theme.link : Theme.text)
+                Text(app.l("called by the \(frame.caller)", "chamada pelo \(frame.caller)"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+                    .lineLimit(1)
+            }
+            Text("left = \(frame.left ?? "—")")
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.prose)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(frame.status)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(running ? Theme.link : Theme.hairline, lineWidth: running ? 1.5 : 1)
+        }
     }
 }

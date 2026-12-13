@@ -156,6 +156,12 @@ struct FlowLayout: Layout {
         }
     }
 
+    /// A linha de base é a da primeira filha, para alinhar com um rótulo ao lado.
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .firstTextBaseline, let first = subviews.first else { return nil }
+        return bounds.minY + first.dimensions(in: .unspecified)[.firstTextBaseline]
+    }
+
     private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
 
     private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
@@ -365,11 +371,14 @@ struct DemoInput: View {
         let resolvedLabel = label ?? app.l("Input", "Entrada")
         VStack(alignment: .leading, spacing: 8) {
             if !presets.isEmpty {
-                HStack(spacing: 6) {
+                // Muitos exemplos quebram linha em vez de alargar o diagrama.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     LabelText(app.l("input", "entrada"))
-                    ForEach(presets, id: \.self) { preset in
-                        Button(preset) { text = preset }
-                            .buttonStyle(ChipStyle(selected: preset == text))
+                    FlowLayout(spacing: 6) {
+                        ForEach(presets, id: \.self) { preset in
+                            Button(preset) { text = preset }
+                                .buttonStyle(ChipStyle(selected: preset == text))
+                        }
                     }
                 }
             }

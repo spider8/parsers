@@ -2827,7 +2827,7 @@
      "type": "demo",
      "id": "pratt-loop",
      "title": "Follow the loop, one token at a time",
-     "caption": "The parser above, with <code>+</code> at 10·11 and <code>*</code> at 20·21. Step through to see when the loop stays in the same call and when it descends into a new one."
+     "caption": "The core above with every recipe in this chapter: prefix, postfix, call, ternary, and assignment. Each card is a live call of <code>parseExpr</code>, with its <code>minBp</code> and the <code>left</code> it has built so far. Step through to see when the loop stays in the same call and when it descends into a new one."
     },
     {
      "type": "heading",
@@ -3925,7 +3925,7 @@
        null
       ],
       [
-       "`\"${op.text}\" e \"${after}\" do not chain; use parentheses`",
+       "`\"${op.text}\" and \"${after}\" do not chain; use parentheses`",
        "string"
       ],
       [
@@ -6558,7 +6558,7 @@
        null
       ],
       [
-       "`\"${op.text}\" e \"${after}\" do not chain; use parentheses`",
+       "`\"${op.text}\" and \"${after}\" do not chain; use parentheses`",
        "string"
       ],
       [

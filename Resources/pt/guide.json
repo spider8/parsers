@@ -2827,7 +2827,7 @@
      "type": "demo",
      "id": "pratt-loop",
      "title": "Siga o laço, um token por vez",
-     "caption": "O parser acima, com <code>+</code> a 10·11 e <code>*</code> a 20·21. Avance e veja quando o laço continua na mesma chamada e quando desce para uma nova."
+     "caption": "O núcleo acima com todas as receitas deste capítulo: prefixo, pós-fixo, chamada, ternário e atribuição. Cada cartão é uma chamada viva de <code>parseExpr</code>, com o seu <code>minBp</code> e o <code>left</code> que já montou. Avance e veja quando o laço continua na mesma chamada e quando desce para uma nova."
     },
     {
      "type": "heading",

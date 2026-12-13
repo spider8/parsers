@@ -218,3 +218,69 @@ func prattFullImplementationParsesWhatTheChapterShows(_ language: AppLanguage) t
     """)
     #expect(coreResults == core.map(\.value), "\(language)")
 }
+
+/// O diagrama "Siga o laço" roda em Swift o parser da seção "Uma implementação completa": as
+/// mesmas árvores e os mesmos erros, na mesma posição.
+@Test(arguments: AppLanguage.allCases)
+func prattLoopDemoParsesLikeTheChapter(_ language: AppLanguage) throws {
+    let inputs = [
+        "1 + 2 * 3 - 4", "-2 ^ 2", "(1 + 2) * 3", "a = b = c", "f(x, y)", "a ? b : c", "x!", "2 ^ 3 ^ 2",
+        "-x!", "-f(x)", "a.b[0](x).c", "a ? b : c ? d : e", "a ? b = 1 : c", "f()", "!a == b", "a < b == c",
+        "x.y = 1", "a[i] = b[j]", "1.5 * x", "1 = 2", "f(x) = 1", "a < b < c", "(1 + 2", "1 2", "1 + * 2",
+        "3!==6", "a.", "f(x,", "a ? b", "", "1 $ 2", "x = (y = 2) + 1",
+    ]
+    let expected = try runGuideJS(code: prattCode(language, after: "uma-implementacao-completa"), inputs: inputs, """
+    const parse = new Function(code + "\\nreturn parse;")();
+    const sx = (n) => {
+      switch (n.type) {
+        case "num": return String(n.value);
+        case "id": return n.name;
+        case "unary": return `(${n.op} ${sx(n.arg)})`;
+        case "postfix": return `(${sx(n.arg)} ${n.op})`;
+        case "binary": return `(${n.op} ${sx(n.left)} ${sx(n.right)})`;
+        case "call": return `(call ${[n.callee, ...n.args].map(sx).join(" ")})`;
+        case "index": return `(idx ${sx(n.object)} ${sx(n.index)})`;
+        case "member": return `(. ${sx(n.object)} ${n.name})`;
+        case "cond": return `(? ${sx(n.test)} ${sx(n.then)} ${sx(n.else)})`;
+        case "assign": return `(= ${sx(n.target)} ${sx(n.value)})`;
+      }
+    };
+    inputs.map((src) => {
+      try { return sx(parse(src)); }
+      catch (e) { return "erro@" + /(\\d+)\\)$/.exec(e.message)[1]; }
+    });
+    """)
+    let traced = inputs.map { input in
+        let run = PrattTrace.run(input, language: language)
+        return run.result ?? run.error.map { "erro@\($0.at)" } ?? "?"
+    }
+    #expect(traced == expected, "\(language)")
+}
+
+@Test(arguments: AppLanguage.allCases)
+func prattLoopDemoShowsEveryLiveCall(_ language: AppLanguage) throws {
+    let run = PrattTrace.run("1 + 2 * 3 - 4", language: language)
+    #expect(run.result == "(- (+ 1 (* 2 3)) 4)")
+    #expect(run.steps.map(\.frames.count).max() == 3)
+    #expect(run.steps.last?.kind == .done)
+    #expect(run.steps.last?.frames.isEmpty == true)
+
+    // Com 3 lido, a pilha é parseExpr(0) › parseExpr(11) › parseExpr(21), cada uma com o seu left.
+    let deepest = try #require(run.steps.first { $0.frames.map(\.minBp) == [0, 11, 21] && $0.frames.last?.left == "3" })
+    #expect(deepest.frames.map(\.left) == ["1", "2", "3"])
+    #expect(deepest.tree == "(+ 1 (* 2 3))")
+
+    // O - chega com lbp 10: perde para o minBp 21 e para o 11, ganha do 0.
+    let compares = run.steps.compactMap(\.comparison).filter { $0.token == "-" }
+    #expect(compares.map(\.minBp) == [21, 11, 0])
+    #expect(compares.map(\.continues) == [false, false, true])
+
+    #expect(run.roles[0] == .nud && run.roles[1] == .led && run.roles[5] == .led)
+    let call = PrattTrace.run("f(x, y)", language: language)
+    #expect(call.roles[1] == .led && call.roles[3] == .punctuation && call.roles[5] == .punctuation)
+    #expect(call.steps.contains { $0.tree == "(call f x ?)" })
+
+    let error = PrattTrace.run("1 = 2", language: language)
+    #expect(error.steps.last?.kind == .error)
+    #expect(error.error?.at == 2)
+}
