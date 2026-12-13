@@ -1472,7 +1472,749 @@
     },
     {
      "type": "prose",
-     "html": "<p>Think of operands as being tugged on by their neighboring operators. In <code>1 + 2 * 3</code>, the <code>2</code> sits between <code>+</code> and <code>*</code>, and goes to whichever pulls harder. Each infix operator has two binding powers, one on each side. The difference between them sets associativity: if the right side pulls slightly harder, equal operators group to the left.</p>",
+     "html": "<p>This chapter builds the technique from scratch: the two binding powers of each operator, the <code>nud</code> and <code>led</code> roles of each token, the central loop, a recipe for each kind of construct, the common mistakes, and seven ways to write the same parser, with and without <code>nud</code> and <code>led</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "The problem: a ladder of levels",
+     "anchor": "o-problema-a-escada-de-niveis"
+    },
+    {
+     "type": "prose",
+     "html": "<p>In <a href=\"parsers://chapter/descida-recursiva\">recursive descent</a>, each precedence level becomes one grammar rule and one parser function:</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": true,
+     "segments": [
+      [
+       "expr",
+       "nonterminal"
+      ],
+      [
+       "   ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "term",
+       "nonterminal"
+      ],
+      [
+       "   ",
+       null
+      ],
+      [
+       "((",
+       "punctuation"
+      ],
+      [
+       "\"+\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"-\"",
+       "terminal"
+      ],
+      [
+       ")",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "term",
+       "nonterminal"
+      ],
+      [
+       ")*",
+       "punctuation"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "term",
+       "nonterminal"
+      ],
+      [
+       "   ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "factor",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "((",
+       "punctuation"
+      ],
+      [
+       "\"*\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"/\"",
+       "terminal"
+      ],
+      [
+       ")",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "factor",
+       "nonterminal"
+      ],
+      [
+       ")*",
+       "punctuation"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "factor",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "→",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "num",
+       "number"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "|",
+       "punctuation"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"(\"",
+       "terminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "expr",
+       "nonterminal"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\")\"",
+       "terminal"
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>With two levels it looks elegant. In a real language, three costs show up:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>One function per level.</strong> JavaScript’s precedence table has more than fifteen levels. The functions are nearly identical; only the operators they accept and the function they call change.</li> <li><strong>Every operand climbs the whole ladder.</strong> To read a lone <code>42</code>, the parser goes down through every level and back up again, one at a time, without finding a single operator.</li> <li><strong>Precedence becomes structure.</strong> Fitting an operator into the middle of the hierarchy means writing a new rule and rewiring its neighbors. Right associativity, prefix operators, and postfix operators each need a different rule shape.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Pratt’s way out is to take precedence out of the shape of the grammar and put it into data: each operator gets numbers, and a single function decides everything by comparing them. Recursive descent still handles statements, declarations, and blocks, and calls that function whenever it needs an expression.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Binding power: who gets the operand",
+     "anchor": "forca-de-ligacao-quem-fica-com-o-operando"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Look at an operand sitting between two operators. Each operator pulls the operand toward itself, and whichever pulls harder gets it. That is why every infix operator has two numbers: the <strong>lbp</strong> (<em>left binding power</em>), how hard it pulls on what is to its left, and the <strong>rbp</strong> (<em>right binding power</em>), how hard it pulls on what is to its right.</p>",
+     "note": false
+    },
+    {
+     "type": "figure",
+     "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 232\" width=\"680\" height=\"232\"><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"20\" y=\"40\">precedence</text><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"172\" y=\"20\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{accentFill}\" stroke=\"{accent}\" stroke-width=\"1.8\" x=\"292\" y=\"20\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"412\" y=\"20\" width=\"36\" height=\"30\" rx=\"4\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"190\" y=\"40\" text-anchor=\"middle\">1</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"250\" y=\"40\" text-anchor=\"middle\">+</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"310\" y=\"40\" text-anchor=\"middle\">2</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"370\" y=\"40\" text-anchor=\"middle\">*</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"430\" y=\"40\" text-anchor=\"middle\">3</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"240\" y=\"28\" text-anchor=\"end\">10</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"260\" y=\"28\">11</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"360\" y=\"28\" text-anchor=\"end\">20</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"380\" y=\"28\">21</text><line stroke=\"{accent}\" stroke-width=\"1.8\" fill=\"none\" x1=\"310\" y1=\"60\" x2=\"366\" y2=\"60\"></line><path d=\"M359.70 56.50L366.70 60.00L359.70 63.50Z\" fill=\"{accent}\"></path><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"476\" y=\"34\">11 vs. 20: * wins</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"476\" y=\"52\">1 + (2 * 3)</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"20\" y=\"116\">left-associative</text><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"172\" y=\"96\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{accentFill}\" stroke=\"{accent}\" stroke-width=\"1.8\" x=\"292\" y=\"96\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"412\" y=\"96\" width=\"36\" height=\"30\" rx=\"4\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"190\" y=\"116\" text-anchor=\"middle\">a</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"250\" y=\"116\" text-anchor=\"middle\">-</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"310\" y=\"116\" text-anchor=\"middle\">b</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"370\" y=\"116\" text-anchor=\"middle\">-</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"430\" y=\"116\" text-anchor=\"middle\">c</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"240\" y=\"104\" text-anchor=\"end\">10</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"260\" y=\"104\">11</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"360\" y=\"104\" text-anchor=\"end\">10</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"380\" y=\"104\">11</text><line stroke=\"{accent}\" stroke-width=\"1.8\" fill=\"none\" x1=\"310\" y1=\"136\" x2=\"254\" y2=\"136\"></line><path d=\"M260.30 139.50L253.30 136.00L260.30 132.50Z\" fill=\"{accent}\"></path><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"476\" y=\"110\">11 vs. 10: the 1st - wins</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"476\" y=\"128\">(a - b) - c</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"20\" y=\"192\">right-associative</text><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"172\" y=\"172\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{accentFill}\" stroke=\"{accent}\" stroke-width=\"1.8\" x=\"292\" y=\"172\" width=\"36\" height=\"30\" rx=\"4\"></rect><rect fill=\"{surface}\" stroke=\"{ruleStrong}\" stroke-width=\"1.4\" x=\"412\" y=\"172\" width=\"36\" height=\"30\" rx=\"4\"></rect><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"190\" y=\"192\" text-anchor=\"middle\">2</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"250\" y=\"192\" text-anchor=\"middle\">^</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"310\" y=\"192\" text-anchor=\"middle\">3</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"700\" fill=\"{ink}\" x=\"370\" y=\"192\" text-anchor=\"middle\">^</text><text font-family=\"Menlo\" font-size=\"13\" font-weight=\"500\" fill=\"{ink}\" x=\"430\" y=\"192\" text-anchor=\"middle\">2</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"240\" y=\"180\" text-anchor=\"end\">31</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"260\" y=\"180\">30</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"360\" y=\"180\" text-anchor=\"end\">31</text><text font-family=\"Menlo\" font-size=\"11\" fill=\"{muted}\" x=\"380\" y=\"180\">30</text><line stroke=\"{accent}\" stroke-width=\"1.8\" fill=\"none\" x1=\"310\" y1=\"212\" x2=\"366\" y2=\"212\"></line><path d=\"M359.70 208.50L366.70 212.00L359.70 215.50Z\" fill=\"{accent}\"></path><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"500\" fill=\"{ink2}\" x=\"476\" y=\"186\">30 vs. 31: the 2nd ^ wins</text><text font-family=\"Menlo\" font-size=\"11\" font-weight=\"600\" fill=\"{accent}\" x=\"476\" y=\"204\">2 ^ (3 ^ 2)</text></svg>",
+     "label": "Three tugs of war. In 1 + 2 * 3, the 2 is pulled with 11 by the plus and with 20 by the times, and goes to the times. In a - b - c, the b is pulled with 11 by the first minus and with 10 by the second, and goes to the first. In 2 ^ 3 ^ 2, the 3 is pulled with 30 by the first caret and with 31 by the second, and goes to the second.",
+     "title": null,
+     "caption": "The number to the left of each operator is its lbp; the one to the right, its rbp. The operand in the middle is contested between the rbp of the operator on its left and the lbp of the operator on its right, and the highlighted number wins."
+    },
+    {
+     "type": "prose",
+     "html": "<p>That is all precedence is: stronger operators have bigger numbers. What makes the technique complete is that the two sides of the same operator have different numbers, and that difference decides associativity:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>Left-associative</strong>: the rbp is greater than the lbp. In <code>a - b - c</code>, the first <code>-</code> holds on to <code>b</code> with 11 against the second one’s 10, giving <code>(a - b) - c</code>.</li> <li><strong>Right-associative</strong>: the lbp is greater than the rbp. In <code>2 ^ 3 ^ 2</code>, the second <code>^</code> takes the <code>3</code> with 31 against 30, giving <code>2 ^ (3 ^ 2)</code>.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p><strong>One rule:</strong> for a contested operand, compare the rbp of the operator on the left with the lbp of the operator on the right; the bigger one gets the operand. The absolute values don’t matter, only their order. Counting in tens leaves room to fit a new level in later.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>A prefix operator like unary minus has nothing to its left to pull on, so it only has an rbp. At 25, it sits above multiplication and below exponentiation: <code>-2 * 3</code> is <code>(-2) * 3</code>, and <code>-2 ^ 2</code> is <code>-(2 ^ 2)</code>. The whole table for this first part of the chapter:</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Operator",
+      "lbp",
+      "rbp",
+      "Associates"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>+</code> <code>-</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "10",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "11",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "left",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>*</code> <code>/</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "20",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "21",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "left",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "prefix <code>-</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "25",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "does not apply",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>^</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "31",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "30",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "right",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "demo-pratt",
+     "title": "Precedence lab",
+     "caption": "Change an operator’s level or associativity and the tree reshapes itself without touching the parser code. Try giving <code>+</code> a higher level than <code>*</code>."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "nud and led: two positions for every token",
+     "anchor": "nud-e-led-duas-posicoes-para-cada-token"
+    },
+    {
+     "type": "prose",
+     "html": "<p>The second ingredient is noticing that the same token means different things depending on where it appears. In <code>a - -b</code>, the first <code>-</code> has an expression on its left and is subtraction. The second has nothing on its left and is negation. Pratt named the two situations:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>nud</strong> (<em>null denotation</em>): the token <em>starts</em> an expression, with nothing to its left. Literals, names, prefix operators like <code>-x</code> and <code>!x</code>, and the grouping <code>(</code>.</li> <li><strong>led</strong> (<em>left denotation</em>): the token <em>continues</em> an expression that already exists to its left. Binary operators, postfix operators like <code>x!</code>, the call <code>(</code>, the index <code>[</code>, the ternary <code>?</code>.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>A <em>denotation</em> is the token’s meaning. <em>Null</em> and <em>left</em> say what exists to its left when it shows up: nothing, or a finished expression.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>The parser never has to guess which position it is in. At the start of an expression, it calls the token’s nud. Once it has a <code>left</code> in hand, the next token can only be a led. A token can play both roles without conflict, and a token with no led, such as <code>)</code> or the end of input, is exactly what ends the loop.</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Token",
+      "nud: starts",
+      "led: continues"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "number, name",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "the value itself",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>-</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "negation: <code>-x</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "subtraction: <code>a - b</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>!</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "logical not: <code>!x</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "factorial: <code>x!</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>(</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "grouping: <code>(a + b)</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "call: <code>f(a, b)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>[</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "list, in languages that have one: <code>[1, 2]</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "index: <code>a[i]</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>.</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "member: <code>a.b</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>?</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "ternary: <code>a ? b : c</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>=</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "assignment: <code>a = b</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>)</code> <code>]</code> <code>,</code> <code>:</code> end",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none, which is why they stop the loop",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Writing about Pratt uses different words for the same four pieces. This chapter uses the names from the original paper:</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Piece",
+      "Pratt (1973), Crockford",
+      "Nystrom (Java)",
+      "clox",
+      "matklad"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "starts the expression",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>nud</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>PrefixParselet</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>prefix</code> in the rule",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the branch before the loop",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "continues the expression",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>led</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>InfixParselet</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>infix</code> in the rule",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the loop body",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "pull to the left",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>lbp</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>getPrecedence()</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>precedence</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>l_bp</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "pull to the right",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>rbp</code>, the argument to <code>expression</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the precedence, minus 1 if right-associative",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the precedence, plus 1 if left-associative",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>r_bp</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "The core",
+     "anchor": "o-nucleo"
+    },
+    {
+     "type": "prose",
+     "html": "<p>With those two ideas, the parser fits in three functions. The loop in <code>parseExpr</code> is the same for every language; what changes from one language to another is what <code>nud</code> and <code>led</code> know how to do.</p>",
      "note": false
     },
     {
@@ -1480,19 +2222,19 @@
      "grammar": false,
      "segments": [
       [
+       "// [lbp, rbp]: how hard the operator pulls to the left and to the right",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
        "const",
        "keyword"
       ],
       [
-       " BP = {                 ",
-       null
-      ],
-      [
-       "// [left, right]",
-       "comment"
-      ],
-      [
-       "\n  ",
+       " INFIX = {\n  ",
        null
       ],
       [
@@ -1612,15 +2354,47 @@
        "number"
       ],
       [
-       "],             ",
+       "],              ",
        null
       ],
       [
-       "// right lower than left: right-associative",
+       "// rbp below lbp: right-associative",
        "comment"
       ],
       [
-       "\n};\n\n",
+       "\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " PREFIX = { ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       " };   ",
+       null
+      ],
+      [
+       "// above * (20), below ^ (31)",
+       "comment"
+      ],
+      [
+       "\n\n",
        null
       ],
       [
@@ -1632,27 +2406,11 @@
        null
       ],
       [
-       "expr",
+       "parseExpr",
        "function"
       ],
       [
-       "(minBP = ",
-       null
-      ],
-      [
-       "0",
-       "number"
-      ],
-      [
-       ") {\n  ",
-       null
-      ],
-      [
-       "// 1. Prefix: an operand, a unary \"-\", or a parenthesized group.",
-       "comment"
-      ],
-      [
-       "\n  ",
+       "(minBp) {\n  ",
        null
       ],
       [
@@ -1664,35 +2422,35 @@
        null
       ],
       [
-       "prefix",
+       "nud",
        "function"
       ],
       [
-       "();\n\n  ",
+       "(",
        null
       ],
       [
-       "// 2. While the next operator pulls hard enough, it claims `left`.",
+       "next",
+       "function"
+      ],
+      [
+       "());               ",
+       null
+      ],
+      [
+       "// 1. the token starts it",
        "comment"
       ],
       [
-       "\n  ",
+       "\n\n  ",
        null
       ],
       [
-       "while",
+       "for",
        "keyword"
       ],
       [
-       " (",
-       null
-      ],
-      [
-       "true",
-       "keyword"
-      ],
-      [
-       ") {\n    ",
+       " (;;) {\n    ",
        null
       ],
       [
@@ -1712,23 +2470,23 @@
        null
       ],
       [
-       "if",
+       "const",
        "keyword"
       ],
       [
-       " (!(op ",
+       " bp = op.type === ",
        null
       ],
       [
-       "in",
-       "keyword"
+       "\"op\"",
+       "string"
       ],
       [
-       " BP)) ",
+       " ? INFIX[op.text] : ",
        null
       ],
       [
-       "break",
+       "undefined",
        "keyword"
       ],
       [
@@ -1736,19 +2494,19 @@
        null
       ],
       [
-       "const",
-       "keyword"
-      ],
-      [
-       " [lbp, rbp] = BP[op];\n    ",
-       null
-      ],
-      [
        "if",
        "keyword"
       ],
       [
-       " (lbp < minBP) ",
+       " (!bp || bp[",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "] < minBp) ",
        null
       ],
       [
@@ -1756,15 +2514,5283 @@
        "keyword"
       ],
       [
-       ";         ",
+       ";    ",
        null
       ],
       [
-       "// outer operator pulls harder: return",
+       "// 2. cannot continue, or too weak",
        "comment"
       ],
       [
        "\n    ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    left = ",
+       null
+      ],
+      [
+       "led",
+       "function"
+      ],
+      [
+       "(op, left);               ",
+       null
+      ],
+      [
+       "// 3. op won: parent of left",
+       "comment"
+      ],
+      [
+       "\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}\n\n",
+       null
+      ],
+      [
+       "// nud: the token comes first, with nothing to its left",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "nud",
+       "function"
+      ],
+      [
+       "(t) {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       ", value: ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(t.text) };\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.text === ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ") {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");         ",
+       null
+      ],
+      [
+       "// starts over from zero",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n  }\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.text ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " PREFIX) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " arg = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(PREFIX[t.text]);\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"unary\"",
+       "string"
+      ],
+      [
+       ", op: t.text, arg };\n  }\n  ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected an operand and got \"${t.text || \"end\"}\"`",
+       "string"
+      ],
+      [
+       ", t);\n}\n\n",
+       null
+      ],
+      [
+       "// led: the token arrives after a finished expression, left",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "led",
+       "function"
+      ],
+      [
+       "(op, left) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " right = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[op.text][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"binary\"",
+       "string"
+      ],
+      [
+       ", op: op.text, left, right };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "demo",
+     "id": "pratt-loop",
+     "title": "Follow the loop, one token at a time",
+     "caption": "The parser above, with <code>+</code> at 10·11 and <code>*</code> at 20·21. Step through to see when the loop stays in the same call and when it descends into a new one."
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "The contract of parseExpr",
+     "anchor": "o-contrato-de-parseexpr"
+    },
+    {
+     "type": "prose",
+     "html": "<p><code>parseExpr(minBp)</code> consumes the longest stretch in which every top-level operator pulls to the left with at least <code>minBp</code>. When it meets a weaker operator, it stops without consuming it and returns what it has built. The caller decides what to do with that operator.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p><code>minBp</code> is the rbp of the operator left waiting on the left. That is why the test <code>bp[0] &lt; minBp</code> is exactly the one rule: the operator on the left, represented by <code>minBp</code>, against the operator in <code>peek()</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "The stack, step by step",
+     "anchor": "a-pilha-passo-a-passo"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Each live call to <code>parseExpr</code> holds two things: its <code>minBp</code> and the <code>left</code> it has built so far. For <code>1 + 2 * 3 - 4</code>, the stack column shows the <code>minBp</code> of each call, from the outside in; the last one is the one running.</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Step",
+      "Stack",
+      "Token",
+      "What happens"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "1",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>1</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "nud: <code>left = 1</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "2",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>+</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "10 ≥ 0: consume it, and the led of <code>+</code> calls <code>parseExpr(11)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "3",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>2</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "nud: <code>left = 2</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "4",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>*</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "20 ≥ 11: consume it, and the led of <code>*</code> calls <code>parseExpr(21)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "5",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11 › 21</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>3</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "nud: <code>left = 3</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "6",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11 › 21</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>-</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "10 &lt; 21: return <code>3</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "7",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>-</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>left = 2 * 3</code>; 10 &lt; 11: return <code>(2 * 3)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "8",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>-</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>left = 1 + (2 * 3)</code>; 10 ≥ 0: consume it, and the led of <code>-</code> calls <code>parseExpr(11)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "9",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>4</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "nud: <code>left = 4</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "10",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0 › 11</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "end",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the end has no led: return <code>4</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "11",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>0</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "end",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>left = (1 + (2 * 3)) - 4</code>; return the whole tree",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Watch the <code>-</code>: it is turned down twice, by the calls with minimums 21 and 11, before the outer call accepts it. That is the contract at work: each call returns what it has and leaves the weak operator to the call below it on the stack.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Two movements",
+     "anchor": "dois-movimentos"
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>Recursion goes down.</strong> Each <code>parseExpr(rbp)</code> inside a led builds the right side of an operator. That is how <code>2 * 3</code> becomes a child of <code>+</code>.</li> <li><strong>The loop goes up.</strong> Each turn takes the current <code>left</code> and makes it the left child of a new node. That is how the whole <code>1 + 2 * 3</code> becomes a child of <code>- 4</code>.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>So left-associative chains such as <code>a + b + c + d</code> are handled by the loop, without growing the stack. Right-associative chains such as <code>a = b = c</code>, and stacked prefixes such as <code>- - - x</code>, grow the stack by one call per operator.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "One number or two",
+     "anchor": "um-numero-ou-dois"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Pratt and Crockford store a single number per operator, the lbp. The loop becomes <code>while (rbp &lt; lbp(peek()))</code>, and associativity comes from an adjustment of 1 in the code: the led of a left-associative operator calls <code>expression(bp)</code>, and the led of a right-associative one calls <code>expression(bp - 1)</code>. clox, from Crafting Interpreters, adjusts in the opposite direction: it adds 1 in the led of left-associative operators.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>With two numbers, the same decision moves out of the code and into the table: <code>(n, n + 1)</code> is left-associative, <code>(n + 1, n)</code> is right-associative. This is the form matklad popularized, and the one this chapter uses. Associativity is visible in the table, and the loop has no adjustment of 1 anywhere. Both forms appear side by side in “Seven ways to write the same parser,” at the end of the chapter.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Recipes: every construct is a nud or a led",
+     "anchor": "receitas-cada-construcao-e-um-nud-ou-um-led"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Every expression construct answers two questions: does the token start (nud) or continue (led)? And how hard does it pull on each side? The snippets below come from the full implementation in the next section.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Prefix",
+     "anchor": "prefixo"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A nud that descends with its own rbp. That number decides what the prefix swallows: at 25, <code>-a * b</code> is <code>(-a) * b</code>, because <code>*</code> pulls with 20 and loses; and <code>-a ^ b</code> is <code>-(a ^ b)</code>, because <code>^</code> pulls with 31 and wins.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       " && t.text ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " PREFIX) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " arg = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(PREFIX[t.text]);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"unary\"",
+       "string"
+      ],
+      [
+       ", op: t.text, arg };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Postfix",
+     "anchor": "pos-fixo"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A led that doesn’t descend: it only has an lbp. It takes <code>left</code>, returns a node, and the loop carries on. With lbp 35, above the prefix, <code>-x!</code> is <code>-(x!)</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ":\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"postfix\"",
+       "string"
+      ],
+      [
+       ", op: ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ", arg: left };",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Grouping parentheses",
+     "anchor": "parenteses-de-agrupamento"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A nud that starts over from zero. <code>parseExpr(0)</code> accepts any operator and stops on its own at <code>)</code>, because <code>)</code> has no led. No node is created: the shape of the tree already records the grouping.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       " && t.text === ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ") {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Call, index, and member",
+     "anchor": "chamada-indice-e-membro"
+    },
+    {
+     "type": "prose",
+     "html": "<p>These are postfix operators with contents. <code>(</code> shows up again, this time as a led, so it can’t be confused with the grouping one. Each argument starts from zero, as inside a group. All three get the highest lbp in the table, 40, so that <code>-f(x)</code> negates the result of the call and <code>!a.b</code> negates the member. Index and member have the same shape: <code>[</code> reads a <code>parseExpr(0)</code> and requires <code>]</code>; <code>.</code> requires a name.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ": {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " args = [];\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ")) {\n    ",
+       null
+      ],
+      [
+       "do",
+       "keyword"
+      ],
+      [
+       " args.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "));\n    ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\",\"",
+       "string"
+      ],
+      [
+       ") && ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "());\n  }\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"call\"",
+       "string"
+      ],
+      [
+       ", callee: left, args };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Ternary",
+     "anchor": "ternario"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A three-part led. The middle branch is enclosed by <code>?</code> and <code>:</code>, so it starts from zero, like a parenthesis. The last branch uses the rbp of <code>?</code>, 3, lower than its lbp, 4, so that <code>a ? b : c ? d : e</code> nests to the right.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       ": {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " then = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\":\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " otherwise = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       "][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"cond\"",
+       "string"
+      ],
+      [
+       ", test: left, then, ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       ": otherwise };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Assignment",
+     "anchor": "atribuicao"
+    },
+    {
+     "type": "prose",
+     "html": "<p>A right-associative binary operator with the lowest lbp in the table. The parser accepts any expression on the left, and the led checks the target once it is built: <code>a.b = 1</code> goes through, <code>1 = 2</code> is rejected right there.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       ": {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (![",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"member\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"index\"",
+       "string"
+      ],
+      [
+       "].",
+       null
+      ],
+      [
+       "includes",
+       "function"
+      ],
+      [
+       "(left.type)) {\n    ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`the left side of \"=\" cannot be assigned to`",
+       "string"
+      ],
+      [
+       ", op);\n  }\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " value = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       "][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"assign\"",
+       "string"
+      ],
+      [
+       ", target: left, value };\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Non-associative comparison",
+     "anchor": "comparacao-nao-associativa"
+    },
+    {
+     "type": "prose",
+     "html": "<p>To reject <code>a &lt; b &lt; c</code>, the led checks what comes after the right side. If it is another comparison, that’s an error, and the message asks for parentheses.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " right = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[op.text][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " after = ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "().text;\n",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (COMPARE.",
+       null
+      ],
+      [
+       "has",
+       "function"
+      ],
+      [
+       "(op.text) && COMPARE.",
+       null
+      ],
+      [
+       "has",
+       "function"
+      ],
+      [
+       "(after)) {\n  ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`\"${op.text}\" e \"${after}\" do not chain; use parentheses`",
+       "string"
+      ],
+      [
+       ");\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>With every recipe in, the full table looks like this:</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Operator",
+      "Role",
+      "lbp",
+      "rbp",
+      "Associates"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>=</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "2",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "1",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "right",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>? :</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "4",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "3",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "right",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "6",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "7",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none: chaining is an error",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>+</code> <code>-</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "10",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "11",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "left",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>*</code> <code>/</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "20",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "21",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "left",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>-x</code> <code>!x</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "nud",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "25",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "does not apply",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>^</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "31",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "30",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "right",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>x!</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "postfix led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "35",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "does not apply",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>f(…)</code> <code>a[…]</code> <code>a.b</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "postfix led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "40",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "none",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "does not apply",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "A full implementation",
+     "anchor": "uma-implementacao-completa"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Lexer, tables, and parser in one file, with no dependencies. The tables hold the entire expression grammar, <code>nud</code> and <code>led</code> only shape the nodes, and <code>parseExpr</code> doesn’t change as the language grows.</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "// ---------- Lexer ----------",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " OPS = [",
+       null
+      ],
+      [
+       "\"<=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\">=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"==\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"!=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ",\n             ",
+       null
+      ],
+      [
+       "\"<\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\">\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\":\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"[\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"]\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\",\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\".\"",
+       "string"
+      ],
+      [
+       "];\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "lex",
+       "function"
+      ],
+      [
+       "(src) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " tokens = [];\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " i = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (i < src.length) {\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (/\\s/.",
+       null
+      ],
+      [
+       "test",
+       "function"
+      ],
+      [
+       "(src[i])) { i++; ",
+       null
+      ],
+      [
+       "continue",
+       "keyword"
+      ],
+      [
+       "; }\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rest = src.",
+       null
+      ],
+      [
+       "slice",
+       "function"
+      ],
+      [
+       "(i);\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " num = /^\\d+(\\.\\d+)?/.",
+       null
+      ],
+      [
+       "exec",
+       "function"
+      ],
+      [
+       "(rest)?.[",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "];\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " id = /^[A-Za-z_]\\w*/.",
+       null
+      ],
+      [
+       "exec",
+       "function"
+      ],
+      [
+       "(rest)?.[",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "];\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = OPS.",
+       null
+      ],
+      [
+       "find",
+       "function"
+      ],
+      [
+       "((o) => rest.",
+       null
+      ],
+      [
+       "startsWith",
+       "function"
+      ],
+      [
+       "(o)); ",
+       null
+      ],
+      [
+       "// longest first",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " text = num ?? id ?? op;\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!text) {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " msg = ",
+       null
+      ],
+      [
+       "`unexpected character \"${src[i]}\"`",
+       "string"
+      ],
+      [
+       ";\n      ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "SyntaxError",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`${msg} (position ${i})`",
+       "string"
+      ],
+      [
+       ");\n    }\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " type = num ? ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       " : id ? ",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       " : ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       ";\n    tokens.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "({ type, text, pos: i });\n    i += text.length;\n  }\n  tokens.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "({ type: ",
+       null
+      ],
+      [
+       "\"eof\"",
+       "string"
+      ],
+      [
+       ", text: ",
+       null
+      ],
+      [
+       "\"\"",
+       "string"
+      ],
+      [
+       ", pos: src.length });\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " tokens;\n}\n\n",
+       null
+      ],
+      [
+       "// ---------- Tables: the expression grammar lives here ----------",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " PREFIX = { ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       " };\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " INFIX = {\n  ",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "],                                  ",
+       null
+      ],
+      [
+       "// right",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "4",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "3",
+       "number"
+      ],
+      [
+       "],                                  ",
+       null
+      ],
+      [
+       "// right",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "\"==\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"!=\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "],                   ",
+       null
+      ],
+      [
+       "// non-associative",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "\"<\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"<=\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\">\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\">=\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "6",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "7",
+       "number"
+      ],
+      [
+       "],\n  ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "],\n  ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "],\n  ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "31",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "30",
+       "number"
+      ],
+      [
+       "],                                ",
+       null
+      ],
+      [
+       "// right",
+       "comment"
+      ],
+      [
+       "\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " POSTFIX = { ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "35",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "40",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"[\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "40",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\".\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "40",
+       "number"
+      ],
+      [
+       " };\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " COMPARE = ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Set",
+       "function"
+      ],
+      [
+       "([",
+       null
+      ],
+      [
+       "\"==\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"!=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"<\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"<=\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\">\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\">=\"",
+       "string"
+      ],
+      [
+       "]);\n\n",
+       null
+      ],
+      [
+       "// ---------- Parser ----------",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parse",
+       "function"
+      ],
+      [
+       "(src) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " tokens = ",
+       null
+      ],
+      [
+       "lex",
+       "function"
+      ],
+      [
+       "(src);\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " pos = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " peek = () => tokens[pos];\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " next = () => tokens[pos++];\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " at = (text) => ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "().type === ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       " && ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "().text === text;\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " fail = (msg, t = ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "()) => {\n    ",
+       null
+      ],
+      [
+       "throw",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "SyntaxError",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`${msg} (position ${t.pos})`",
+       "string"
+      ],
+      [
+       ");\n  };\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " shown = (t) => t.text || ",
+       null
+      ],
+      [
+       "\"end\"",
+       "string"
+      ],
+      [
+       ";\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " expect = (text) => {\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(text)) ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected \"${text}\" and got \"${shown(peek())}\"`",
+       "string"
+      ],
+      [
+       ");\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  };\n\n  ",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(minBp) {\n    ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "nud",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "());\n    ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (;;) {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "();\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (op.type !== ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " lbp = POSTFIX[op.text] ?? INFIX[op.text]?.[",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "];\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (lbp === ",
+       null
+      ],
+      [
+       "undefined",
+       "keyword"
+      ],
+      [
+       " || lbp < minBp) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n      ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n      left = ",
+       null
+      ],
+      [
+       "led",
+       "function"
+      ],
+      [
+       "(op, left);\n    }\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n  }\n\n  ",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "nud",
+       "function"
+      ],
+      [
+       "(t) {\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       ", value: ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(t.text) };\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       ", name: t.text };\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       " && t.text === ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ") {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n      ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n      ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n    }\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t.type === ",
+       null
+      ],
+      [
+       "\"op\"",
+       "string"
+      ],
+      [
+       " && t.text ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " PREFIX) {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " arg = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(PREFIX[t.text]);\n      ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"unary\"",
+       "string"
+      ],
+      [
+       ", op: t.text, arg };\n    }\n    ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected an operand and got \"${shown(t)}\"`",
+       "string"
+      ],
+      [
+       ", t);\n  }\n\n  ",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "led",
+       "function"
+      ],
+      [
+       "(op, left) {\n    ",
+       null
+      ],
+      [
+       "switch",
+       "keyword"
+      ],
+      [
+       " (op.text) {\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ":\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"postfix\"",
+       "string"
+      ],
+      [
+       ", op: ",
+       null
+      ],
+      [
+       "\"!\"",
+       "string"
+      ],
+      [
+       ", arg: left };\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " args = [];\n        ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ")) {\n          ",
+       null
+      ],
+      [
+       "do",
+       "keyword"
+      ],
+      [
+       " args.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "));\n          ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\",\"",
+       "string"
+      ],
+      [
+       ") && ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "());\n        }\n        ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"call\"",
+       "string"
+      ],
+      [
+       ", callee: left, args };\n      }\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"[\"",
+       "string"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " index = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"]\"",
+       "string"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"index\"",
+       "string"
+      ],
+      [
+       ", object: left, index };\n      }\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\".\"",
+       "string"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " name = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n        ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (name.type !== ",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       ") {\n          ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected a name after \".\"`",
+       "string"
+      ],
+      [
+       ", name);\n        }\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"member\"",
+       "string"
+      ],
+      [
+       ", object: left, name: name.text };\n      }\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " then = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\":\"",
+       "string"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " otherwise = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[",
+       null
+      ],
+      [
+       "\"?\"",
+       "string"
+      ],
+      [
+       "][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"cond\"",
+       "string"
+      ],
+      [
+       ", test: left, then, ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       ": otherwise };\n      }\n      ",
+       null
+      ],
+      [
+       "case",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (![",
+       null
+      ],
+      [
+       "\"id\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"member\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"index\"",
+       "string"
+      ],
+      [
+       "].",
+       null
+      ],
+      [
+       "includes",
+       "function"
+      ],
+      [
+       "(left.type)) {\n          ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`the left side of \"=\" cannot be assigned to`",
+       "string"
+      ],
+      [
+       ", op);\n        }\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " value = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[",
+       null
+      ],
+      [
+       "\"=\"",
+       "string"
+      ],
+      [
+       "][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"assign\"",
+       "string"
+      ],
+      [
+       ", target: left, value };\n      }\n      ",
+       null
+      ],
+      [
+       "default",
+       "keyword"
+      ],
+      [
+       ": {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " right = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(INFIX[op.text][",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "]);\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " after = ",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "().text;\n        ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (COMPARE.",
+       null
+      ],
+      [
+       "has",
+       "function"
+      ],
+      [
+       "(op.text) && COMPARE.",
+       null
+      ],
+      [
+       "has",
+       "function"
+      ],
+      [
+       "(after)) {\n          ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`\"${op.text}\" e \"${after}\" do not chain; use parentheses`",
+       "string"
+      ],
+      [
+       ");\n        }\n        ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " { type: ",
+       null
+      ],
+      [
+       "\"binary\"",
+       "string"
+      ],
+      [
+       ", op: op.text, left, right };\n      }\n    }\n  }\n\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " ast = ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "().type !== ",
+       null
+      ],
+      [
+       "\"eof\"",
+       "string"
+      ],
+      [
+       ") {\n    ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`unexpected \"${peek().text}\" after the expression`",
+       "string"
+      ],
+      [
+       ");\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ast;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Some inputs and what it returns, with parentheses showing the tree:</p>",
+     "note": false
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Input",
+      "Result"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>-x!</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>-(x!)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>-f(x)</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>-(f(x))</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>a.b[0](x).c</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>(((a.b)[0])(x)).c</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>a = b = 1 + 2</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>a = (b = (1 + 2))</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>a ? b : c ? d : e</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>a ? b : (c ? d : e)</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>a ? b = 1 : c</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>a ? (b = 1) : c</code>",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>1 = 2</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "error: the left side of \"=\" cannot be assigned to (position 2)",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>a &lt; b &lt; c</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "error: \"&lt;\" and \"&lt;\" do not chain; use parentheses (position 6)",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "<code>(1 + 2</code>",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "error: expected \")\" and got \"end\" (position 6)",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Errors and recovery",
+     "anchor": "erros-e-recuperacao"
+    },
+    {
+     "type": "prose",
+     "html": "<p>In a Pratt parser, a syntax error is born in one of three places, and each has its natural message:</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>A missing nud.</strong> The token doesn’t start any expression, like the <code>*</code> in <code>1 + * 2</code>. Message: expected an operand.</li> <li><strong>A failed <code>expect</code>.</strong> A closing token is missing, as in <code>(1 + 2</code> or <code>a ? b</code>. Message: expected <code>)</code>, or expected <code>:</code>.</li> <li><strong>Something left over at the end.</strong> The expression ended but the input didn’t, as in <code>1 2</code>. Message: unexpected token.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Positions",
+     "anchor": "posicoes"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Keep the position of each token from the lexer on, and a start-and-end range on each node. In the led of a binary operator, the range runs from the start of <code>left</code> to the end of <code>right</code>. The message can then point at the exact column, and later tools, like a linter or a formatter, can map each node back to its text.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Carrying on after an error",
+     "anchor": "continuar-depois-do-erro"
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>Panic mode.</strong> On failure, discard tokens up to a synchronization point (<code>;</code>, <code>)</code>, <code>}</code>) and resume from there. It is simple and reports several errors per run.</li> <li><strong>Error nodes.</strong> The nud returns a <code>{ type: \"error\" }</code> node instead of throwing, and the parser keeps building the tree around it. Editors do this, because code is broken most of the time someone is typing. Make sure every turn of the loop consumes at least one token, or an error turns into an infinite loop.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Depth",
+     "anchor": "profundidade"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Inputs like <code>((((((…</code> or <code>- - - - …</code> grow the stack by one call per token. A depth counter with a limit trades a stack overflow for a readable error.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Pitfalls",
+     "anchor": "armadilhas"
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Unary minus against exponentiation",
+     "anchor": "menos-unario-contra-potencia"
+    },
+    {
+     "type": "prose",
+     "html": "<p>If the prefix rbp goes above the lbp of <code>^</code>, <code>-2 ^ 2</code> becomes <code>(-2) ^ 2</code>, which is 4. Mathematical convention gives −4, and for that the prefix sits below exponentiation and above multiplication, like the 25 in the table. JavaScript settled it differently: <code>-2 ** 2</code> is a syntax error.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "A tie between rbp and lbp",
+     "anchor": "empate-entre-rbp-e-lbp"
+    },
+    {
+     "type": "prose",
+     "html": "<p>If both sides of an operator have the same number, associativity comes down to whether the test is <code>&lt;</code> or <code>&lt;=</code>, and one wrong character flips every subtraction. With different numbers on the two sides, a tie never happens.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Closing tokens with a binding power",
+     "anchor": "tokens-de-fechamento-com-forca"
+    },
+    {
+     "type": "prose",
+     "html": "<p><code>)</code>, <code>]</code>, <code>,</code>, <code>:</code>, and the end of input stop the loop precisely because they have no led. If the comma becomes an operator, as in C, the arguments of a call need a <code>parseExpr</code> with a minimum above the comma.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "The ternary’s middle branch with an rbp",
+     "anchor": "o-ramo-do-meio-do-ternario-com-rbp"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Reading the middle branch with the rbp of <code>?</code> would reject <code>a ? b = 1 : c</code> for no reason, because <code>=</code> pulls with 2, less than 3. The middle is enclosed by <code>?</code> and <code>:</code>, so it starts from 0.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Postfix operators that are too weak",
+     "anchor": "pos-fixos-fracos-demais"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Call, index, and member below the prefix operators turn <code>-f(x)</code> into <code>(-f)(x)</code> and <code>!a.b</code> into <code>(!a).b</code>. They belong at the top of the table.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "The lexer decides before the parser",
+     "anchor": "o-lexer-decide-antes-do-parser"
+    },
+    {
+     "type": "prose",
+     "html": "<p>With longest match, <code>3!==6</code> becomes <code>3</code>, <code>!=</code>, <code>=</code>, <code>6</code>, not a factorial followed by an equality; the implementation above answers that it expected an operand and got <code>=</code>. The same happens with <code>a--b</code> and with the <code>&gt;&gt;</code> that closes two generics. No binding-power table fixes a token that was cut wrong.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "A line break before a led",
+     "anchor": "quebra-de-linha-antes-de-um-led"
+    },
+    {
+     "type": "prose",
+     "html": "<p>In languages without mandatory semicolons, is an <code>a</code> followed by <code>(b)</code> on the next line a call or two statements? The loop can’t tell. The usual way out is for the lexer to mark tokens that come after a line break and for the leds of <code>(</code> and <code>[</code> to refuse them, or for the lexer to insert the terminators, as Go does.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Same opening, two readings",
+     "anchor": "mesma-abertura-duas-leituras"
+    },
+    {
+     "type": "prose",
+     "html": "<p><code>(a, b)</code> and <code>(a, b) =&gt; a + b</code> start the same way, and <code>f&lt;T&gt;(x)</code> starts like a comparison. Pratt decides by looking at one token, and here one token isn’t enough. The known ways out: save the position and try both readings, or parse it as an expression and reinterpret the node when <code>=&gt;</code> shows up.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Statements in the table",
+     "anchor": "comandos-na-tabela"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Crockford extends the technique with a third role, <code>std</code> (<em>statement denotation</em>), to handle <code>if</code> and <code>while</code> through the same table. In practice it is clearer to leave statements to ordinary recursive descent and call <code>parseExpr(0)</code> wherever the grammar asks for an expression.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Experiments",
+     "anchor": "experimentos"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Predict the result before you run it; the answers are right below.</p>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<ol> <li>In “Follow the loop,” run <code>1 + 2 * 3 - 4</code>. In which steps is <code>-</code> turned down, and which call accepts it?</li> <li>In the lab, give <code>+</code> a higher level than <code>*</code>. What is the tree for <code>1 + 2 * 3</code>?</li> <li>Still in the lab, make <code>-</code> right-associative. What is <code>1 - 2 - 3</code> now?</li> <li>Without running anything: if the prefix rbp went from 25 up to 35, what would <code>-2 ^ 2</code> be?</li> <li>And if the call’s lbp dropped from 40 to 15, what would <code>-f(x)</code> become?</li> </ol>",
+     "note": false
+    },
+    {
+     "type": "prose",
+     "html": "<p>Answers: 1) turned down by the calls with minimums 21 and 11, accepted by the one with minimum 0. 2) <code>(1 + 2) * 3</code>. 3) <code>1 - (2 - 3)</code>, which is 2. 4) <code>(-2) ^ 2</code>, which is 4. 5) <code>(-f)(x)</code>: the prefix, at 25, keeps the call, at 15, from taking the <code>f</code>.</p>",
+     "note": true
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Seven ways to write the same parser",
+     "anchor": "sete-formas-de-escrever-o-mesmo-parser"
+    },
+    {
+     "type": "prose",
+     "html": "<p>Pratt is one of several answers to the same question: in <code>a op b op c</code>, who gets the <code>b</code>? Below is the same parser written seven ways, from ones with no nud or led at all to one that makes every token an object with both. The language is deliberately small: <code>+ - * /</code> to the left, <code>^</code> to the right, unary minus between <code>*</code> and <code>^</code>, and parentheses. All seven pass the same tests and return the same trees:</p>",
+     "note": false
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "-2 ^ 2          →  (- (^ 2 2))\n2 ^ 3 ^ 2       →  (^ 2 (^ 3 2))\n8 - 3 - 2       →  (- (- 8 3) 2)\n2 * -3 ^ 2      →  (* 2 (- (^ 3 2)))\n(1 + 2) * 3     →  (* (+ 1 2) 3)",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The snippets share the same helpers: <code>peek()</code> returns the text of the next token without consuming it, <code>next()</code> consumes and returns it, <code>at(x)</code> asks whether the next token is <code>x</code>, <code>expect(x)</code> requires <code>x</code>, <code>isNum(t)</code> says whether the token is a number, and <code>bin</code> and <code>un</code> build the nodes.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "A. A ladder of levels: no nud, no led, no table",
+     "anchor": "a-escada-de-niveis-sem-nud-sem-led-sem-tabela"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "// expr  → term  ((\"+\" | \"-\") term)*",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "// term  → unary ((\"*\" | \"/\") unary)*",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "// unary → \"-\" unary | power",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "// power → atom (\"^\" unary)?",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "// atom  → NUM | \"(\" expr \")\"",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "term",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ") || ",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ")) left = ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(), left, ",
+       null
+      ],
+      [
+       "term",
+       "function"
+      ],
+      [
+       "());\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "term",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ") || ",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ")) left = ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(), left, ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "());\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ")) { ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(); ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "()); }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "power",
+       "function"
+      ],
+      [
+       "();\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "power",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " base = ",
+       null
+      ],
+      [
+       "atom",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ")) { ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(); ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ", base, ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "()); }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " base;\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "atom",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ")) ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "());\n  ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "expr",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>One function per level. Precedence lives in the order of the calls (<code>expr</code> calls <code>term</code>, which calls <code>unary</code>), and the shape of each rule encodes associativity: a loop for left, recursion for right. To put unary minus below exponentiation, <code>unary</code> and <code>power</code> have to call each other.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "B. Precedence climbing: a table for binary operators only",
+     "anchor": "b-precedence-climbing-uma-tabela-so-para-binarios"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " PREC = { ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "4",
+       "number"
+      ],
+      [
+       " };\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " RIGHT = ",
+       null
+      ],
+      [
+       "new",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Set",
+       "function"
+      ],
+      [
+       "([",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       "]);\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " UNARY = ",
+       null
+      ],
+      [
+       "3",
+       "number"
+      ],
+      [
+       ";                       ",
+       null
+      ],
+      [
+       "// between * and ^",
+       "comment"
+      ],
+      [
+       "\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "climb",
+       "function"
+      ],
+      [
+       "(minPrec) {\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "primary",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (PREC[",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "()] >= minPrec) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
        null
       ],
       [
@@ -1780,31 +7806,39 @@
        "keyword"
       ],
       [
-       " right = ",
+       " nextMin = RIGHT.",
        null
       ],
       [
-       "expr",
+       "has",
        "function"
       ],
       [
-       "(rbp);         ",
+       "(op) ? PREC[op] : PREC[op] + ",
        null
       ],
       [
-       "// right side claims anything pulling `rbp` or more",
-       "comment"
+       "1",
+       "number"
       ],
       [
-       "\n    left = { type: ",
+       ";\n    left = ",
        null
       ],
       [
-       "\"Binary\"",
-       "string"
+       "bin",
+       "function"
       ],
       [
-       ", op, left, right };\n  }\n  ",
+       "(op, left, ",
+       null
+      ],
+      [
+       "climb",
+       "function"
+      ],
+      [
+       "(nextMin));\n  }\n  ",
        null
       ],
       [
@@ -1812,7 +7846,7 @@
        "keyword"
       ],
       [
-       " left;\n}\n\n",
+       " left;\n}\n",
        null
       ],
       [
@@ -1824,7 +7858,7 @@
        null
       ],
       [
-       "prefix",
+       "primary",
        "function"
       ],
       [
@@ -1832,11 +7866,436 @@
        null
       ],
       [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ")) { ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(); ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "climb",
+       "function"
+      ],
+      [
+       "(UNARY)); }\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ")) ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "());\n  ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
        "const",
        "keyword"
       ],
       [
-       " tok = ",
+       " inner = ",
+       null
+      ],
+      [
+       "climb",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The ladder collapses into a single function, parameterized by <code>minPrec</code>. Associativity is a separate set, applied with the <code>+ 1</code>. The prefix stays out of the table, as a special case in <code>primary</code> with its own constant. Theodore Norvell showed in 2016 that this is Pratt’s algorithm restricted to binary operators: strip everything that isn’t an infix binary operator out of a Pratt parser, and this is what’s left.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "C. Pratt with pairs, matklad style: nud and led implied",
+     "anchor": "c-pratt-com-pares-ao-estilo-do-matklad-nud-e-led-implicitos"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "prefixBp",
+       "function"
+      ],
+      [
+       "(op) {\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (op === ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       ";\n  ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`\"${op}\" cannot start an expression`",
+       "string"
+      ],
+      [
+       ");\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "infixBp",
+       "function"
+      ],
+      [
+       "(op) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " table = { ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "],\n                  ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "], ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": [",
+       null
+      ],
+      [
+       "31",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "30",
+       "number"
+      ],
+      [
+       "] };\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " table[op];\n}\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "exprBp",
+       "function"
+      ],
+      [
+       "(minBp) {\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " lhs;\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " t = ",
        null
       ],
       [
@@ -1852,7 +8311,47 @@
        "keyword"
       ],
       [
-       " (tok === ",
+       " (",
+       null
+      ],
+      [
+       "isNum",
+       "function"
+      ],
+      [
+       "(t)) lhs = ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(t);         ",
+       null
+      ],
+      [
+       "// nud branch: number",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (t === ",
        null
       ],
       [
@@ -1860,7 +8359,496 @@
        "string"
       ],
       [
-       ") { ",
+       ") {                  ",
+       null
+      ],
+      [
+       "// nud branch: group",
+       "comment"
+      ],
+      [
+       "\n    lhs = ",
+       null
+      ],
+      [
+       "exprBp",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n    ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " lhs = ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(t, ",
+       null
+      ],
+      [
+       "exprBp",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "prefixBp",
+       "function"
+      ],
+      [
+       "(t)));  ",
+       null
+      ],
+      [
+       "// nud branch: prefix",
+       "comment"
+      ],
+      [
+       "\n\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (;;) {                             ",
+       null
+      ],
+      [
+       "// the loop body is the led",
+       "comment"
+      ],
+      [
+       "\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " bp = ",
+       null
+      ],
+      [
+       "infixBp",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "());\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!bp) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " [l, r] = bp;\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (l < minBp) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    lhs = ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(op, lhs, ",
+       null
+      ],
+      [
+       "exprBp",
+       "function"
+      ],
+      [
+       "(r));\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " lhs;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>The names nud and led don’t appear, but the pieces are there: the branches before the loop are the nud, and the loop body is the led. Binding powers come from functions, and the pair <code>(l, r)</code> carries associativity. This is the shape of the 2020 article by Alex Kladov, matklad, written in Rust with a <code>match</code> in place of the <code>if</code>s.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "D. nud and led in tables: the loop knows no operators",
+     "anchor": "d-nud-e-led-em-tabelas-o-laco-nao-conhece-operador-nenhum"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " NUD = {};   ",
+       null
+      ],
+      [
+       "// token → function that starts the expression",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " LED = {};   ",
+       null
+      ],
+      [
+       "// token → { lbp, function that continues it }",
+       "comment"
+      ],
+      [
+       "\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " prefix = (op, rbp) => {\n  NUD[op] = () => ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(op, ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(rbp));\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " infix = (op, lbp, rbp) => {\n  LED[op] = { lbp, parse: (left) => ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(op, left, ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(rbp)) };\n};\n\n",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "11",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "21",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "31",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "30",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "prefix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       ");\nNUD[",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       "] = () => { ",
        null
       ],
       [
@@ -1872,7 +8860,7 @@
        null
       ],
       [
-       "expr",
+       "parseExpr",
        "function"
       ],
       [
@@ -1908,7 +8896,71 @@
        "keyword"
       ],
       [
-       " e; }\n  ",
+       " e; };\nNUD.num = (t) => ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(t);\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parseExpr",
+       "function"
+      ],
+      [
+       "(minBp) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " t = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " nud = NUD[",
+       null
+      ],
+      [
+       "isNum",
+       "function"
+      ],
+      [
+       "(t) ? ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       " : t];\n  ",
        null
       ],
       [
@@ -1916,11 +8968,1518 @@
        "keyword"
       ],
       [
-       " (tok === ",
+       " (!nud) ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`\"${t}\" cannot start an expression`",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "nud",
+       "function"
+      ],
+      [
+       "(t);\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (;;) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " led = LED[",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "()];\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!led || led.lbp < minBp) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n    ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    left = led.",
+       null
+      ],
+      [
+       "parse",
+       "function"
+      ],
+      [
+       "(left);\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Each token registers a function that starts, one that continues, or both. The loop only looks things up in the dictionaries, and adding an operator means calling <code>infix</code> or <code>prefix</code>, without touching <code>parseExpr</code>. Because the registrations are data, operators can be created at run time, which suits languages where programs declare their own.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "E. Crockford: every token is an object with nud and led",
+     "anchor": "e-crockford-cada-token-e-um-objeto-com-nud-e-led"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " symbols = {};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " symbol = (id, bp = ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ") => (symbols[id] ??= { id, lbp: bp });\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " infix = (id, bp) => {\n  ",
+       null
+      ],
+      [
+       "symbol",
+       "function"
+      ],
+      [
+       "(id, bp).led = (left) => ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(id, left, ",
+       null
+      ],
+      [
+       "expression",
+       "function"
+      ],
+      [
+       "(bp));\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " infixr = (id, bp) => {          ",
+       null
+      ],
+      [
+       "// bp - 1: right-associative",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "symbol",
+       "function"
+      ],
+      [
+       "(id, bp).led = (left) => ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(id, left, ",
+       null
+      ],
+      [
+       "expression",
+       "function"
+      ],
+      [
+       "(bp - ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "));\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " prefix = (id, bp) => {\n  ",
+       null
+      ],
+      [
+       "symbol",
+       "function"
+      ],
+      [
+       "(id).nud = () => ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(id, ",
+       null
+      ],
+      [
+       "expression",
+       "function"
+      ],
+      [
+       "(bp));\n};\n\n",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
        null
       ],
       [
        "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "10",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "20",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "infixr",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "30",
+       "number"
+      ],
+      [
+       ");\n",
+       null
+      ],
+      [
+       "prefix",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "25",
+       "number"
+      ],
+      [
+       ");         ",
+       null
+      ],
+      [
+       "// the same \"-\" symbol gets nud and led",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "symbol",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ").nud = () => {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "expression",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n};\n",
+       null
+      ],
+      [
+       "symbol",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(num)\"",
+       "string"
+      ],
+      [
+       ").nud = ",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " () { ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(this.value); };\n\n",
+       null
+      ],
+      [
+       "// each token read becomes an object that inherits from its symbol",
+       "comment"
+      ],
+      [
+       "\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "advance",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " t = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " s = symbols[",
+       null
+      ],
+      [
+       "isNum",
+       "function"
+      ],
+      [
+       "(t) ? ",
+       null
+      ],
+      [
+       "\"(num)\"",
+       "string"
+      ],
+      [
+       " : t];\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!s) ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`\"${t}\" is not a known symbol`",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " Object.",
+       null
+      ],
+      [
+       "assign",
+       "function"
+      ],
+      [
+       "(Object.",
+       null
+      ],
+      [
+       "create",
+       "function"
+      ],
+      [
+       "(s), { value: t });\n}\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " lbpOf = (t) => symbols[t]?.lbp ?? ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ";\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "expression",
+       "function"
+      ],
+      [
+       "(rbp) {\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " t = ",
+       null
+      ],
+      [
+       "advance",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = t.",
+       null
+      ],
+      [
+       "nud",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (rbp < ",
+       null
+      ],
+      [
+       "lbpOf",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "())) {\n    t = ",
+       null
+      ],
+      [
+       "advance",
+       "function"
+      ],
+      [
+       "();\n    left = t.",
+       null
+      ],
+      [
+       "led",
+       "function"
+      ],
+      [
+       "(left);\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>Douglas Crockford wrote Pratt in JavaScript in 2007, and that is what JSLint is built on. Each symbol is an object with an <code>lbp</code> and the methods <code>nud</code> and <code>led</code>, and each token read inherits from its symbol, so dispatch is JavaScript itself calling the object’s method. The same <code>-</code> symbol gets both methods. There is one number per operator, and right associativity means calling <code>expression(bp - 1)</code>.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "F. The clox rule table: one level per operator",
+     "anchor": "f-a-tabela-de-regras-do-clox-um-nivel-por-operador"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " P = { NONE: ",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       ", TERM: ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", FACTOR: ",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", UNARY: ",
+       null
+      ],
+      [
+       "3",
+       "number"
+      ],
+      [
+       ", POWER: ",
+       null
+      ],
+      [
+       "4",
+       "number"
+      ],
+      [
+       " };\n\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rules = {\n  ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ": { prefix: grouping, infix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",        prec: P.NONE },\n  ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": { prefix: unary,    infix: binary,      prec: P.TERM },\n  ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": { prefix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",     infix: binary,      prec: P.TERM },\n  ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": { prefix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",     infix: binary,      prec: P.FACTOR },\n  ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": { prefix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",     infix: binary,      prec: P.FACTOR },\n  ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": { prefix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",     infix: binaryRight, prec: P.POWER },\n  num: { prefix: number,   infix: ",
+       null
+      ],
+      [
+       "null",
+       "keyword"
+      ],
+      [
+       ",        prec: P.NONE },\n};\n",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " rule = (t) => rules[",
+       null
+      ],
+      [
+       "isNum",
+       "function"
+      ],
+      [
+       "(t) ? ",
+       null
+      ],
+      [
+       "\"num\"",
+       "string"
+      ],
+      [
+       " : t] ?? { prec: P.NONE };\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "parsePrecedence",
+       "function"
+      ],
+      [
+       "(prec) {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " t = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " prefixFn = ",
+       null
+      ],
+      [
+       "rule",
+       "function"
+      ],
+      [
+       "(t).prefix;\n  ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!prefixFn) ",
+       null
+      ],
+      [
+       "fail",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "`expected an expression and got \"${t}\"`",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " left = ",
+       null
+      ],
+      [
+       "prefixFn",
+       "function"
+      ],
+      [
+       "(t);\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (prec <= ",
+       null
+      ],
+      [
+       "rule",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "()).prec) {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n    left = ",
+       null
+      ],
+      [
+       "rule",
+       "function"
+      ],
+      [
+       "(op).",
+       null
+      ],
+      [
+       "infix",
+       "function"
+      ],
+      [
+       "(op, left);\n  }\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " left;\n}\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "binary",
+       "function"
+      ],
+      [
+       "(op, left) {            ",
+       null
+      ],
+      [
+       "// + 1: left-associative",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(op, left, ",
+       null
+      ],
+      [
+       "parsePrecedence",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "rule",
+       "function"
+      ],
+      [
+       "(op).prec + ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "));\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "binaryRight",
+       "function"
+      ],
+      [
+       "(op, left) {\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(op, left, ",
+       null
+      ],
+      [
+       "parsePrecedence",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "rule",
+       "function"
+      ],
+      [
+       "(op).prec));\n}\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "unary",
+       "function"
+      ],
+      [
+       "(op) { ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "un",
+       "function"
+      ],
+      [
+       "(op, ",
+       null
+      ],
+      [
+       "parsePrecedence",
+       "function"
+      ],
+      [
+       "(P.UNARY)); }\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "number",
+       "function"
+      ],
+      [
+       "(t) { ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "Number",
+       "function"
+      ],
+      [
+       "(t); }\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "grouping",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " inner = ",
+       null
+      ],
+      [
+       "parsePrecedence",
+       "function"
+      ],
+      [
+       "(P.TERM);\n  ",
+       null
+      ],
+      [
+       "expect",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ");\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " inner;\n}",
+       null
+      ]
+     ]
+    },
+    {
+     "type": "prose",
+     "html": "<p>In Crafting Interpreters, Robert Nystrom builds a table with one row per token: the prefix function, the infix function, and the precedence level. It is the idea behind the <em>parselets</em> of his 2011 article, in C and without objects. Associativity comes from the <code>+ 1</code>: <code>binary</code> goes up a level before descending, which makes it left-associative, and <code>binaryRight</code> doesn’t. clox doesn’t need <code>binaryRight</code>, since it has no exponentiation; it is here for the test language.</p>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "G. Shunting-yard: no recursion",
+     "anchor": "g-shunting-yard-sem-recursao"
+    },
+    {
+     "type": "code",
+     "grammar": false,
+     "segments": [
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " P = { ",
+       null
+      ],
+      [
+       "\"+\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"*\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"/\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "2",
+       "number"
+      ],
+      [
+       ", neg: ",
+       null
+      ],
+      [
+       "3",
+       "number"
+      ],
+      [
+       ", ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ": ",
+       null
+      ],
+      [
+       "4",
+       "number"
+      ],
+      [
+       " };\n\n",
+       null
+      ],
+      [
+       "function",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "shuntingYard",
+       "function"
+      ],
+      [
+       "() {\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " out = [];   ",
+       null
+      ],
+      [
+       "// finished operands",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " ops = [];   ",
+       null
+      ],
+      [
+       "// operators waiting for a right side",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " reduce = () => {\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ops.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "();\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (op === ",
+       null
+      ],
+      [
+       "\"neg\"",
        "string"
       ],
       [
@@ -1932,27 +10491,11 @@
        "keyword"
       ],
       [
-       " { type: ",
+       " out.",
        null
       ],
       [
-       "\"Unary\"",
-       "string"
-      ],
-      [
-       ", op: ",
-       null
-      ],
-      [
-       "\"-\"",
-       "string"
-      ],
-      [
-       ", arg: ",
-       null
-      ],
-      [
-       "expr",
+       "push",
        "function"
       ],
       [
@@ -1960,27 +10503,227 @@
        null
       ],
       [
-       "25",
-       "number"
+       "un",
+       "function"
       ],
       [
-       ") };\n  ",
+       "(",
        null
       ],
       [
-       "return",
-       "keyword"
-      ],
-      [
-       " { type: ",
-       null
-      ],
-      [
-       "\"Num\"",
+       "\"-\"",
        "string"
       ],
       [
-       ", value: ",
+       ", out.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "()));\n    ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " right = out.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "(), left = out.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "();\n    out.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "bin",
+       "function"
+      ],
+      [
+       "(op, left, right));\n  };\n  ",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " wantsOperand = ",
+       null
+      ],
+      [
+       "true",
+       "keyword"
+      ],
+      [
+       ";   ",
+       null
+      ],
+      [
+       "// tells unary \"-\" from binary",
+       "comment"
+      ],
+      [
+       "\n  ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (;;) {\n    ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (wantsOperand) {\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"-\"",
+       "string"
+      ],
+      [
+       ")) { ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(); ops.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"neg\"",
+       "string"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "continue",
+       "keyword"
+      ],
+      [
+       "; }\n      ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ")) { ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "(); ops.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       "); ",
+       null
+      ],
+      [
+       "continue",
+       "keyword"
+      ],
+      [
+       "; }\n      out.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(",
        null
       ],
       [
@@ -1988,52 +10731,727 @@
        "function"
       ],
       [
-       "(tok) };\n}",
+       "(",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "()));\n      wantsOperand = ",
+       null
+      ],
+      [
+       "false",
+       "keyword"
+      ],
+      [
+       ";\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(",
+       null
+      ],
+      [
+       "\")\"",
+       "string"
+      ],
+      [
+       ")) {\n      ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n      ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (ops.",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(-",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ") !== ",
+       null
+      ],
+      [
+       "\"(\"",
+       "string"
+      ],
+      [
+       ") ",
+       null
+      ],
+      [
+       "reduce",
+       "function"
+      ],
+      [
+       "();\n      ops.",
+       null
+      ],
+      [
+       "pop",
+       "function"
+      ],
+      [
+       "();\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "peek",
+       "function"
+      ],
+      [
+       "() ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " P) {\n      ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " op = ",
+       null
+      ],
+      [
+       "next",
+       "function"
+      ],
+      [
+       "();\n      ",
+       null
+      ],
+      [
+       "for",
+       "keyword"
+      ],
+      [
+       " (",
+       null
+      ],
+      [
+       "let",
+       "keyword"
+      ],
+      [
+       " top = ops.",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(-",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       "); top ",
+       null
+      ],
+      [
+       "in",
+       "keyword"
+      ],
+      [
+       " P; top = ops.",
+       null
+      ],
+      [
+       "at",
+       "function"
+      ],
+      [
+       "(-",
+       null
+      ],
+      [
+       "1",
+       "number"
+      ],
+      [
+       ")) {\n        ",
+       null
+      ],
+      [
+       "const",
+       "keyword"
+      ],
+      [
+       " wins = P[top] > P[op] || (P[top] === P[op] && op !== ",
+       null
+      ],
+      [
+       "\"^\"",
+       "string"
+      ],
+      [
+       ");\n        ",
+       null
+      ],
+      [
+       "if",
+       "keyword"
+      ],
+      [
+       " (!wins) ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n        ",
+       null
+      ],
+      [
+       "reduce",
+       "function"
+      ],
+      [
+       "();\n      }\n      ops.",
+       null
+      ],
+      [
+       "push",
+       "function"
+      ],
+      [
+       "(op);\n      wantsOperand = ",
+       null
+      ],
+      [
+       "true",
+       "keyword"
+      ],
+      [
+       ";\n    } ",
+       null
+      ],
+      [
+       "else",
+       "keyword"
+      ],
+      [
+       " ",
+       null
+      ],
+      [
+       "break",
+       "keyword"
+      ],
+      [
+       ";\n  }\n  ",
+       null
+      ],
+      [
+       "while",
+       "keyword"
+      ],
+      [
+       " (ops.length) ",
+       null
+      ],
+      [
+       "reduce",
+       "function"
+      ],
+      [
+       "();\n  ",
+       null
+      ],
+      [
+       "return",
+       "keyword"
+      ],
+      [
+       " out[",
+       null
+      ],
+      [
+       "0",
+       "number"
+      ],
+      [
+       "];\n}",
        null
       ]
      ]
     },
     {
-     "type": "demo",
-     "id": "pratt-loop",
-     "title": "Follow the loop, one token at a time",
-     "caption": "This teaching parser gives <code>+</code> binding powers 10·11 and <code>*</code> 20·21. Step through to see when the loop stays in the same call and when it descends into a new one."
-    },
-    {
      "type": "prose",
-     "html": "<p>The <code>minBP</code> parameter is the binding power of the operator waiting to the left. The loop keeps running as long as the next operator pulls with at least that much power. When a weaker operator appears, the function returns what it has built and leaves that operator to its caller.</p>",
+     "html": "<p>Dijkstra’s shunting-yard algorithm, from 1961. One loop and two stacks: <code>out</code> holds finished operands and <code>ops</code>, operators waiting for a right side. The decision is the usual comparison, made between the new operator and the top of <code>ops</code>. The price shows in the details: a state variable to tell unary minus from binary, the <code>(</code> marker inside the stack, and no check for malformed input; <code>1 2 +</code> goes through without complaint, and validating it takes more state. At heart it is Pratt with the stack in plain view: each live call to <code>parseExpr</code> holds a <code>left</code> and a <code>minBp</code>, the same two items as <code>out</code> and <code>ops</code>.</p>",
      "note": false
     },
     {
-     "type": "demo",
-     "id": "demo-pratt",
-     "title": "Precedence lab",
-     "caption": "Change an operator’s level or associativity and the tree reshapes itself without touching the parser code. Try giving <code>+</code> a higher level than <code>*</code>."
+     "type": "heading",
+     "level": 4,
+     "text": "All seven side by side",
+     "anchor": "as-sete-lado-a-lado"
+    },
+    {
+     "type": "table",
+     "id": null,
+     "head": [
+      "Form",
+      "nud and led",
+      "Precedence lives in",
+      "Associativity",
+      "A new binary costs",
+      "Prefix and postfix",
+      "Stack"
+     ],
+     "rows": [
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "A. Ladder",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "don’t exist",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the order of the functions",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the shape of the rule",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a function and rewiring neighbors",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one rule each",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "B. Climbing",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "don’t exist",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a table, one number",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a separate set and <code>+ 1</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one line",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "by hand, outside the table",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "C. matklad",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "implied: branch and loop",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "functions that return pairs",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the pair",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one line",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a branch and a binding-power function",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "D. Tables",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "explicit, in dictionaries",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "each token’s registration",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the pair",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one call",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one call, loop untouched",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "E. Crockford",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "methods of each symbol",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "the symbol’s <code>lbp</code>",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>bp - 1</code> in the led",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one call",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one method on the symbol",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "F. clox",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "<code>prefix</code> and <code>infix</code> in the rule",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "levels in an enumeration",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "<code>+ 1</code> in the handler",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one line",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one line and a handler",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "calls",
+         "header": false,
+         "tone": null
+        }
+       ]
+      },
+      {
+       "key": null,
+       "cells": [
+        {
+         "html": "G. Shunting-yard",
+         "header": true,
+         "tone": null
+        },
+        {
+         "html": "don’t exist; a state variable",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a table, one number",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "a tie-breaking rule",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "one line",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "extra states and markers",
+         "header": false,
+         "tone": null
+        },
+        {
+         "html": "explicit, two",
+         "header": false,
+         "tone": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Where each one shows up",
+     "anchor": "onde-cada-uma-aparece"
     },
     {
      "type": "prose",
-     "html": "<p>Adding an operator means adding one line to the table. Postfix operators, function calls, indexing, the ternary operator, and assignment all fit as cases in the loop, each with its own binding power. That is why the technique usually lives <em>inside</em> a recursive-descent parser: declarations and statements use ordinary functions, while expressions use Pratt.</p>",
+     "html": "<ul> <li><strong>Ladder of levels:</strong> CPython’s PEG grammar, jlox from Crafting Interpreters, the JavaScript specification (<code>AdditiveExpression</code>, <code>MultiplicativeExpression</code>), and most tutorials.</li> <li><strong>Precedence climbing:</strong> many handwritten compilers. Clang (<code>ParseRHSOfBinaryExpression</code>), <code>go/parser</code> (<code>parseBinaryExpr</code>), TypeScript (<code>parseBinaryExpressionRest</code>), and V8.</li> <li><strong>Pratt, in any of forms C through F:</strong> rust-analyzer (<code>expr_bp</code>), JSLint, clox, the Desmos calculator, and Prism, Ruby’s new parser.</li> <li><strong>Shunting-yard:</strong> formula evaluators and calculators, and GCC’s binary-expression parser, which uses an explicit stack.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "Outside this list",
+     "anchor": "fora-desta-lista"
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>Floyd’s operator precedence (1963).</strong> A matrix says, for each pair of terminals, which of the two wins. It restricts the grammar and struggles with tokens that play two roles, like minus. Today it is mostly of historical value; Pratt’s binding powers are that matrix compressed into two numbers per token.</li> <li><strong>An <a href=\"parsers://chapter/lr\">LR</a> generator with <code>%left</code> and <code>%right</code>.</strong> The grammar is written ambiguous on purpose, and each conflict is resolved by the same comparison Pratt makes at run time. PostgreSQL (<code>gram.y</code>, with bison) and SQLite (with Lemon) work this way.</li> <li><strong>Flat parse, reassociation later.</strong> The parser returns <code>a op b op c</code> as a list, and a second pass builds the tree once the table is known. It is needed when programs declare their own operators, as in Haskell (<code>infixl 6 &lt;+&gt;</code>) and Swift.</li> <li><strong><a href=\"parsers://chapter/combinadores\">Combinators</a>.</strong> The classic ones generate the ladder from a table (<code>chainl1</code>, <code>buildExpressionParser</code>). Recent libraries ship Pratt ready-made, such as chumsky’s <code>pratt</code> and pest’s <code>PrattParser</code>, both in Rust.</li> </ul>",
+     "note": false
+    },
+    {
+     "type": "heading",
+     "level": 4,
+     "text": "How to choose",
+     "anchor": "como-escolher"
+    },
+    {
+     "type": "prose",
+     "html": "<ul> <li><strong>Up to about four levels and a BNF to follow:</strong> a ladder of levels. The clarity pays for the repetition.</li> <li><strong>A recursive-descent parser already exists and only binary operators are missing:</strong> precedence climbing. It is the smallest possible change.</li> <li><strong>Prefix and postfix operators, a ternary, calls, many levels, or a language that is still growing:</strong> Pratt. Each new construct is one table row and one handler.</li> <li><strong>No recursion, very deep input, or postfix-notation output:</strong> shunting-yard.</li> <li><strong>The project already uses yacc, bison, or Lemon:</strong> <code>%left</code> and <code>%right</code> declarations. A separate expression parser isn’t worth it.</li> <li><strong>Operators defined by the program:</strong> a flat parse and reassociation, with Pratt in the second pass.</li> </ul>",
      "note": false
     },
     {
      "type": "proscons",
      "pros": [
       "One function instead of ten or fifteen chained precedence levels.",
-      "Precedence and associativity are data. They can even be user-defined, as in Haskell and Swift.",
+      "Precedence and associativity are data. Programs can even define their own, as in Haskell and Swift.",
       "Each operand takes only a few calls instead of climbing an entire ladder of levels.",
-      "Easy to extend with prefix, postfix, and mixfix operators."
+      "A single mechanism for infix, prefix, postfix, and mixfix constructs."
      ],
      "cons": [
       "Covers expressions, not an entire grammar.",
       "The grammar stays implicit in the table and code. Nothing verifies that it matches a specification.",
       "The mix of loop and recursion can be confusing on first reading.",
-      "Poorly chosen binding powers silently produce wrong trees without any warning."
+      "Poorly chosen binding powers produce wrong trees without any warning."
      ]
     },
     {
      "type": "uses",
      "label": "Where it’s used",
-     "html": "rust-analyzer, Prism (Ruby), and the Desmos calculator. Clang, GCC, V8, and Go use the closely related variant known as <em>precedence climbing</em> for binary expressions—the same idea under another name."
+     "html": "rust-analyzer, JSLint, clox, Prism (Ruby), and the Desmos calculator. Clang, Go, TypeScript, and V8 use precedence climbing for binary expressions, which is Pratt restricted to binary operators."
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Reading on Pratt",
+     "anchor": "leituras-sobre-pratt"
+    },
+    {
+     "type": "refs",
+     "items": [
+      {
+       "title": "Simple but Powerful Pratt Parsing",
+       "url": "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html",
+       "note": "Alex Kladov (matklad), 2020. The (l_bp, r_bp) pair used in this chapter, in Rust, with a minimal parser that grows step by step."
+      },
+      {
+       "title": "Pratt Parsers: Expression Parsing Made Easy",
+       "url": "https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/",
+       "note": "Robert Nystrom, 2011. The article that popularized the technique, with parselets in Java."
+      },
+      {
+       "title": "Crafting Interpreters: Compiling Expressions",
+       "url": "https://craftinginterpreters.com/compiling-expressions.html",
+       "note": "Robert Nystrom. The clox rule table, generating bytecode without a tree."
+      },
+      {
+       "title": "Top Down Operator Precedence",
+       "url": "https://crockford.com/javascript/tdop/tdop.html",
+       "note": "Douglas Crockford, 2007. Pratt in JavaScript with methods on the tokens, carried all the way to statements."
+      },
+      {
+       "title": "From Precedence Climbing to Pratt Parsing",
+       "url": "https://www.engr.mun.ca/~theo/Misc/pratt_parsing.htm",
+       "note": "Theodore Norvell, 2016. Turns one algorithm into the other."
+      },
+      {
+       "title": "Pratt Parsing Index and Updates",
+       "url": "https://www.oilshell.org/blog/2017/03/31.html",
+       "note": "Andy Chu, 2017. An annotated index of articles, with the discussion of Pratt, precedence climbing, and shunting-yard."
+      },
+      {
+       "title": "Top Down Operator Precedence",
+       "url": "https://tdop.github.io/",
+       "note": "Vaughan Pratt, 1973. The original paper, in a version revised for the web."
+      }
+     ]
     }
    ]
   },

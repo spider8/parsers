@@ -1083,37 +1083,106 @@ footer.end { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--ru
         <div><dt>Como se obtém</dt><dd>escrito à mão</dd></div>
       </dl>
       <p>Vaughan Pratt publicou a técnica em 1973 com o nome <em>top-down operator precedence</em>. Ela ataca o ponto fraco da descida recursiva, que são as expressões. No lugar de uma função por nível de precedência, há uma única função recursiva e uma tabela que dá a cada operador uma <strong>força de ligação</strong> (<em>binding power</em>).</p>
-      <p>Pense nos operandos como disputados pelos operadores vizinhos. Em <code>1 + 2 * 3</code>, o <code>2</code> está entre <code>+</code> e <code>*</code>, e fica com quem puxa mais forte. Cada operador infixo tem duas forças, uma para cada lado. A diferença entre elas define a associatividade: se o lado direito puxa um pouco mais, operadores iguais agrupam à esquerda.</p>
-<pre><code><span class="c-kw">const</span> FORCA = {              <span class="c-com">// [esquerda, direita]</span>
-  <span class="c-str">"+"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>], <span class="c-str">"-"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>],
-  <span class="c-str">"*"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>], <span class="c-str">"/"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>],
-  <span class="c-str">"^"</span>: [<span class="c-num">31</span>, <span class="c-num">30</span>],             <span class="c-com">// direita menor que esquerda: associa à direita</span>
-};
+      <p>Este capítulo monta a técnica do zero: as duas forças de cada operador, os papéis <code>nud</code> e <code>led</code> de cada token, o laço central, as receitas para cada tipo de construção, os erros comuns e sete jeitos de escrever o mesmo parser, com e sem <code>nud</code> e <code>led</code>.</p>
 
-<span class="c-kw">function</span> <span class="c-fn">expr</span>(minForca = <span class="c-num">0</span>) {
-  <span class="c-com">// 1. Prefixo: um operando, um "-" unário ou um grupo entre parênteses.</span>
-  <span class="c-kw">let</span> left = <span class="c-fn">prefixo</span>();
+      <h3>O problema: a escada de níveis</h3>
+      <p>Na <a href="#descida-recursiva">descida recursiva</a>, cada nível de precedência vira uma regra da gramática e uma função do parser:</p>
+<pre class="grammar"><span class="g-nt">expr</span>   <span class="g-meta">→</span> <span class="g-nt">term</span>   <span class="g-meta">((</span><span class="g-op">"+"</span> <span class="g-meta">|</span> <span class="g-op">"-"</span><span class="g-meta">)</span> <span class="g-nt">term</span><span class="g-meta">)*</span>
+<span class="g-nt">term</span>   <span class="g-meta">→</span> <span class="g-nt">factor</span> <span class="g-meta">((</span><span class="g-op">"*"</span> <span class="g-meta">|</span> <span class="g-op">"/"</span><span class="g-meta">)</span> <span class="g-nt">factor</span><span class="g-meta">)*</span>
+<span class="g-nt">factor</span> <span class="g-meta">→</span> <span class="g-num">num</span> <span class="g-meta">|</span> <span class="g-punct">"("</span> <span class="g-nt">expr</span> <span class="g-punct">")"</span></pre>
+      <p>Com dois níveis fica elegante. Numa linguagem de verdade aparecem três custos:</p>
+      <ul>
+        <li><strong>Uma função por nível.</strong> A tabela de precedência do JavaScript tem mais de quinze níveis. São funções quase iguais, que só mudam os operadores aceitos e a função que chamam.</li>
+        <li><strong>Todo operando atravessa a escada.</strong> Para ler um <code>42</code> solto, o parser desce por todos os níveis e volta, um por um, sem achar operador nenhum.</li>
+        <li><strong>Precedência vira estrutura.</strong> Encaixar um operador no meio da hierarquia é criar uma regra e religar as vizinhas. Associatividade à direita, prefixos e pós-fixos pedem formatos de regra diferentes.</li>
+      </ul>
+      <p>A saída de Pratt é tirar a precedência da forma da gramática e pô-la em dados: cada operador ganha números, e uma única função decide tudo comparando números. A descida recursiva continua cuidando de comandos, declarações e blocos, e chama essa função sempre que precisa de uma expressão.</p>
 
-  <span class="c-com">// 2. Enquanto o próximo operador puxar forte o bastante, ele fica com `left`.</span>
-  <span class="c-kw">while</span> (<span class="c-kw">true</span>) {
-    <span class="c-kw">const</span> op = <span class="c-fn">peek</span>();
-    <span class="c-kw">if</span> (!(op <span class="c-kw">in</span> FORCA)) <span class="c-kw">break</span>;
-    <span class="c-kw">const</span> [esq, dir] = FORCA[op];
-    <span class="c-kw">if</span> (esq &lt; minForca) <span class="c-kw">break</span>;       <span class="c-com">// o operador de fora puxa mais: devolve</span>
-    <span class="c-fn">next</span>();
-    <span class="c-kw">const</span> right = <span class="c-fn">expr</span>(dir);         <span class="c-com">// o lado direito leva quem puxar `dir` ou mais</span>
-    left = { type: <span class="c-str">"Binary"</span>, op, left, right };
-  }
-  <span class="c-kw">return</span> left;
-}
+      <h3>Força de ligação: quem fica com o operando</h3>
+      <p>Olhe para um operando entre dois operadores. Cada operador puxa o operando para si, e quem puxa mais forte fica com ele. Por isso todo operador infixo tem dois números: o <strong>lbp</strong> (<em>left binding power</em>), a força com que puxa o que está à sua esquerda, e o <strong>rbp</strong> (<em>right binding power</em>), a força com que puxa o que está à sua direita.</p>
+      <figure class="fig">
+        <div class="fig-body">
+          <div class="scroll-x">
+            <svg class="svg-wide" viewBox="0 0 680 232" role="img" aria-label="Três disputas. Em 1 + 2 * 3, o 2 é puxado com 11 pelo mais e com 20 pelo vezes, e fica com o vezes. Em a - b - c, o b é puxado com 11 pelo primeiro menos e com 10 pelo segundo, e fica com o primeiro. Em 2 ^ 3 ^ 2, o 3 é puxado com 30 pelo primeiro circunflexo e com 31 pelo segundo, e fica com o segundo.">
+              <defs>
+                <marker id="arPr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrow-acc"/></marker>
+              </defs>
 
-<span class="c-kw">function</span> <span class="c-fn">prefixo</span>() {
-  <span class="c-kw">const</span> tok = <span class="c-fn">next</span>();
-  <span class="c-kw">if</span> (tok === <span class="c-str">"("</span>) { <span class="c-kw">const</span> e = <span class="c-fn">expr</span>(<span class="c-num">0</span>); <span class="c-fn">expect</span>(<span class="c-str">")"</span>); <span class="c-kw">return</span> e; }
-  <span class="c-kw">if</span> (tok === <span class="c-str">"-"</span>) <span class="c-kw">return</span> { type: <span class="c-str">"Unary"</span>, op: <span class="c-str">"-"</span>, arg: <span class="c-fn">expr</span>(<span class="c-num">25</span>) };
-  <span class="c-kw">return</span> { type: <span class="c-str">"Num"</span>, value: <span class="c-fn">Number</span>(tok) };
-}</code></pre>
-      <p>O parâmetro <code>minForca</code> é a força do operador que está esperando à esquerda. O laço continua enquanto o próximo operador puxar com pelo menos essa força. Quando aparece um operador mais fraco, a função devolve o que montou e deixa o operador para quem a chamou.</p>
+              <text class="d-small-ink" x="20" y="40">precedência</text>
+              <rect class="d-box" x="172" y="20" width="36" height="30" rx="4"/>
+              <rect class="d-box-hot" x="292" y="20" width="36" height="30" rx="4"/>
+              <rect class="d-box" x="412" y="20" width="36" height="30" rx="4"/>
+              <text class="d-txt" x="190" y="40" text-anchor="middle">1</text>
+              <text class="d-txt-b" x="250" y="40" text-anchor="middle">+</text>
+              <text class="d-txt" x="310" y="40" text-anchor="middle">2</text>
+              <text class="d-txt-b" x="370" y="40" text-anchor="middle">*</text>
+              <text class="d-txt" x="430" y="40" text-anchor="middle">3</text>
+              <text class="d-small" x="240" y="28" text-anchor="end">10</text>
+              <text class="d-small" x="260" y="28">11</text>
+              <text class="d-acc" x="360" y="28" text-anchor="end">20</text>
+              <text class="d-small" x="380" y="28">21</text>
+              <line class="d-line-acc" x1="310" y1="60" x2="366" y2="60" marker-end="url(#arPr)"/>
+              <text class="d-small-ink" x="476" y="34">11 contra 20: ganha o *</text>
+              <text class="d-acc" x="476" y="52">1 + (2 * 3)</text>
+
+              <text class="d-small-ink" x="20" y="116">associa à esquerda</text>
+              <rect class="d-box" x="172" y="96" width="36" height="30" rx="4"/>
+              <rect class="d-box-hot" x="292" y="96" width="36" height="30" rx="4"/>
+              <rect class="d-box" x="412" y="96" width="36" height="30" rx="4"/>
+              <text class="d-txt" x="190" y="116" text-anchor="middle">a</text>
+              <text class="d-txt-b" x="250" y="116" text-anchor="middle">-</text>
+              <text class="d-txt" x="310" y="116" text-anchor="middle">b</text>
+              <text class="d-txt-b" x="370" y="116" text-anchor="middle">-</text>
+              <text class="d-txt" x="430" y="116" text-anchor="middle">c</text>
+              <text class="d-small" x="240" y="104" text-anchor="end">10</text>
+              <text class="d-acc" x="260" y="104">11</text>
+              <text class="d-small" x="360" y="104" text-anchor="end">10</text>
+              <text class="d-small" x="380" y="104">11</text>
+              <line class="d-line-acc" x1="310" y1="136" x2="254" y2="136" marker-end="url(#arPr)"/>
+              <text class="d-small-ink" x="476" y="110">11 contra 10: ganha o 1º -</text>
+              <text class="d-acc" x="476" y="128">(a - b) - c</text>
+
+              <text class="d-small-ink" x="20" y="192">associa à direita</text>
+              <rect class="d-box" x="172" y="172" width="36" height="30" rx="4"/>
+              <rect class="d-box-hot" x="292" y="172" width="36" height="30" rx="4"/>
+              <rect class="d-box" x="412" y="172" width="36" height="30" rx="4"/>
+              <text class="d-txt" x="190" y="192" text-anchor="middle">2</text>
+              <text class="d-txt-b" x="250" y="192" text-anchor="middle">^</text>
+              <text class="d-txt" x="310" y="192" text-anchor="middle">3</text>
+              <text class="d-txt-b" x="370" y="192" text-anchor="middle">^</text>
+              <text class="d-txt" x="430" y="192" text-anchor="middle">2</text>
+              <text class="d-small" x="240" y="180" text-anchor="end">31</text>
+              <text class="d-small" x="260" y="180">30</text>
+              <text class="d-acc" x="360" y="180" text-anchor="end">31</text>
+              <text class="d-small" x="380" y="180">30</text>
+              <line class="d-line-acc" x1="310" y1="212" x2="366" y2="212" marker-end="url(#arPr)"/>
+              <text class="d-small-ink" x="476" y="186">30 contra 31: ganha o 2º ^</text>
+              <text class="d-acc" x="476" y="204">2 ^ (3 ^ 2)</text>
+            </svg>
+          </div>
+        </div>
+        <figcaption>O número à esquerda de cada operador é o seu lbp; o da direita, o seu rbp. O operando do meio é disputado entre o rbp do operador da esquerda e o lbp do operador da direita, e o número em destaque vence.</figcaption>
+      </figure>
+      <p>Precedência é só isso: operadores mais fortes têm números maiores. O que torna a técnica completa é que os dois lados de um mesmo operador têm números diferentes, e essa diferença decide a associatividade:</p>
+      <ul>
+        <li><strong>À esquerda</strong>, o rbp é maior que o lbp. Em <code>a - b - c</code>, o primeiro <code>-</code> segura o <code>b</code> com 11 contra os 10 do segundo, e sai <code>(a - b) - c</code>.</li>
+        <li><strong>À direita</strong>, o lbp é maior que o rbp. Em <code>2 ^ 3 ^ 2</code>, o segundo <code>^</code> leva o <code>3</code> com 31 contra 30, e sai <code>2 ^ (3 ^ 2)</code>.</li>
+      </ul>
+      <p><strong>Regra única:</strong> diante de um operando disputado, compare o rbp do operador da esquerda com o lbp do operador da direita, e o maior fica com o operando. Os valores absolutos não importam, só a ordem entre eles. Números de dez em dez deixam espaço para encaixar um nível novo depois.</p>
+      <p>Um prefixo como o menos unário não tem nada à esquerda para puxar, então só tem rbp. Com 25, ele fica acima da multiplicação e abaixo da potência: <code>-2 * 3</code> é <code>(-2) * 3</code>, e <code>-2 ^ 2</code> é <code>-(2 ^ 2)</code>. A tabela inteira deste começo de capítulo:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Operador</th><th>lbp</th><th>rbp</th><th>Associa</th></tr>
+          </thead>
+          <tbody>
+            <tr><th><code>+</code> <code>-</code></th><td>10</td><td>11</td><td>à esquerda</td></tr>
+            <tr><th><code>*</code> <code>/</code></th><td>20</td><td>21</td><td>à esquerda</td></tr>
+            <tr><th><code>-</code> prefixo</th><td>não tem</td><td>25</td><td>não se aplica</td></tr>
+            <tr><th><code>^</code></th><td>31</td><td>30</td><td>à direita</td></tr>
+          </tbody>
+        </table>
+      </div>
 
       <figure class="fig" id="demo-pratt">
         <div class="fig-head"><span class="fig-title">Laboratório de precedência</span><button class="btn" type="button" id="pratt-reset">Restaurar padrão</button></div>
@@ -1141,16 +1210,712 @@ footer.end { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--ru
         <figcaption>Mude o nível ou a associatividade de um operador e a árvore se reorganiza sem que o código do parser mude. Experimente dar ao <code>+</code> um nível maior que o do <code>*</code>.</figcaption>
       </figure>
 
-      <p>Acrescentar um operador é acrescentar uma linha à tabela. Operadores pós-fixos, chamadas de função, indexação, o ternário e a atribuição entram como casos do laço, cada um com a sua força. Por isso a técnica costuma viver <em>dentro</em> de um parser de descida recursiva: declarações e comandos ficam com funções comuns, e as expressões ficam com o Pratt.</p>
+      <h3>nud e led: duas posições para cada token</h3>
+      <p>O segundo ingrediente é perceber que o mesmo token significa coisas diferentes conforme o lugar em que aparece. Em <code>a - -b</code>, o primeiro <code>-</code> tem uma expressão à esquerda e é subtração. O segundo não tem nada à esquerda e é negação. Pratt deu nome às duas situações:</p>
+      <ul>
+        <li><strong>nud</strong> (<em>null denotation</em>): o token <em>abre</em> uma expressão, sem nada à esquerda. Literais, nomes, prefixos como <code>-x</code> e <code>!x</code>, e o <code>(</code> de agrupamento.</li>
+        <li><strong>led</strong> (<em>left denotation</em>): o token <em>continua</em> uma expressão que já existe à esquerda. Binários, pós-fixos como <code>x!</code>, o <code>(</code> de chamada, o <code>[</code> de índice, o <code>?</code> do ternário.</li>
+      </ul>
+      <p><em>Denotation</em> é o significado do token. <em>Null</em> e <em>left</em> dizem o que existe à esquerda dele quando ele aparece: nada, ou uma expressão pronta.</p>
+      <p>O parser nunca precisa adivinhar em qual posição está. No começo de uma expressão, ele chama o nud do token. Depois de ter um <code>left</code> em mãos, o próximo token só pode ser led. Um token pode ter os dois papéis sem conflito, e o token que não tem led, como <code>)</code> ou o fim da entrada, é justamente o que encerra o laço.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Token</th><th>nud: abre</th><th>led: continua</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>número, nome</th><td>o próprio valor</td><td>não tem</td></tr>
+            <tr><th><code>-</code></th><td>negação: <code>-x</code></td><td>subtração: <code>a - b</code></td></tr>
+            <tr><th><code>!</code></th><td>negação lógica: <code>!x</code></td><td>fatorial: <code>x!</code></td></tr>
+            <tr><th><code>(</code></th><td>agrupamento: <code>(a + b)</code></td><td>chamada: <code>f(a, b)</code></td></tr>
+            <tr><th><code>[</code></th><td>lista, em linguagens que têm: <code>[1, 2]</code></td><td>índice: <code>a[i]</code></td></tr>
+            <tr><th><code>.</code></th><td>não tem</td><td>membro: <code>a.b</code></td></tr>
+            <tr><th><code>?</code></th><td>não tem</td><td>ternário: <code>a ? b : c</code></td></tr>
+            <tr><th><code>=</code></th><td>não tem</td><td>atribuição: <code>a = b</code></td></tr>
+            <tr><th><code>)</code> <code>]</code> <code>,</code> <code>:</code> fim</th><td>não tem</td><td>não tem, e por isso param o laço</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Os textos sobre Pratt usam vocabulários diferentes para as mesmas quatro peças. Este capítulo usa os nomes do artigo original:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Peça</th><th>Pratt (1973), Crockford</th><th>Nystrom (Java)</th><th>clox</th><th>matklad</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>abre a expressão</th><td><code>nud</code></td><td><code>PrefixParselet</code></td><td><code>prefix</code> na regra</td><td>o ramo antes do laço</td></tr>
+            <tr><th>continua a expressão</th><td><code>led</code></td><td><code>InfixParselet</code></td><td><code>infix</code> na regra</td><td>o corpo do laço</td></tr>
+            <tr><th>força para a esquerda</th><td><code>lbp</code></td><td><code>getPrecedence()</code></td><td><code>precedence</code></td><td><code>l_bp</code></td></tr>
+            <tr><th>força para a direita</th><td><code>rbp</code>, o argumento de <code>expression</code></td><td>a precedência, menos 1 se associa à direita</td><td>a precedência, mais 1 se associa à esquerda</td><td><code>r_bp</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>O núcleo</h3>
+      <p>Com as duas ideias, o parser cabe em três funções. O laço de <code>parseExpr</code> é o mesmo para qualquer linguagem; o que muda de uma linguagem para outra é o que <code>nud</code> e <code>led</code> sabem fazer.</p>
+<pre><code><span class="c-com">// [lbp, rbp]: quanto o operador puxa para a esquerda e para a direita</span>
+<span class="c-kw">const</span> INFIX = {
+  <span class="c-str">"+"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>], <span class="c-str">"-"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>],
+  <span class="c-str">"*"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>], <span class="c-str">"/"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>],
+  <span class="c-str">"^"</span>: [<span class="c-num">31</span>, <span class="c-num">30</span>],              <span class="c-com">// rbp menor que lbp: associa à direita</span>
+};
+<span class="c-kw">const</span> PREFIX = { <span class="c-str">"-"</span>: <span class="c-num">25</span> };   <span class="c-com">// acima de * (20), abaixo de ^ (31)</span>
+
+<span class="c-kw">function</span> <span class="c-fn">parseExpr</span>(minBp) {
+  <span class="c-kw">let</span> left = <span class="c-fn">nud</span>(<span class="c-fn">next</span>());               <span class="c-com">// 1. o token abre a expressão</span>
+
+  <span class="c-kw">for</span> (;;) {
+    <span class="c-kw">const</span> op = <span class="c-fn">peek</span>();
+    <span class="c-kw">const</span> bp = op.type === <span class="c-str">"op"</span> ? INFIX[op.text] : <span class="c-kw">undefined</span>;
+    <span class="c-kw">if</span> (!bp || bp[<span class="c-num">0</span>] &lt; minBp) <span class="c-kw">break</span>;    <span class="c-com">// 2. não continua, ou é fraco</span>
+    <span class="c-fn">next</span>();
+    left = <span class="c-fn">led</span>(op, left);               <span class="c-com">// 3. op venceu: vira pai de left</span>
+  }
+  <span class="c-kw">return</span> left;
+}
+
+<span class="c-com">// nud: o token está no começo, sem nada à esquerda</span>
+<span class="c-kw">function</span> <span class="c-fn">nud</span>(t) {
+  <span class="c-kw">if</span> (t.type === <span class="c-str">"num"</span>) <span class="c-kw">return</span> { type: <span class="c-str">"num"</span>, value: <span class="c-fn">Number</span>(t.text) };
+  <span class="c-kw">if</span> (t.text === <span class="c-str">"("</span>) {
+    <span class="c-kw">const</span> inner = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);         <span class="c-com">// recomeça do zero</span>
+    <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+    <span class="c-kw">return</span> inner;
+  }
+  <span class="c-kw">if</span> (t.text <span class="c-kw">in</span> PREFIX) {
+    <span class="c-kw">const</span> arg = <span class="c-fn">parseExpr</span>(PREFIX[t.text]);
+    <span class="c-kw">return</span> { type: <span class="c-str">"unary"</span>, op: t.text, arg };
+  }
+  <span class="c-fn">fail</span>(<span class="c-str">`esperava um operando e encontrei "${t.text || "fim"}"`</span>, t);
+}
+
+<span class="c-com">// led: o token chega depois de uma expressão pronta, left</span>
+<span class="c-kw">function</span> <span class="c-fn">led</span>(op, left) {
+  <span class="c-kw">const</span> right = <span class="c-fn">parseExpr</span>(INFIX[op.text][<span class="c-num">1</span>]);
+  <span class="c-kw">return</span> { type: <span class="c-str">"binary"</span>, op: op.text, left, right };
+}</code></pre>
+      <figure class="fig" id="pratt-loop">
+        <div class="fig-head"><span class="fig-title">Siga o laço, um token por vez</span></div>
+        <figcaption>O parser acima, com <code>+</code> a 10·11 e <code>*</code> a 20·21. Avance e veja quando o laço continua na mesma chamada e quando desce para uma nova.</figcaption>
+      </figure>
+      <h4>O contrato de parseExpr</h4>
+      <p><code>parseExpr(minBp)</code> consome o maior trecho em que todo operador de topo puxa para a esquerda com pelo menos <code>minBp</code>. Ao encontrar um operador mais fraco, para sem consumi-lo e devolve o que montou. Quem chamou decide o que fazer com esse operador.</p>
+      <p>O <code>minBp</code> é o rbp do operador que ficou esperando à esquerda. Por isso o teste <code>bp[0] &lt; minBp</code> é exatamente a regra única: o operador da esquerda, representado por <code>minBp</code>, contra o operador que está em <code>peek()</code>.</p>
+      <h4>A pilha, passo a passo</h4>
+      <p>Cada chamada viva de <code>parseExpr</code> guarda duas coisas: o seu <code>minBp</code> e o <code>left</code> que já montou. Em <code>1 + 2 * 3 - 4</code>, a coluna da pilha mostra o <code>minBp</code> de cada chamada, de fora para dentro; a última é a que está rodando.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Passo</th><th>Pilha</th><th>Token</th><th>O que acontece</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>1</th><td><code>0</code></td><td><code>1</code></td><td>nud: <code>left = 1</code></td></tr>
+            <tr><th>2</th><td><code>0</code></td><td><code>+</code></td><td>10 ≥ 0: consome, e o led do <code>+</code> chama <code>parseExpr(11)</code></td></tr>
+            <tr><th>3</th><td><code>0 › 11</code></td><td><code>2</code></td><td>nud: <code>left = 2</code></td></tr>
+            <tr><th>4</th><td><code>0 › 11</code></td><td><code>*</code></td><td>20 ≥ 11: consome, e o led do <code>*</code> chama <code>parseExpr(21)</code></td></tr>
+            <tr><th>5</th><td><code>0 › 11 › 21</code></td><td><code>3</code></td><td>nud: <code>left = 3</code></td></tr>
+            <tr><th>6</th><td><code>0 › 11 › 21</code></td><td><code>-</code></td><td>10 &lt; 21: devolve <code>3</code></td></tr>
+            <tr><th>7</th><td><code>0 › 11</code></td><td><code>-</code></td><td><code>left = 2 * 3</code>; 10 &lt; 11: devolve <code>(2 * 3)</code></td></tr>
+            <tr><th>8</th><td><code>0</code></td><td><code>-</code></td><td><code>left = 1 + (2 * 3)</code>; 10 ≥ 0: consome, e o led do <code>-</code> chama <code>parseExpr(11)</code></td></tr>
+            <tr><th>9</th><td><code>0 › 11</code></td><td><code>4</code></td><td>nud: <code>left = 4</code></td></tr>
+            <tr><th>10</th><td><code>0 › 11</code></td><td>fim</td><td>o fim não tem led: devolve <code>4</code></td></tr>
+            <tr><th>11</th><td><code>0</code></td><td>fim</td><td><code>left = (1 + (2 * 3)) - 4</code>; devolve a árvore inteira</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Repare no <code>-</code>: ele é recusado duas vezes, pelas chamadas de mínimo 21 e 11, antes de ser aceito pela chamada de fora. É o contrato em ação: cada chamada devolve o que tem e deixa o operador fraco para a chamada de baixo na pilha.</p>
+      <h4>Dois movimentos</h4>
+      <ul>
+        <li><strong>A recursão desce.</strong> Cada <code>parseExpr(rbp)</code> dentro de um led constrói o lado direito de um operador. É assim que <code>2 * 3</code> vira filho do <code>+</code>.</li>
+        <li><strong>O laço sobe.</strong> Cada volta pega o <code>left</code> atual e o põe como filho esquerdo de um nó novo. É assim que <code>1 + 2 * 3</code> inteiro vira filho do <code>- 4</code>.</li>
+      </ul>
+      <p>Por isso as cadeias que associam à esquerda, como <code>a + b + c + d</code>, são resolvidas pelo laço, sem crescer a pilha. Cadeias à direita, como <code>a = b = c</code>, e prefixos empilhados, como <code>- - - x</code>, crescem a pilha em uma chamada por operador.</p>
+
+      <h3>Um número ou dois</h3>
+      <p>Pratt e Crockford guardam um número só por operador, o lbp. O laço vira <code>while (rbp &lt; lbp(peek()))</code>, e a associatividade sai de um ajuste de 1 no código: o led de quem associa à esquerda chama <code>expression(bp)</code>, e o de quem associa à direita chama <code>expression(bp - 1)</code>. O clox, do Crafting Interpreters, faz o ajuste no sentido contrário: soma 1 no led dos operadores que associam à esquerda.</p>
+      <p>Com dois números, a mesma decisão sai do código e vai para a tabela: <code>(n, n + 1)</code> associa à esquerda, <code>(n + 1, n)</code> à direita. É a forma popularizada pelo matklad, e a deste capítulo. A associatividade fica à vista na tabela, e o laço não tem ajuste de 1 em lugar nenhum. As duas formas aparecem lado a lado em "Sete formas de escrever o mesmo parser", no fim do capítulo.</p>
+
+      <h3>Receitas: cada construção é um nud ou um led</h3>
+      <p>Toda construção de expressão responde a duas perguntas: o token abre (nud) ou continua (led)? E com que força ele puxa cada lado? Os trechos abaixo vêm da implementação completa da próxima seção.</p>
+      <h4>Prefixo</h4>
+      <p>Um nud que desce com o seu próprio rbp. Esse número define o que o prefixo engole: com 25, <code>-a * b</code> é <code>(-a) * b</code>, porque o <code>*</code> puxa com 20 e perde; e <code>-a ^ b</code> é <code>-(a ^ b)</code>, porque o <code>^</code> puxa com 31 e ganha.</p>
+<pre><code><span class="c-kw">if</span> (t.type === <span class="c-str">"op"</span> &amp;&amp; t.text <span class="c-kw">in</span> PREFIX) {
+  <span class="c-kw">const</span> arg = <span class="c-fn">parseExpr</span>(PREFIX[t.text]);
+  <span class="c-kw">return</span> { type: <span class="c-str">"unary"</span>, op: t.text, arg };
+}</code></pre>
+      <h4>Pós-fixo</h4>
+      <p>Um led que não desce: só tem lbp. Pega o <code>left</code>, devolve um nó, e o laço segue. Com lbp 35, acima do prefixo, <code>-x!</code> é <code>-(x!)</code>.</p>
+<pre><code><span class="c-kw">case</span> <span class="c-str">"!"</span>:
+  <span class="c-kw">return</span> { type: <span class="c-str">"postfix"</span>, op: <span class="c-str">"!"</span>, arg: left };</code></pre>
+      <h4>Parênteses de agrupamento</h4>
+      <p>Um nud que recomeça do zero. <code>parseExpr(0)</code> aceita qualquer operador e para sozinho no <code>)</code>, porque <code>)</code> não tem led. Nenhum nó é criado: a forma da árvore já guarda o agrupamento.</p>
+<pre><code><span class="c-kw">if</span> (t.type === <span class="c-str">"op"</span> &amp;&amp; t.text === <span class="c-str">"("</span>) {
+  <span class="c-kw">const</span> inner = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> inner;
+}</code></pre>
+      <h4>Chamada, índice e membro</h4>
+      <p>São pós-fixos com conteúdo. O <code>(</code> aparece de novo, agora como led, e por isso não se confunde com o de agrupamento. Cada argumento começa do zero, como dentro de um grupo. Os três ficam com o maior lbp da tabela, 40, para que <code>-f(x)</code> negue o resultado da chamada e <code>!a.b</code> negue o membro. O índice e o membro têm a mesma forma: o <code>[</code> lê um <code>parseExpr(0)</code> e exige <code>]</code>; o <code>.</code> exige um nome.</p>
+<pre><code><span class="c-kw">case</span> <span class="c-str">"("</span>: {
+  <span class="c-kw">const</span> args = [];
+  <span class="c-kw">if</span> (!<span class="c-fn">at</span>(<span class="c-str">")"</span>)) {
+    <span class="c-kw">do</span> args.<span class="c-fn">push</span>(<span class="c-fn">parseExpr</span>(<span class="c-num">0</span>));
+    <span class="c-kw">while</span> (<span class="c-fn">at</span>(<span class="c-str">","</span>) &amp;&amp; <span class="c-fn">next</span>());
+  }
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> { type: <span class="c-str">"call"</span>, callee: left, args };
+}</code></pre>
+      <h4>Ternário</h4>
+      <p>Um led de três partes. O ramo do meio fica cercado por <code>?</code> e <code>:</code>, então começa do zero, como um parêntese. O último ramo usa o rbp do <code>?</code>, 3, menor que o seu lbp, 4, para que <code>a ? b : c ? d : e</code> aninhe à direita.</p>
+<pre><code><span class="c-kw">case</span> <span class="c-str">"?"</span>: {
+  <span class="c-kw">const</span> then = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+  <span class="c-fn">expect</span>(<span class="c-str">":"</span>);
+  <span class="c-kw">const</span> otherwise = <span class="c-fn">parseExpr</span>(INFIX[<span class="c-str">"?"</span>][<span class="c-num">1</span>]);
+  <span class="c-kw">return</span> { type: <span class="c-str">"cond"</span>, test: left, then, <span class="c-kw">else</span>: otherwise };
+}</code></pre>
+      <h4>Atribuição</h4>
+      <p>Um binário que associa à direita, com o menor lbp da tabela. O parser aceita qualquer expressão à esquerda, e o led confere o alvo depois de pronto: <code>a.b = 1</code> passa, <code>1 = 2</code> é recusado ali.</p>
+<pre><code><span class="c-kw">case</span> <span class="c-str">"="</span>: {
+  <span class="c-kw">if</span> (![<span class="c-str">"id"</span>, <span class="c-str">"member"</span>, <span class="c-str">"index"</span>].<span class="c-fn">includes</span>(left.type)) {
+    <span class="c-fn">fail</span>(<span class="c-str">`o lado esquerdo de "=" não recebe atribuição`</span>, op);
+  }
+  <span class="c-kw">const</span> value = <span class="c-fn">parseExpr</span>(INFIX[<span class="c-str">"="</span>][<span class="c-num">1</span>]);
+  <span class="c-kw">return</span> { type: <span class="c-str">"assign"</span>, target: left, value };
+}</code></pre>
+      <h4>Comparação não associativa</h4>
+      <p>Para recusar <code>a &lt; b &lt; c</code>, o led confere o que vem depois do lado direito. Se for outra comparação, é erro, e a mensagem pede parênteses.</p>
+<pre><code><span class="c-kw">const</span> right = <span class="c-fn">parseExpr</span>(INFIX[op.text][<span class="c-num">1</span>]);
+<span class="c-kw">const</span> after = <span class="c-fn">peek</span>().text;
+<span class="c-kw">if</span> (COMPARE.<span class="c-fn">has</span>(op.text) &amp;&amp; COMPARE.<span class="c-fn">has</span>(after)) {
+  <span class="c-fn">fail</span>(<span class="c-str">`"${op.text}" e "${after}" não encadeiam; use parênteses`</span>);
+}</code></pre>
+      <p>Com todas as receitas, a tabela completa fica assim:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Operador</th><th>Papel</th><th>lbp</th><th>rbp</th><th>Associa</th></tr>
+          </thead>
+          <tbody>
+            <tr><th><code>=</code></th><td>led</td><td>2</td><td>1</td><td>à direita</td></tr>
+            <tr><th><code>? :</code></th><td>led</td><td>4</td><td>3</td><td>à direita</td></tr>
+            <tr><th><code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></th><td>led</td><td>6</td><td>7</td><td>não associa: encadear é erro</td></tr>
+            <tr><th><code>+</code> <code>-</code></th><td>led</td><td>10</td><td>11</td><td>à esquerda</td></tr>
+            <tr><th><code>*</code> <code>/</code></th><td>led</td><td>20</td><td>21</td><td>à esquerda</td></tr>
+            <tr><th><code>-x</code> <code>!x</code></th><td>nud</td><td>não tem</td><td>25</td><td>não se aplica</td></tr>
+            <tr><th><code>^</code></th><td>led</td><td>31</td><td>30</td><td>à direita</td></tr>
+            <tr><th><code>x!</code></th><td>led pós-fixo</td><td>35</td><td>não tem</td><td>não se aplica</td></tr>
+            <tr><th><code>f(…)</code> <code>a[…]</code> <code>a.b</code></th><td>led pós-fixo</td><td>40</td><td>não tem</td><td>não se aplica</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Uma implementação completa</h3>
+      <p>Lexer, tabelas e parser num arquivo só, sem dependências. As tabelas guardam a gramática de expressões inteira, <code>nud</code> e <code>led</code> só dão forma aos nós, e <code>parseExpr</code> não muda quando a linguagem cresce.</p>
+<pre><code><span class="c-com">// ---------- Lexer ----------</span>
+<span class="c-kw">const</span> OPS = [<span class="c-str">"&lt;="</span>, <span class="c-str">"&gt;="</span>, <span class="c-str">"=="</span>, <span class="c-str">"!="</span>, <span class="c-str">"+"</span>, <span class="c-str">"-"</span>, <span class="c-str">"*"</span>, <span class="c-str">"/"</span>, <span class="c-str">"^"</span>, <span class="c-str">"!"</span>,
+             <span class="c-str">"&lt;"</span>, <span class="c-str">"&gt;"</span>, <span class="c-str">"="</span>, <span class="c-str">"?"</span>, <span class="c-str">":"</span>, <span class="c-str">"("</span>, <span class="c-str">")"</span>, <span class="c-str">"["</span>, <span class="c-str">"]"</span>, <span class="c-str">","</span>, <span class="c-str">"."</span>];
+
+<span class="c-kw">function</span> <span class="c-fn">lex</span>(src) {
+  <span class="c-kw">const</span> tokens = [];
+  <span class="c-kw">let</span> i = <span class="c-num">0</span>;
+  <span class="c-kw">while</span> (i &lt; src.length) {
+    <span class="c-kw">if</span> (/\s/.<span class="c-fn">test</span>(src[i])) { i++; <span class="c-kw">continue</span>; }
+    <span class="c-kw">const</span> rest = src.<span class="c-fn">slice</span>(i);
+    <span class="c-kw">const</span> num = /^\d+(\.\d+)?/.<span class="c-fn">exec</span>(rest)?.[<span class="c-num">0</span>];
+    <span class="c-kw">const</span> id = /^[A-Za-z_]\w*/.<span class="c-fn">exec</span>(rest)?.[<span class="c-num">0</span>];
+    <span class="c-kw">const</span> op = OPS.<span class="c-fn">find</span>((o) =&gt; rest.<span class="c-fn">startsWith</span>(o)); <span class="c-com">// longos primeiro</span>
+    <span class="c-kw">const</span> text = num ?? id ?? op;
+    <span class="c-kw">if</span> (!text) {
+      <span class="c-kw">const</span> msg = <span class="c-str">`caractere inesperado "${src[i]}"`</span>;
+      <span class="c-kw">throw</span> <span class="c-kw">new</span> <span class="c-fn">SyntaxError</span>(<span class="c-str">`${msg} (posição ${i})`</span>);
+    }
+    <span class="c-kw">const</span> type = num ? <span class="c-str">"num"</span> : id ? <span class="c-str">"id"</span> : <span class="c-str">"op"</span>;
+    tokens.<span class="c-fn">push</span>({ type, text, pos: i });
+    i += text.length;
+  }
+  tokens.<span class="c-fn">push</span>({ type: <span class="c-str">"eof"</span>, text: <span class="c-str">""</span>, pos: src.length });
+  <span class="c-kw">return</span> tokens;
+}
+
+<span class="c-com">// ---------- Tabelas: a gramática de expressões mora aqui ----------</span>
+<span class="c-kw">const</span> PREFIX = { <span class="c-str">"-"</span>: <span class="c-num">25</span>, <span class="c-str">"!"</span>: <span class="c-num">25</span> };
+<span class="c-kw">const</span> INFIX = {
+  <span class="c-str">"="</span>: [<span class="c-num">2</span>, <span class="c-num">1</span>],                                  <span class="c-com">// direita</span>
+  <span class="c-str">"?"</span>: [<span class="c-num">4</span>, <span class="c-num">3</span>],                                  <span class="c-com">// direita</span>
+  <span class="c-str">"=="</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>], <span class="c-str">"!="</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>],                   <span class="c-com">// não associativos</span>
+  <span class="c-str">"&lt;"</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>], <span class="c-str">"&lt;="</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>], <span class="c-str">"&gt;"</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>], <span class="c-str">"&gt;="</span>: [<span class="c-num">6</span>, <span class="c-num">7</span>],
+  <span class="c-str">"+"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>], <span class="c-str">"-"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>],
+  <span class="c-str">"*"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>], <span class="c-str">"/"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>],
+  <span class="c-str">"^"</span>: [<span class="c-num">31</span>, <span class="c-num">30</span>],                                <span class="c-com">// direita</span>
+};
+<span class="c-kw">const</span> POSTFIX = { <span class="c-str">"!"</span>: <span class="c-num">35</span>, <span class="c-str">"("</span>: <span class="c-num">40</span>, <span class="c-str">"["</span>: <span class="c-num">40</span>, <span class="c-str">"."</span>: <span class="c-num">40</span> };
+<span class="c-kw">const</span> COMPARE = <span class="c-kw">new</span> <span class="c-fn">Set</span>([<span class="c-str">"=="</span>, <span class="c-str">"!="</span>, <span class="c-str">"&lt;"</span>, <span class="c-str">"&lt;="</span>, <span class="c-str">"&gt;"</span>, <span class="c-str">"&gt;="</span>]);
+
+<span class="c-com">// ---------- Parser ----------</span>
+<span class="c-kw">function</span> <span class="c-fn">parse</span>(src) {
+  <span class="c-kw">const</span> tokens = <span class="c-fn">lex</span>(src);
+  <span class="c-kw">let</span> pos = <span class="c-num">0</span>;
+  <span class="c-kw">const</span> peek = () =&gt; tokens[pos];
+  <span class="c-kw">const</span> next = () =&gt; tokens[pos++];
+  <span class="c-kw">const</span> at = (text) =&gt; <span class="c-fn">peek</span>().type === <span class="c-str">"op"</span> &amp;&amp; <span class="c-fn">peek</span>().text === text;
+  <span class="c-kw">const</span> fail = (msg, t = <span class="c-fn">peek</span>()) =&gt; {
+    <span class="c-kw">throw</span> <span class="c-kw">new</span> <span class="c-fn">SyntaxError</span>(<span class="c-str">`${msg} (posição ${t.pos})`</span>);
+  };
+  <span class="c-kw">const</span> shown = (t) =&gt; t.text || <span class="c-str">"fim"</span>;
+  <span class="c-kw">const</span> expect = (text) =&gt; {
+    <span class="c-kw">if</span> (!<span class="c-fn">at</span>(text)) <span class="c-fn">fail</span>(<span class="c-str">`esperava "${text}" e encontrei "${shown(peek())}"`</span>);
+    <span class="c-kw">return</span> <span class="c-fn">next</span>();
+  };
+
+  <span class="c-kw">function</span> <span class="c-fn">parseExpr</span>(minBp) {
+    <span class="c-kw">let</span> left = <span class="c-fn">nud</span>(<span class="c-fn">next</span>());
+    <span class="c-kw">for</span> (;;) {
+      <span class="c-kw">const</span> op = <span class="c-fn">peek</span>();
+      <span class="c-kw">if</span> (op.type !== <span class="c-str">"op"</span>) <span class="c-kw">break</span>;
+      <span class="c-kw">const</span> lbp = POSTFIX[op.text] ?? INFIX[op.text]?.[<span class="c-num">0</span>];
+      <span class="c-kw">if</span> (lbp === <span class="c-kw">undefined</span> || lbp &lt; minBp) <span class="c-kw">break</span>;
+      <span class="c-fn">next</span>();
+      left = <span class="c-fn">led</span>(op, left);
+    }
+    <span class="c-kw">return</span> left;
+  }
+
+  <span class="c-kw">function</span> <span class="c-fn">nud</span>(t) {
+    <span class="c-kw">if</span> (t.type === <span class="c-str">"num"</span>) <span class="c-kw">return</span> { type: <span class="c-str">"num"</span>, value: <span class="c-fn">Number</span>(t.text) };
+    <span class="c-kw">if</span> (t.type === <span class="c-str">"id"</span>) <span class="c-kw">return</span> { type: <span class="c-str">"id"</span>, name: t.text };
+    <span class="c-kw">if</span> (t.type === <span class="c-str">"op"</span> &amp;&amp; t.text === <span class="c-str">"("</span>) {
+      <span class="c-kw">const</span> inner = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+      <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+      <span class="c-kw">return</span> inner;
+    }
+    <span class="c-kw">if</span> (t.type === <span class="c-str">"op"</span> &amp;&amp; t.text <span class="c-kw">in</span> PREFIX) {
+      <span class="c-kw">const</span> arg = <span class="c-fn">parseExpr</span>(PREFIX[t.text]);
+      <span class="c-kw">return</span> { type: <span class="c-str">"unary"</span>, op: t.text, arg };
+    }
+    <span class="c-kw">return</span> <span class="c-fn">fail</span>(<span class="c-str">`esperava um operando e encontrei "${shown(t)}"`</span>, t);
+  }
+
+  <span class="c-kw">function</span> <span class="c-fn">led</span>(op, left) {
+    <span class="c-kw">switch</span> (op.text) {
+      <span class="c-kw">case</span> <span class="c-str">"!"</span>:
+        <span class="c-kw">return</span> { type: <span class="c-str">"postfix"</span>, op: <span class="c-str">"!"</span>, arg: left };
+      <span class="c-kw">case</span> <span class="c-str">"("</span>: {
+        <span class="c-kw">const</span> args = [];
+        <span class="c-kw">if</span> (!<span class="c-fn">at</span>(<span class="c-str">")"</span>)) {
+          <span class="c-kw">do</span> args.<span class="c-fn">push</span>(<span class="c-fn">parseExpr</span>(<span class="c-num">0</span>));
+          <span class="c-kw">while</span> (<span class="c-fn">at</span>(<span class="c-str">","</span>) &amp;&amp; <span class="c-fn">next</span>());
+        }
+        <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+        <span class="c-kw">return</span> { type: <span class="c-str">"call"</span>, callee: left, args };
+      }
+      <span class="c-kw">case</span> <span class="c-str">"["</span>: {
+        <span class="c-kw">const</span> index = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+        <span class="c-fn">expect</span>(<span class="c-str">"]"</span>);
+        <span class="c-kw">return</span> { type: <span class="c-str">"index"</span>, object: left, index };
+      }
+      <span class="c-kw">case</span> <span class="c-str">"."</span>: {
+        <span class="c-kw">const</span> name = <span class="c-fn">next</span>();
+        <span class="c-kw">if</span> (name.type !== <span class="c-str">"id"</span>) {
+          <span class="c-fn">fail</span>(<span class="c-str">`depois de "." esperava um nome`</span>, name);
+        }
+        <span class="c-kw">return</span> { type: <span class="c-str">"member"</span>, object: left, name: name.text };
+      }
+      <span class="c-kw">case</span> <span class="c-str">"?"</span>: {
+        <span class="c-kw">const</span> then = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+        <span class="c-fn">expect</span>(<span class="c-str">":"</span>);
+        <span class="c-kw">const</span> otherwise = <span class="c-fn">parseExpr</span>(INFIX[<span class="c-str">"?"</span>][<span class="c-num">1</span>]);
+        <span class="c-kw">return</span> { type: <span class="c-str">"cond"</span>, test: left, then, <span class="c-kw">else</span>: otherwise };
+      }
+      <span class="c-kw">case</span> <span class="c-str">"="</span>: {
+        <span class="c-kw">if</span> (![<span class="c-str">"id"</span>, <span class="c-str">"member"</span>, <span class="c-str">"index"</span>].<span class="c-fn">includes</span>(left.type)) {
+          <span class="c-fn">fail</span>(<span class="c-str">`o lado esquerdo de "=" não recebe atribuição`</span>, op);
+        }
+        <span class="c-kw">const</span> value = <span class="c-fn">parseExpr</span>(INFIX[<span class="c-str">"="</span>][<span class="c-num">1</span>]);
+        <span class="c-kw">return</span> { type: <span class="c-str">"assign"</span>, target: left, value };
+      }
+      <span class="c-kw">default</span>: {
+        <span class="c-kw">const</span> right = <span class="c-fn">parseExpr</span>(INFIX[op.text][<span class="c-num">1</span>]);
+        <span class="c-kw">const</span> after = <span class="c-fn">peek</span>().text;
+        <span class="c-kw">if</span> (COMPARE.<span class="c-fn">has</span>(op.text) &amp;&amp; COMPARE.<span class="c-fn">has</span>(after)) {
+          <span class="c-fn">fail</span>(<span class="c-str">`"${op.text}" e "${after}" não encadeiam; use parênteses`</span>);
+        }
+        <span class="c-kw">return</span> { type: <span class="c-str">"binary"</span>, op: op.text, left, right };
+      }
+    }
+  }
+
+  <span class="c-kw">const</span> ast = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>);
+  <span class="c-kw">if</span> (<span class="c-fn">peek</span>().type !== <span class="c-str">"eof"</span>) {
+    <span class="c-fn">fail</span>(<span class="c-str">`sobrou "${peek().text}" depois da expressão`</span>);
+  }
+  <span class="c-kw">return</span> ast;
+}</code></pre>
+      <p>Algumas entradas e o que ela devolve, com os parênteses mostrando a árvore:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Entrada</th><th>Resultado</th></tr>
+          </thead>
+          <tbody>
+            <tr><th><code>-x!</code></th><td><code>-(x!)</code></td></tr>
+            <tr><th><code>-f(x)</code></th><td><code>-(f(x))</code></td></tr>
+            <tr><th><code>a.b[0](x).c</code></th><td><code>(((a.b)[0])(x)).c</code></td></tr>
+            <tr><th><code>a = b = 1 + 2</code></th><td><code>a = (b = (1 + 2))</code></td></tr>
+            <tr><th><code>a ? b : c ? d : e</code></th><td><code>a ? b : (c ? d : e)</code></td></tr>
+            <tr><th><code>a ? b = 1 : c</code></th><td><code>a ? (b = 1) : c</code></td></tr>
+            <tr><th><code>1 = 2</code></th><td>erro: o lado esquerdo de "=" não recebe atribuição (posição 2)</td></tr>
+            <tr><th><code>a &lt; b &lt; c</code></th><td>erro: "&lt;" e "&lt;" não encadeiam; use parênteses (posição 6)</td></tr>
+            <tr><th><code>(1 + 2</code></th><td>erro: esperava ")" e encontrei "fim" (posição 6)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Erros e recuperação</h3>
+      <p>Num parser de Pratt, um erro de sintaxe nasce num de três lugares, e cada um tem a sua mensagem natural:</p>
+      <ul>
+        <li><strong>Um nud que não existe.</strong> O token não abre expressão nenhuma, como o <code>*</code> em <code>1 + * 2</code>. Mensagem: esperava um operando.</li>
+        <li><strong>Um <code>expect</code> que falha.</strong> Faltou um fechamento, como em <code>(1 + 2</code> ou <code>a ? b</code>. Mensagem: esperava <code>)</code>, ou esperava <code>:</code>.</li>
+        <li><strong>Uma sobra no fim.</strong> A expressão terminou e a entrada não, como em <code>1 2</code>. Mensagem: sobrou um token.</li>
+      </ul>
+      <h4>Posições</h4>
+      <p>Guarde a posição de cada token desde o lexer e um intervalo de início e fim em cada nó. No led de um binário, o intervalo vai do início de <code>left</code> ao fim de <code>right</code>. Com isso a mensagem aponta a coluna exata, e ferramentas posteriores, como um linter ou um formatador, conseguem ligar cada nó ao seu texto.</p>
+      <h4>Continuar depois do erro</h4>
+      <ul>
+        <li><strong>Modo pânico.</strong> Ao falhar, descarte tokens até um ponto de sincronia (<code>;</code>, <code>)</code>, <code>}</code>) e recomece dali. É simples e reporta vários erros por execução.</li>
+        <li><strong>Nó de erro.</strong> O nud devolve um nó <code>{ type: "error" }</code> em vez de lançar exceção, e o parser segue montando a árvore em volta. É o que editores fazem, porque o código está quebrado na maior parte do tempo em que alguém digita. Garanta que cada volta do laço consome ao menos um token, ou um erro vira laço infinito.</li>
+      </ul>
+      <h4>Profundidade</h4>
+      <p>Entradas como <code>((((((…</code> ou <code>- - - - …</code> crescem a pilha em uma chamada por token. Um contador de profundidade com limite troca o estouro da pilha por um erro legível.</p>
+
+      <h3>Armadilhas</h3>
+      <h4>Menos unário contra potência</h4>
+      <p>Se o rbp do prefixo passar do lbp do <code>^</code>, <code>-2 ^ 2</code> vira <code>(-2) ^ 2</code>, que dá 4. A convenção da matemática dá −4, e para isso o prefixo fica abaixo da potência e acima da multiplicação, como os 25 da tabela. O JavaScript resolveu de outro jeito: <code>-2 ** 2</code> é erro de sintaxe.</p>
+      <h4>Empate entre rbp e lbp</h4>
+      <p>Se os dois lados de um operador tiverem o mesmo número, a associatividade passa a depender de o teste ser <code>&lt;</code> ou <code>&lt;=</code>, e um caractere errado inverte todas as subtrações. Com números diferentes nos dois lados, o empate nunca acontece.</p>
+      <h4>Tokens de fechamento com força</h4>
+      <p><code>)</code>, <code>]</code>, <code>,</code>, <code>:</code> e o fim da entrada param o laço justamente por não terem led. Se a vírgula virar operador, como em C, os argumentos de uma chamada passam a precisar de um <code>parseExpr</code> com mínimo acima da vírgula.</p>
+      <h4>O ramo do meio do ternário com rbp</h4>
+      <p>Ler o ramo do meio com o rbp do <code>?</code> recusaria <code>a ? b = 1 : c</code> sem motivo, porque o <code>=</code> puxa com 2, menos que 3. O meio é delimitado por <code>?</code> e <code>:</code>, então começa de 0.</p>
+      <h4>Pós-fixos fracos demais</h4>
+      <p>Chamada, índice e membro abaixo dos prefixos fazem <code>-f(x)</code> virar <code>(-f)(x)</code> e <code>!a.b</code> virar <code>(!a).b</code>. Eles ficam no topo da tabela.</p>
+      <h4>O lexer decide antes do parser</h4>
+      <p>Com o maior casamento, <code>3!==6</code> vira <code>3</code>, <code>!=</code>, <code>=</code>, <code>6</code>, e não um fatorial seguido de igualdade; a implementação acima responde que esperava um operando e encontrou <code>=</code>. O mesmo acontece com <code>a--b</code> e com o <code>&gt;&gt;</code> que fecha dois genéricos. Nenhuma tabela de forças conserta um token cortado errado.</p>
+      <h4>Quebra de linha antes de um led</h4>
+      <p>Em linguagens sem ponto e vírgula obrigatório, um <code>a</code> seguido de <code>(b)</code> na linha de baixo é uma chamada ou são dois comandos? O laço não sabe. A saída comum é o lexer marcar os tokens que vêm depois de uma quebra de linha e os leds de <code>(</code> e <code>[</code> recusarem esses tokens, ou o lexer inserir os terminadores, como faz o Go.</p>
+      <h4>Mesma abertura, duas leituras</h4>
+      <p><code>(a, b)</code> e <code>(a, b) =&gt; a + b</code> começam iguais, e <code>f&lt;T&gt;(x)</code> começa igual a uma comparação. Pratt decide olhando um token, e aqui um token não basta. As saídas conhecidas: guardar a posição e tentar as duas leituras, ou parsear como expressão e reinterpretar o nó quando o <code>=&gt;</code> aparecer.</p>
+      <h4>Comandos na tabela</h4>
+      <p>Crockford estende a técnica com um terceiro papel, o <code>std</code> (<em>statement denotation</em>), para tratar <code>if</code> e <code>while</code> pela mesma tabela. Na prática fica mais claro deixar os comandos com a descida recursiva comum e chamar <code>parseExpr(0)</code> onde a gramática pede uma expressão.</p>
+
+      <h3>Experimentos</h3>
+      <p>Preveja o resultado antes de rodar; as respostas estão logo abaixo.</p>
+      <ol>
+        <li>Em "Siga o laço", rode <code>1 + 2 * 3 - 4</code>. Em que passos o <code>-</code> é recusado, e por qual chamada ele é aceito?</li>
+        <li>No laboratório, dê ao <code>+</code> um nível maior que o do <code>*</code>. Qual é a árvore de <code>1 + 2 * 3</code>?</li>
+        <li>Ainda no laboratório, faça o <code>-</code> associar à direita. Quanto vale <code>1 - 2 - 3</code>?</li>
+        <li>Sem rodar nada: se o rbp do prefixo subisse de 25 para 35, quanto valeria <code>-2 ^ 2</code>?</li>
+        <li>E se o lbp da chamada caísse de 40 para 15, como ficaria <code>-f(x)</code>?</li>
+      </ol>
+      <p class="muted">Respostas: 1) recusado pelas chamadas de mínimo 21 e 11, aceito pela de mínimo 0. 2) <code>(1 + 2) * 3</code>. 3) <code>1 - (2 - 3)</code>, que vale 2. 4) <code>(-2) ^ 2</code>, que vale 4. 5) <code>(-f)(x)</code>: o prefixo, com 25, não deixa a chamada, com 15, ficar com o <code>f</code>.</p>
+
+      <h3>Sete formas de escrever o mesmo parser</h3>
+      <p>Pratt é uma de várias respostas para a mesma pergunta: em <code>a op b op c</code>, quem fica com o <code>b</code>? Abaixo, o mesmo parser escrito de sete jeitos, dos que não têm nud nem led até o que faz de cada token um objeto com os dois. A linguagem é pequena de propósito: <code>+ - * /</code> à esquerda, <code>^</code> à direita, menos unário entre <code>*</code> e <code>^</code>, e parênteses. As sete formas passam pelos mesmos testes e devolvem as mesmas árvores:</p>
+<pre><code>-2 ^ 2          →  (- (^ 2 2))
+2 ^ 3 ^ 2       →  (^ 2 (^ 3 2))
+8 - 3 - 2       →  (- (- 8 3) 2)
+2 * -3 ^ 2      →  (* 2 (- (^ 3 2)))
+(1 + 2) * 3     →  (* (+ 1 2) 3)</code></pre>
+      <p>Os trechos usam os mesmos ajudantes: <code>peek()</code> devolve o texto do próximo token sem consumi-lo, <code>next()</code> consome e devolve, <code>at(x)</code> pergunta se o próximo é <code>x</code>, <code>expect(x)</code> exige <code>x</code>, <code>isNum(t)</code> diz se o token é um número, e <code>bin</code> e <code>un</code> montam os nós.</p>
+      <h4>A. Escada de níveis: sem nud, sem led, sem tabela</h4>
+<pre><code><span class="c-com">// expr  → term  (("+" | "-") term)*</span>
+<span class="c-com">// term  → unary (("*" | "/") unary)*</span>
+<span class="c-com">// unary → "-" unary | power</span>
+<span class="c-com">// power → atom ("^" unary)?</span>
+<span class="c-com">// atom  → NUM | "(" expr ")"</span>
+<span class="c-kw">function</span> <span class="c-fn">expr</span>() {
+  <span class="c-kw">let</span> left = <span class="c-fn">term</span>();
+  <span class="c-kw">while</span> (<span class="c-fn">at</span>(<span class="c-str">"+"</span>) || <span class="c-fn">at</span>(<span class="c-str">"-"</span>)) left = <span class="c-fn">bin</span>(<span class="c-fn">next</span>(), left, <span class="c-fn">term</span>());
+  <span class="c-kw">return</span> left;
+}
+<span class="c-kw">function</span> <span class="c-fn">term</span>() {
+  <span class="c-kw">let</span> left = <span class="c-fn">unary</span>();
+  <span class="c-kw">while</span> (<span class="c-fn">at</span>(<span class="c-str">"*"</span>) || <span class="c-fn">at</span>(<span class="c-str">"/"</span>)) left = <span class="c-fn">bin</span>(<span class="c-fn">next</span>(), left, <span class="c-fn">unary</span>());
+  <span class="c-kw">return</span> left;
+}
+<span class="c-kw">function</span> <span class="c-fn">unary</span>() {
+  <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">"-"</span>)) { <span class="c-fn">next</span>(); <span class="c-kw">return</span> <span class="c-fn">un</span>(<span class="c-str">"-"</span>, <span class="c-fn">unary</span>()); }
+  <span class="c-kw">return</span> <span class="c-fn">power</span>();
+}
+<span class="c-kw">function</span> <span class="c-fn">power</span>() {
+  <span class="c-kw">const</span> base = <span class="c-fn">atom</span>();
+  <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">"^"</span>)) { <span class="c-fn">next</span>(); <span class="c-kw">return</span> <span class="c-fn">bin</span>(<span class="c-str">"^"</span>, base, <span class="c-fn">unary</span>()); }
+  <span class="c-kw">return</span> base;
+}
+<span class="c-kw">function</span> <span class="c-fn">atom</span>() {
+  <span class="c-kw">if</span> (!<span class="c-fn">at</span>(<span class="c-str">"("</span>)) <span class="c-kw">return</span> <span class="c-fn">Number</span>(<span class="c-fn">next</span>());
+  <span class="c-fn">next</span>();
+  <span class="c-kw">const</span> inner = <span class="c-fn">expr</span>();
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> inner;
+}</code></pre>
+      <p>Uma função por nível. A precedência está na ordem das chamadas (<code>expr</code> chama <code>term</code>, que chama <code>unary</code>), e o formato de cada regra codifica a associatividade: laço para a esquerda, recursão para a direita. Para pôr o menos unário abaixo da potência, <code>unary</code> e <code>power</code> precisam chamar uma à outra.</p>
+      <h4>B. Precedence climbing: uma tabela só para binários</h4>
+<pre><code><span class="c-kw">const</span> PREC = { <span class="c-str">"+"</span>: <span class="c-num">1</span>, <span class="c-str">"-"</span>: <span class="c-num">1</span>, <span class="c-str">"*"</span>: <span class="c-num">2</span>, <span class="c-str">"/"</span>: <span class="c-num">2</span>, <span class="c-str">"^"</span>: <span class="c-num">4</span> };
+<span class="c-kw">const</span> RIGHT = <span class="c-kw">new</span> <span class="c-fn">Set</span>([<span class="c-str">"^"</span>]);
+<span class="c-kw">const</span> UNARY = <span class="c-num">3</span>;                       <span class="c-com">// entre * e ^</span>
+
+<span class="c-kw">function</span> <span class="c-fn">climb</span>(minPrec) {
+  <span class="c-kw">let</span> left = <span class="c-fn">primary</span>();
+  <span class="c-kw">while</span> (PREC[<span class="c-fn">peek</span>()] &gt;= minPrec) {
+    <span class="c-kw">const</span> op = <span class="c-fn">next</span>();
+    <span class="c-kw">const</span> nextMin = RIGHT.<span class="c-fn">has</span>(op) ? PREC[op] : PREC[op] + <span class="c-num">1</span>;
+    left = <span class="c-fn">bin</span>(op, left, <span class="c-fn">climb</span>(nextMin));
+  }
+  <span class="c-kw">return</span> left;
+}
+<span class="c-kw">function</span> <span class="c-fn">primary</span>() {
+  <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">"-"</span>)) { <span class="c-fn">next</span>(); <span class="c-kw">return</span> <span class="c-fn">un</span>(<span class="c-str">"-"</span>, <span class="c-fn">climb</span>(UNARY)); }
+  <span class="c-kw">if</span> (!<span class="c-fn">at</span>(<span class="c-str">"("</span>)) <span class="c-kw">return</span> <span class="c-fn">Number</span>(<span class="c-fn">next</span>());
+  <span class="c-fn">next</span>();
+  <span class="c-kw">const</span> inner = <span class="c-fn">climb</span>(<span class="c-num">1</span>);
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> inner;
+}</code></pre>
+      <p>A escada vira uma função só, parametrizada por <code>minPrec</code>. A associatividade é um conjunto à parte, aplicado com o <code>+ 1</code>. O prefixo fica fora da tabela, como caso especial em <code>primary</code>, com a sua constante. Theodore Norvell mostrou, em 2016, que é o algoritmo de Pratt restrito a operadores binários: tire de um parser de Pratt tudo o que não é binário infixo, e sobra isto.</p>
+      <h4>C. Pratt com pares, ao estilo do matklad: nud e led implícitos</h4>
+<pre><code><span class="c-kw">function</span> <span class="c-fn">prefixBp</span>(op) {
+  <span class="c-kw">if</span> (op === <span class="c-str">"-"</span>) <span class="c-kw">return</span> <span class="c-num">25</span>;
+  <span class="c-fn">fail</span>(<span class="c-str">`"${op}" não abre uma expressão`</span>);
+}
+<span class="c-kw">function</span> <span class="c-fn">infixBp</span>(op) {
+  <span class="c-kw">const</span> table = { <span class="c-str">"+"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>], <span class="c-str">"-"</span>: [<span class="c-num">10</span>, <span class="c-num">11</span>], <span class="c-str">"*"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>],
+                  <span class="c-str">"/"</span>: [<span class="c-num">20</span>, <span class="c-num">21</span>], <span class="c-str">"^"</span>: [<span class="c-num">31</span>, <span class="c-num">30</span>] };
+  <span class="c-kw">return</span> table[op];
+}
+
+<span class="c-kw">function</span> <span class="c-fn">exprBp</span>(minBp) {
+  <span class="c-kw">let</span> lhs;
+  <span class="c-kw">const</span> t = <span class="c-fn">next</span>();
+  <span class="c-kw">if</span> (<span class="c-fn">isNum</span>(t)) lhs = <span class="c-fn">Number</span>(t);         <span class="c-com">// ramo do nud: número</span>
+  <span class="c-kw">else</span> <span class="c-kw">if</span> (t === <span class="c-str">"("</span>) {                  <span class="c-com">// ramo do nud: grupo</span>
+    lhs = <span class="c-fn">exprBp</span>(<span class="c-num">0</span>);
+    <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  } <span class="c-kw">else</span> lhs = <span class="c-fn">un</span>(t, <span class="c-fn">exprBp</span>(<span class="c-fn">prefixBp</span>(t)));  <span class="c-com">// ramo do nud: prefixo</span>
+
+  <span class="c-kw">for</span> (;;) {                             <span class="c-com">// o corpo do laço é o led</span>
+    <span class="c-kw">const</span> bp = <span class="c-fn">infixBp</span>(<span class="c-fn">peek</span>());
+    <span class="c-kw">if</span> (!bp) <span class="c-kw">break</span>;
+    <span class="c-kw">const</span> [l, r] = bp;
+    <span class="c-kw">if</span> (l &lt; minBp) <span class="c-kw">break</span>;
+    <span class="c-kw">const</span> op = <span class="c-fn">next</span>();
+    lhs = <span class="c-fn">bin</span>(op, lhs, <span class="c-fn">exprBp</span>(r));
+  }
+  <span class="c-kw">return</span> lhs;
+}</code></pre>
+      <p>Os nomes nud e led não aparecem, mas as peças estão lá: os ramos antes do laço são o nud, e o corpo do laço é o led. As forças saem de funções, e o par <code>(l, r)</code> carrega a associatividade. É o formato do artigo de 2020 de Alex Kladov, o matklad, escrito em Rust com um <code>match</code> no lugar dos <code>if</code>.</p>
+      <h4>D. nud e led em tabelas: o laço não conhece operador nenhum</h4>
+<pre><code><span class="c-kw">const</span> NUD = {};   <span class="c-com">// token → função que abre a expressão</span>
+<span class="c-kw">const</span> LED = {};   <span class="c-com">// token → { lbp, função que a continua }</span>
+
+<span class="c-kw">const</span> prefix = (op, rbp) =&gt; {
+  NUD[op] = () =&gt; <span class="c-fn">un</span>(op, <span class="c-fn">parseExpr</span>(rbp));
+};
+<span class="c-kw">const</span> infix = (op, lbp, rbp) =&gt; {
+  LED[op] = { lbp, parse: (left) =&gt; <span class="c-fn">bin</span>(op, left, <span class="c-fn">parseExpr</span>(rbp)) };
+};
+
+<span class="c-fn">infix</span>(<span class="c-str">"+"</span>, <span class="c-num">10</span>, <span class="c-num">11</span>); <span class="c-fn">infix</span>(<span class="c-str">"-"</span>, <span class="c-num">10</span>, <span class="c-num">11</span>);
+<span class="c-fn">infix</span>(<span class="c-str">"*"</span>, <span class="c-num">20</span>, <span class="c-num">21</span>); <span class="c-fn">infix</span>(<span class="c-str">"/"</span>, <span class="c-num">20</span>, <span class="c-num">21</span>);
+<span class="c-fn">infix</span>(<span class="c-str">"^"</span>, <span class="c-num">31</span>, <span class="c-num">30</span>);
+<span class="c-fn">prefix</span>(<span class="c-str">"-"</span>, <span class="c-num">25</span>);
+NUD[<span class="c-str">"("</span>] = () =&gt; { <span class="c-kw">const</span> e = <span class="c-fn">parseExpr</span>(<span class="c-num">0</span>); <span class="c-fn">expect</span>(<span class="c-str">")"</span>); <span class="c-kw">return</span> e; };
+NUD.num = (t) =&gt; <span class="c-fn">Number</span>(t);
+
+<span class="c-kw">function</span> <span class="c-fn">parseExpr</span>(minBp) {
+  <span class="c-kw">const</span> t = <span class="c-fn">next</span>();
+  <span class="c-kw">const</span> nud = NUD[<span class="c-fn">isNum</span>(t) ? <span class="c-str">"num"</span> : t];
+  <span class="c-kw">if</span> (!nud) <span class="c-fn">fail</span>(<span class="c-str">`"${t}" não abre uma expressão`</span>);
+  <span class="c-kw">let</span> left = <span class="c-fn">nud</span>(t);
+  <span class="c-kw">for</span> (;;) {
+    <span class="c-kw">const</span> led = LED[<span class="c-fn">peek</span>()];
+    <span class="c-kw">if</span> (!led || led.lbp &lt; minBp) <span class="c-kw">break</span>;
+    <span class="c-fn">next</span>();
+    left = led.<span class="c-fn">parse</span>(left);
+  }
+  <span class="c-kw">return</span> left;
+}</code></pre>
+      <p>Cada token se registra com uma função de abrir, uma de continuar, ou as duas. O laço só consulta os dicionários, e acrescentar um operador é chamar <code>infix</code> ou <code>prefix</code>, sem tocar em <code>parseExpr</code>. Como os registros são dados, dá para criar operadores durante a execução, o que serve a linguagens em que o programa declara os seus.</p>
+      <h4>E. Crockford: cada token é um objeto com nud e led</h4>
+<pre><code><span class="c-kw">const</span> symbols = {};
+<span class="c-kw">const</span> symbol = (id, bp = <span class="c-num">0</span>) =&gt; (symbols[id] ??= { id, lbp: bp });
+
+<span class="c-kw">const</span> infix = (id, bp) =&gt; {
+  <span class="c-fn">symbol</span>(id, bp).led = (left) =&gt; <span class="c-fn">bin</span>(id, left, <span class="c-fn">expression</span>(bp));
+};
+<span class="c-kw">const</span> infixr = (id, bp) =&gt; {          <span class="c-com">// bp - 1: associa à direita</span>
+  <span class="c-fn">symbol</span>(id, bp).led = (left) =&gt; <span class="c-fn">bin</span>(id, left, <span class="c-fn">expression</span>(bp - <span class="c-num">1</span>));
+};
+<span class="c-kw">const</span> prefix = (id, bp) =&gt; {
+  <span class="c-fn">symbol</span>(id).nud = () =&gt; <span class="c-fn">un</span>(id, <span class="c-fn">expression</span>(bp));
+};
+
+<span class="c-fn">infix</span>(<span class="c-str">"+"</span>, <span class="c-num">10</span>); <span class="c-fn">infix</span>(<span class="c-str">"-"</span>, <span class="c-num">10</span>);
+<span class="c-fn">infix</span>(<span class="c-str">"*"</span>, <span class="c-num">20</span>); <span class="c-fn">infix</span>(<span class="c-str">"/"</span>, <span class="c-num">20</span>);
+<span class="c-fn">infixr</span>(<span class="c-str">"^"</span>, <span class="c-num">30</span>);
+<span class="c-fn">prefix</span>(<span class="c-str">"-"</span>, <span class="c-num">25</span>);         <span class="c-com">// o mesmo símbolo "-" ganha nud e led</span>
+<span class="c-fn">symbol</span>(<span class="c-str">"("</span>).nud = () =&gt; {
+  <span class="c-kw">const</span> inner = <span class="c-fn">expression</span>(<span class="c-num">0</span>);
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> inner;
+};
+<span class="c-fn">symbol</span>(<span class="c-str">"(num)"</span>).nud = <span class="c-kw">function</span> () { <span class="c-kw">return</span> <span class="c-fn">Number</span>(this.value); };
+
+<span class="c-com">// cada token lido vira um objeto que herda do seu símbolo</span>
+<span class="c-kw">function</span> <span class="c-fn">advance</span>() {
+  <span class="c-kw">const</span> t = <span class="c-fn">next</span>();
+  <span class="c-kw">const</span> s = symbols[<span class="c-fn">isNum</span>(t) ? <span class="c-str">"(num)"</span> : t];
+  <span class="c-kw">if</span> (!s) <span class="c-fn">fail</span>(<span class="c-str">`"${t}" não é um símbolo conhecido`</span>);
+  <span class="c-kw">return</span> Object.<span class="c-fn">assign</span>(Object.<span class="c-fn">create</span>(s), { value: t });
+}
+<span class="c-kw">const</span> lbpOf = (t) =&gt; symbols[t]?.lbp ?? <span class="c-num">0</span>;
+
+<span class="c-kw">function</span> <span class="c-fn">expression</span>(rbp) {
+  <span class="c-kw">let</span> t = <span class="c-fn">advance</span>();
+  <span class="c-kw">let</span> left = t.<span class="c-fn">nud</span>();
+  <span class="c-kw">while</span> (rbp &lt; <span class="c-fn">lbpOf</span>(<span class="c-fn">peek</span>())) {
+    t = <span class="c-fn">advance</span>();
+    left = t.<span class="c-fn">led</span>(left);
+  }
+  <span class="c-kw">return</span> left;
+}</code></pre>
+      <p>Douglas Crockford escreveu Pratt em JavaScript em 2007, e é essa a base do JSLint. Cada símbolo é um objeto com <code>lbp</code> e com os métodos <code>nud</code> e <code>led</code>, e cada token lido herda do seu símbolo, então o despacho é o próprio JavaScript chamando o método do objeto. O mesmo símbolo <code>-</code> ganha os dois métodos. Há um número só por operador, e associar à direita é chamar <code>expression(bp - 1)</code>.</p>
+      <h4>F. A tabela de regras do clox: um nível por operador</h4>
+<pre><code><span class="c-kw">const</span> P = { NONE: <span class="c-num">0</span>, TERM: <span class="c-num">1</span>, FACTOR: <span class="c-num">2</span>, UNARY: <span class="c-num">3</span>, POWER: <span class="c-num">4</span> };
+
+<span class="c-kw">const</span> rules = {
+  <span class="c-str">"("</span>: { prefix: grouping, infix: <span class="c-kw">null</span>,        prec: P.NONE },
+  <span class="c-str">"-"</span>: { prefix: unary,    infix: binary,      prec: P.TERM },
+  <span class="c-str">"+"</span>: { prefix: <span class="c-kw">null</span>,     infix: binary,      prec: P.TERM },
+  <span class="c-str">"*"</span>: { prefix: <span class="c-kw">null</span>,     infix: binary,      prec: P.FACTOR },
+  <span class="c-str">"/"</span>: { prefix: <span class="c-kw">null</span>,     infix: binary,      prec: P.FACTOR },
+  <span class="c-str">"^"</span>: { prefix: <span class="c-kw">null</span>,     infix: binaryRight, prec: P.POWER },
+  num: { prefix: number,   infix: <span class="c-kw">null</span>,        prec: P.NONE },
+};
+<span class="c-kw">const</span> rule = (t) =&gt; rules[<span class="c-fn">isNum</span>(t) ? <span class="c-str">"num"</span> : t] ?? { prec: P.NONE };
+
+<span class="c-kw">function</span> <span class="c-fn">parsePrecedence</span>(prec) {
+  <span class="c-kw">const</span> t = <span class="c-fn">next</span>();
+  <span class="c-kw">const</span> prefixFn = <span class="c-fn">rule</span>(t).prefix;
+  <span class="c-kw">if</span> (!prefixFn) <span class="c-fn">fail</span>(<span class="c-str">`esperava uma expressão e encontrei "${t}"`</span>);
+  <span class="c-kw">let</span> left = <span class="c-fn">prefixFn</span>(t);
+  <span class="c-kw">while</span> (prec &lt;= <span class="c-fn">rule</span>(<span class="c-fn">peek</span>()).prec) {
+    <span class="c-kw">const</span> op = <span class="c-fn">next</span>();
+    left = <span class="c-fn">rule</span>(op).<span class="c-fn">infix</span>(op, left);
+  }
+  <span class="c-kw">return</span> left;
+}
+
+<span class="c-kw">function</span> <span class="c-fn">binary</span>(op, left) {            <span class="c-com">// + 1: associa à esquerda</span>
+  <span class="c-kw">return</span> <span class="c-fn">bin</span>(op, left, <span class="c-fn">parsePrecedence</span>(<span class="c-fn">rule</span>(op).prec + <span class="c-num">1</span>));
+}
+<span class="c-kw">function</span> <span class="c-fn">binaryRight</span>(op, left) {
+  <span class="c-kw">return</span> <span class="c-fn">bin</span>(op, left, <span class="c-fn">parsePrecedence</span>(<span class="c-fn">rule</span>(op).prec));
+}
+<span class="c-kw">function</span> <span class="c-fn">unary</span>(op) { <span class="c-kw">return</span> <span class="c-fn">un</span>(op, <span class="c-fn">parsePrecedence</span>(P.UNARY)); }
+<span class="c-kw">function</span> <span class="c-fn">number</span>(t) { <span class="c-kw">return</span> <span class="c-fn">Number</span>(t); }
+<span class="c-kw">function</span> <span class="c-fn">grouping</span>() {
+  <span class="c-kw">const</span> inner = <span class="c-fn">parsePrecedence</span>(P.TERM);
+  <span class="c-fn">expect</span>(<span class="c-str">")"</span>);
+  <span class="c-kw">return</span> inner;
+}</code></pre>
+      <p>No Crafting Interpreters, Robert Nystrom monta uma tabela com uma linha por token: a função de prefixo, a de infixo e o nível de precedência. É a ideia dos <em>parselets</em> do artigo dele de 2011, em C e sem objetos. A associatividade sai do <code>+ 1</code>: <code>binary</code> sobe um nível antes de descer, o que associa à esquerda, e <code>binaryRight</code> não sobe. O clox não precisa de <code>binaryRight</code>, porque não tem potência; ele está aqui para a linguagem dos testes.</p>
+      <h4>G. Shunting-yard: sem recursão</h4>
+<pre><code><span class="c-kw">const</span> P = { <span class="c-str">"+"</span>: <span class="c-num">1</span>, <span class="c-str">"-"</span>: <span class="c-num">1</span>, <span class="c-str">"*"</span>: <span class="c-num">2</span>, <span class="c-str">"/"</span>: <span class="c-num">2</span>, neg: <span class="c-num">3</span>, <span class="c-str">"^"</span>: <span class="c-num">4</span> };
+
+<span class="c-kw">function</span> <span class="c-fn">shuntingYard</span>() {
+  <span class="c-kw">const</span> out = [];   <span class="c-com">// operandos prontos</span>
+  <span class="c-kw">const</span> ops = [];   <span class="c-com">// operadores esperando o lado direito</span>
+  <span class="c-kw">const</span> reduce = () =&gt; {
+    <span class="c-kw">const</span> op = ops.<span class="c-fn">pop</span>();
+    <span class="c-kw">if</span> (op === <span class="c-str">"neg"</span>) <span class="c-kw">return</span> out.<span class="c-fn">push</span>(<span class="c-fn">un</span>(<span class="c-str">"-"</span>, out.<span class="c-fn">pop</span>()));
+    <span class="c-kw">const</span> right = out.<span class="c-fn">pop</span>(), left = out.<span class="c-fn">pop</span>();
+    out.<span class="c-fn">push</span>(<span class="c-fn">bin</span>(op, left, right));
+  };
+  <span class="c-kw">let</span> wantsOperand = <span class="c-kw">true</span>;   <span class="c-com">// separa "-" unário do binário</span>
+  <span class="c-kw">for</span> (;;) {
+    <span class="c-kw">if</span> (wantsOperand) {
+      <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">"-"</span>)) { <span class="c-fn">next</span>(); ops.<span class="c-fn">push</span>(<span class="c-str">"neg"</span>); <span class="c-kw">continue</span>; }
+      <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">"("</span>)) { <span class="c-fn">next</span>(); ops.<span class="c-fn">push</span>(<span class="c-str">"("</span>); <span class="c-kw">continue</span>; }
+      out.<span class="c-fn">push</span>(<span class="c-fn">Number</span>(<span class="c-fn">next</span>()));
+      wantsOperand = <span class="c-kw">false</span>;
+    } <span class="c-kw">else</span> <span class="c-kw">if</span> (<span class="c-fn">at</span>(<span class="c-str">")"</span>)) {
+      <span class="c-fn">next</span>();
+      <span class="c-kw">while</span> (ops.<span class="c-fn">at</span>(-<span class="c-num">1</span>) !== <span class="c-str">"("</span>) <span class="c-fn">reduce</span>();
+      ops.<span class="c-fn">pop</span>();
+    } <span class="c-kw">else</span> <span class="c-kw">if</span> (<span class="c-fn">peek</span>() <span class="c-kw">in</span> P) {
+      <span class="c-kw">const</span> op = <span class="c-fn">next</span>();
+      <span class="c-kw">for</span> (<span class="c-kw">let</span> top = ops.<span class="c-fn">at</span>(-<span class="c-num">1</span>); top <span class="c-kw">in</span> P; top = ops.<span class="c-fn">at</span>(-<span class="c-num">1</span>)) {
+        <span class="c-kw">const</span> wins = P[top] &gt; P[op] || (P[top] === P[op] &amp;&amp; op !== <span class="c-str">"^"</span>);
+        <span class="c-kw">if</span> (!wins) <span class="c-kw">break</span>;
+        <span class="c-fn">reduce</span>();
+      }
+      ops.<span class="c-fn">push</span>(op);
+      wantsOperand = <span class="c-kw">true</span>;
+    } <span class="c-kw">else</span> <span class="c-kw">break</span>;
+  }
+  <span class="c-kw">while</span> (ops.length) <span class="c-fn">reduce</span>();
+  <span class="c-kw">return</span> out[<span class="c-num">0</span>];
+}</code></pre>
+      <p>O algoritmo do pátio de manobras, de Dijkstra, de 1961. Um laço e duas pilhas: <code>out</code> guarda os operandos prontos e <code>ops</code>, os operadores à espera do lado direito. A decisão é a comparação de sempre, feita entre o operador novo e o topo de <code>ops</code>. O preço aparece nos detalhes: uma variável de estado para separar o menos unário do binário, o marcador <code>(</code> dentro da pilha e nenhuma checagem de entrada malformada; <code>1 2 +</code> passa sem reclamação, e validar pede mais estado. No fundo é Pratt com a pilha à mostra: cada chamada viva de <code>parseExpr</code> guarda um <code>left</code> e um <code>minBp</code>, os mesmos dois itens de <code>out</code> e <code>ops</code>.</p>
+      <h4>As sete lado a lado</h4>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Forma</th><th>nud e led</th><th>Precedência mora em</th><th>Associatividade</th><th>Binário novo custa</th><th>Prefixo e pós-fixo</th><th>Pilha</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>A. Escada</th><td>não existem</td><td>ordem das funções</td><td>formato da regra</td><td>uma função e religar vizinhas</td><td>uma regra para cada</td><td>chamadas</td></tr>
+            <tr><th>B. Climbing</th><td>não existem</td><td>tabela, um número</td><td>conjunto à parte e <code>+ 1</code></td><td>uma linha</td><td>à mão, fora da tabela</td><td>chamadas</td></tr>
+            <tr><th>C. matklad</th><td>implícitos: ramo e laço</td><td>funções que devolvem pares</td><td>o par</td><td>uma linha</td><td>um ramo e uma função de força</td><td>chamadas</td></tr>
+            <tr><th>D. Tabelas</th><td>explícitos, em dicionários</td><td>registro de cada token</td><td>o par</td><td>uma chamada</td><td>uma chamada, laço intocado</td><td>chamadas</td></tr>
+            <tr><th>E. Crockford</th><td>métodos de cada símbolo</td><td><code>lbp</code> do símbolo</td><td><code>bp - 1</code> no led</td><td>uma chamada</td><td>um método no símbolo</td><td>chamadas</td></tr>
+            <tr><th>F. clox</th><td><code>prefix</code> e <code>infix</code> na regra</td><td>níveis numa enumeração</td><td><code>+ 1</code> no handler</td><td>uma linha</td><td>uma linha e um handler</td><td>chamadas</td></tr>
+            <tr><th>G. Shunting-yard</th><td>não existem; uma variável de estado</td><td>tabela, um número</td><td>regra de desempate</td><td>uma linha</td><td>estados e marcadores extras</td><td>explícita, duas</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h4>Onde cada uma aparece</h4>
+      <ul>
+        <li><strong>Escada de níveis:</strong> a gramática PEG do CPython, o jlox do Crafting Interpreters, a especificação do JavaScript (<code>AdditiveExpression</code>, <code>MultiplicativeExpression</code>) e a maioria dos tutoriais.</li>
+        <li><strong>Precedence climbing:</strong> muitos compiladores escritos à mão. Clang (<code>ParseRHSOfBinaryExpression</code>), o <code>go/parser</code> (<code>parseBinaryExpr</code>), o TypeScript (<code>parseBinaryExpressionRest</code>) e o V8.</li>
+        <li><strong>Pratt, em qualquer das formas C a F:</strong> rust-analyzer (<code>expr_bp</code>), o JSLint, o clox, a calculadora Desmos e o Prism, o parser novo do Ruby.</li>
+        <li><strong>Shunting-yard:</strong> avaliadores de fórmulas e calculadoras, e o parser de expressões binárias do GCC, que usa uma pilha explícita.</li>
+      </ul>
+      <h4>Fora desta lista</h4>
+      <ul>
+        <li><strong>Precedência de operadores de Floyd (1963).</strong> Uma matriz diz, para cada par de terminais, qual dos dois vence. Restringe a gramática e sofre com tokens de dois papéis, como o menos. Hoje tem mais valor histórico; as forças de Pratt são essa matriz comprimida em dois números por token.</li>
+        <li><strong>Gerador <a href="#lr">LR</a> com <code>%left</code> e <code>%right</code>.</strong> A gramática é escrita ambígua de propósito, e cada conflito é resolvido pela mesma comparação que Pratt faz durante a execução. É o que usam o PostgreSQL (<code>gram.y</code>, com bison) e o SQLite (com Lemon).</li>
+        <li><strong>Parse plano e reassociação depois.</strong> O parser devolve <code>a op b op c</code> como uma lista, e um segundo passo monta a árvore quando a tabela é conhecida. É necessário quando o programa declara os próprios operadores, como em Haskell (<code>infixl 6 &lt;+&gt;</code>) e em Swift.</li>
+        <li><strong><a href="#combinadores">Combinadores</a>.</strong> Os clássicos geram a escada a partir de uma tabela (<code>chainl1</code>, <code>buildExpressionParser</code>). Bibliotecas recentes trazem Pratt pronto, como o <code>pratt</code> do chumsky e o <code>PrattParser</code> do pest, ambos em Rust.</li>
+      </ul>
+      <h4>Como escolher</h4>
+      <ul>
+        <li><strong>Até uns quatro níveis e uma BNF para seguir:</strong> escada de níveis. A clareza compensa a repetição.</li>
+        <li><strong>Já existe uma descida recursiva e só faltam os binários:</strong> precedence climbing. É a menor mudança possível.</li>
+        <li><strong>Prefixos, pós-fixos, ternário, chamadas, muitos níveis, ou uma linguagem que ainda vai crescer:</strong> Pratt. Cada construção nova é uma linha de tabela e um handler.</li>
+        <li><strong>Sem recursão, entrada muito profunda, ou saída em notação pós-fixa:</strong> shunting-yard.</li>
+        <li><strong>O projeto já usa yacc, bison ou Lemon:</strong> declarações <code>%left</code> e <code>%right</code>. Não vale escrever um parser de expressões à parte.</li>
+        <li><strong>Operadores definidos pelo programa:</strong> parse plano e reassociação, com Pratt no segundo passo.</li>
+      </ul>
 
       <div class="pc">
         <div class="pro">
           <h4>Vantagens</h4>
           <ul>
             <li>Uma função no lugar de dez ou quinze níveis encadeados.</li>
-            <li>Precedência e associatividade são dados. Podem até ser definidas pelo usuário, como em Haskell e Swift.</li>
+            <li>Precedência e associatividade são dados. Podem até ser definidas pelo programa, como em Haskell e Swift.</li>
             <li>Cada operando custa poucas chamadas, em vez de atravessar a escada inteira de níveis.</li>
-            <li>Fácil de estender com prefixos, pós-fixos e operadores mistos.</li>
+            <li>Um mecanismo só para infixos, prefixos, pós-fixos e construções mistas.</li>
           </ul>
         </div>
         <div class="con">
@@ -1163,7 +1928,18 @@ footer.end { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--ru
           </ul>
         </div>
       </div>
-      <p class="uses"><b>Onde aparece</b> rust-analyzer, Prism (Ruby), a calculadora Desmos. Clang, GCC, V8 e Go usam para expressões binárias a variante conhecida como <em>precedence climbing</em>, que é a mesma ideia com outro nome.</p>
+      <p class="uses"><b>Onde aparece</b> rust-analyzer, JSLint, clox, Prism (Ruby), a calculadora Desmos. Clang, Go, TypeScript e V8 usam para expressões binárias o precedence climbing, que é Pratt restrito a binários.</p>
+
+      <h3>Leituras sobre Pratt</h3>
+      <ul class="refs">
+        <li><a href="https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html">Simple but Powerful Pratt Parsing</a><small>Alex Kladov (matklad), 2020. O par (l_bp, r_bp) usado neste capítulo, em Rust, com um parser mínimo que cresce passo a passo.</small></li>
+        <li><a href="https://journal.stuffwithstuff.com/2011/03/19/pratt-parsers-expression-parsing-made-easy/">Pratt Parsers: Expression Parsing Made Easy</a><small>Robert Nystrom, 2011. O texto que popularizou a técnica, com parselets em Java.</small></li>
+        <li><a href="https://craftinginterpreters.com/compiling-expressions.html">Crafting Interpreters: Compiling Expressions</a><small>Robert Nystrom. A tabela de regras do clox, gerando bytecode sem árvore.</small></li>
+        <li><a href="https://crockford.com/javascript/tdop/tdop.html">Top Down Operator Precedence</a><small>Douglas Crockford, 2007. Pratt em JavaScript com métodos nos tokens, levado até os comandos.</small></li>
+        <li><a href="https://www.engr.mun.ca/~theo/Misc/pratt_parsing.htm">From Precedence Climbing to Pratt Parsing</a><small>Theodore Norvell, 2016. Transforma um algoritmo no outro.</small></li>
+        <li><a href="https://www.oilshell.org/blog/2017/03/31.html">Pratt Parsing Index and Updates</a><small>Andy Chu, 2017. Índice comentado de artigos, com a discussão sobre Pratt, precedence climbing e shunting-yard.</small></li>
+        <li><a href="https://tdop.github.io/">Top Down Operator Precedence</a><small>Vaughan Pratt, 1973. O artigo original, em versão revisada para a web.</small></li>
+      </ul>
     </section>
 
     <!-- ============================================================ -->
