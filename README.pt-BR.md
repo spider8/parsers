@@ -8,7 +8,7 @@
 
 <p align="center">
 Um app nativo para macOS para aprender como um parser funciona: um guia com diagramas que andam<br>
-passo a passo, 19 exercícios em que você escreve o parser e os testes dizem na hora se ele aceita<br>
+passo a passo, 25 exercícios em que você escreve o parser e os testes dizem na hora se ele aceita<br>
 o que deve, e uma bancada que monta a mesma árvore com três técnicas diferentes.
 </p>
 
@@ -55,9 +55,9 @@ um packrat e a recuperação depois de um erro.
 
 ## Exercícios
 
-Dezenove exercícios em cinco módulos (primeiros passos, recursão e estrutura, expressões,
-linguagens de verdade e técnicas de produção), do parser de uma sequência simples até um
-interpretador de mini-linguagem.
+Vinte e cinco exercícios em seis módulos (primeiros passos, recursão e estrutura, expressões,
+Pratt a fundo, linguagens de verdade e técnicas de produção), do parser de uma sequência simples
+até um interpretador de mini-linguagem.
 
 ![Exercício](docs/screenshots/pt-BR/exercise.png)
 
@@ -142,8 +142,8 @@ Quatro argumentos ajudam a conferir uma tela: `-lang pt` ou `-lang en` escolhe o
 swift test
 ```
 
-Os testes ficam em `Tests/ParsersCoreTests` e cobrem a lógica nos dois idiomas: os 19 exercícios
-contra as soluções de referência no JavaScriptCore, 38 respostas erradas plausíveis por idioma que
+Os testes ficam em `Tests/ParsersCoreTests` e cobrem a lógica nos dois idiomas: os 25 exercícios
+contra as soluções de referência no JavaScriptCore, 50 respostas erradas plausíveis por idioma que
 o corretor tem de recusar, o guia, a ponte com o motor JS do guia, a bancada, a análise de
 gramática e a biblioteca. Outros testes conferem que o guia, os exercícios e a biblioteca têm a
 mesma forma nos dois idiomas (mesmos capítulos, exercícios, ids e testes), que não sobrou português

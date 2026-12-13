@@ -8,7 +8,7 @@
 
 <p align="center">
 A native macOS app for learning how parsers work: a guide whose diagrams step through a parse,<br>
-19 exercises where you write the parser and tests tell you right away whether it accepts what it should,<br>
+25 exercises where you write the parser and tests tell you right away whether it accepts what it should,<br>
 and a workbench that builds the same tree with three different techniques.
 </p>
 
@@ -56,9 +56,9 @@ after an error.
 
 ## Exercises
 
-Nineteen exercises in five modules (first steps, recursion and structure, expressions, real
-languages, and production techniques), from parsing a simple sequence up to an interpreter for a
-mini-language.
+Twenty-five exercises in six modules (first steps, recursion and structure, expressions, Pratt
+in depth, real languages, and production techniques), from parsing a simple sequence up to an
+interpreter for a mini-language.
 
 ![Exercise](docs/screenshots/exercise.png)
 
@@ -144,8 +144,8 @@ Four arguments help when checking a screen: `-lang en` or `-lang pt` picks the l
 swift test
 ```
 
-The tests live in `Tests/ParsersCoreTests` and cover the logic in both languages: the 19 exercises
-against their reference solutions on JavaScriptCore, 38 plausible wrong answers per language that
+The tests live in `Tests/ParsersCoreTests` and cover the logic in both languages: the 25 exercises
+against their reference solutions on JavaScriptCore, 50 plausible wrong answers per language that
 the grader must refuse, the guide, the bridge to the guide's JS engine, the bench, grammar
 analysis, and the library. Other tests check that the guide, the exercises, and the library have
 the same shape in both languages (same chapters, exercises, ids, and tests), that no Portuguese is
